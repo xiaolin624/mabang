@@ -7,6 +7,7 @@ import {
   CalculatorOutlined,
   FileTextOutlined,
   HistoryOutlined,
+  InboxOutlined,
   LockOutlined,
   ShopOutlined,
   SwapOutlined,
@@ -149,6 +150,13 @@ export function AppShell() {
           >
             <FileTextOutlined />
             <span>采购单</span>
+          </NavLink>
+          <NavLink
+            to="/warehouse"
+            className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}
+          >
+            <InboxOutlined />
+            <span>仓库作业</span>
           </NavLink>
           <NavLink
             to="/finance"

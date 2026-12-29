@@ -17,7 +17,7 @@ import { formatDateTime } from '../utils/format';
 /**
  * T6 财务对账（预付款只读视图）：展示订单拉取后生成的模拟预付款与平台已付数量。
  * 财务可读取预付款及金额，但不能执行模拟下单或订单拉取；本页没有任何写操作。
- * 已验收成本、供应商待退与退款到账由后续流程交付，当前不提供。
+ * T8 起额外展示已验收成本（尚未验收时为 ¥0.00）与已实收未验收数量；供应商待退与退款到账由后续流程交付。
  */
 export default function FinancePage() {
   const { me, operatorId } = useOperator();
@@ -174,6 +174,18 @@ export default function FinancePage() {
       ),
     },
     {
+      title: '已验收成本（T8 尚未验收）',
+      key: 'acceptedCost',
+      width: 190,
+      render: (_, item) => (
+        <div className="stack-cell">
+          <strong className="mono po-price">¥{item.acceptedCost}</strong>
+          <span className="mini-note">已实收未验收 {item.receivedNotAcceptedQuantity} 个</span>
+          <span className="mini-note">验收合格 {item.acceptedQualifiedQuantity} 个</span>
+        </div>
+      ),
+    },
+    {
       title: '操作',
       key: 'action',
       width: 110,
@@ -207,7 +219,7 @@ export default function FinancePage() {
           <span>
             当前角色「{me.roleLabel}」只读查看财务预付款视图；模拟下单与订单拉取仅采购可执行
             {me.role === 'FINANCE' ? '，财务不能执行模拟下单或订单拉取' : ''}。
-            已验收成本、供应商待退与退款到账由后续流程交付，当前不提供。
+            T8 起展示已验收成本（尚未验收时为 ¥0.00）与已实收未验收数量；供应商待退与退款到账由后续流程交付。
           </span>
         </div>
       )}
@@ -272,8 +284,9 @@ export default function FinancePage() {
           未拉取订单不视为已支付，不生成预付款，平台已付量为 0。
         </p>
         <p>
-          边界：预付款是系统内的模拟平台动作记录，不代表真实交易或真实付款；本页仅展示预付款与平台已付量，
-          已验收成本、供应商待退、退款到账与采购单关闭由后续流程交付。
+          边界：预付款是系统内的模拟平台动作记录，不代表真实交易或真实付款；本页展示预付款、平台已付量、
+          已验收成本（T8 仅记录实收与未验收，尚未验收时为 ¥0.00）与已实收未验收数量；
+          供应商待退、退款到账与采购单关闭由后续流程交付。
         </p>
         <p>
           角色：五个角色均可只读查看本页；模拟下单与订单拉取只能由采购执行，财务不能执行模拟下单或订单拉取。

@@ -5183,3 +5183,116 @@ a:hover {
     grid-template-columns: 1fr;
   }
 }
+
+/* ------------------------------ T8 仓库实收与收货边界 ------------------------------ */
+
+.warehouse-context-panel {
+  margin-bottom: 14px;
+}
+
+.warehouse-context-panel .panel-title {
+  flex-wrap: wrap;
+}
+
+.warehouse-context-switch {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 10px 0 8px;
+}
+
+.warehouse-context-button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 132px;
+  padding: 10px 16px;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: 15px;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+}
+
+.warehouse-context-button span {
+  font-size: 11px;
+  color: var(--text-3);
+}
+
+.warehouse-context-button:hover:not(:disabled) {
+  border-color: var(--primary);
+}
+
+.warehouse-context-button.active {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+  box-shadow: inset 0 0 0 1px var(--primary);
+}
+
+.warehouse-context-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.warehouse-context-current {
+  margin: 4px 0 2px;
+  font-size: 13px;
+  color: var(--text-2);
+}
+
+.warehouse-context-current .mono {
+  margin-left: 4px;
+  color: var(--text-3);
+}
+
+.warehouse-role-note {
+  margin-bottom: 12px;
+}
+
+.warehouse-summary {
+  margin-top: 0;
+  margin-bottom: 14px;
+}
+
+.warehouse-receipt-pending,
+.warehouse-receipt-not-accepted,
+.warehouse-receipt-records {
+  margin-bottom: 14px;
+}
+
+.warehouse-receipt-pending .panel-title,
+.warehouse-receipt-not-accepted .panel-title,
+.warehouse-receipt-records .panel-title {
+  flex-wrap: wrap;
+}
+
+.warehouse-receipt-form {
+  margin-top: 12px;
+}
+
+.warehouse-receipt-pending .po-shipment-submit .mini-note {
+  line-height: 1.6;
+}
+
+.warehouse-action-error {
+  margin-top: 10px;
+}
+
+.warehouse-scope-note {
+  margin-top: 6px;
+}
+
+@media (max-width: 900px) {
+  .warehouse-context-switch {
+    flex-direction: column;
+  }
+
+  .warehouse-context-button {
+    width: 100%;
+  }
+}

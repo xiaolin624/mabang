@@ -14,6 +14,7 @@ import SkuDetailPage from './pages/SkuDetailPage';
 import SourceImportsPage from './pages/SourceImportsPage';
 import SourcingPage from './pages/SourcingPage';
 import StorePage from './pages/StorePage';
+import WarehouseReceiptsPage from './pages/WarehouseReceiptsPage';
 
 export default function App() {
   return (
@@ -32,6 +33,7 @@ export default function App() {
         <Route path="/purchase-orders/new" element={<PurchaseOrderCreatePage />} />
         <Route path="/purchase-orders/:purchaseOrderId" element={<PurchaseOrderDetailPage />} />
         <Route path="/finance" element={<FinancePage />} />
+        <Route path="/warehouse" element={<WarehouseReceiptsPage />} />
         <Route path="/audit" element={<AuditPage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>
