@@ -230,6 +230,13 @@ public class PurchaseOrderCloseService {
         }
         Map<String, Object> details = new LinkedHashMap<>();
         details.put("purchaseOrderId", purchaseOrderId);
+        // T13：追加关闭时的最终金额/数量与关闭条件计数，供统一时间线展示关键数量与金额依据；
+        // 仅追加审计字段，不改变关闭条件、业务状态或既有语义。
+        details.put("totalQuantity", order.totalQuantity());
+        details.put("totalAmount", formatMoney(order.totalAmount()));
+        details.put("conditionsSatisfied",
+                (int) readiness.conditions().stream().filter(CloseConditionView::satisfied).count());
+        details.put("conditionsTotal", readiness.conditions().size());
         details.put("closedAt", formatTime(now));
         details.put("triggerAction", triggerAction);
         details.put("closedByOperatorId", context.operator().id());

@@ -55,8 +55,9 @@ public class OperatorController {
         body.put("roleLabel", operator.role().getLabel());
         body.put("readOnly", operator.readOnly());
         List<String> permissions = new ArrayList<>(List.of(
-                "CATALOG_VIEW", "AUDIT_VIEW", "STORE_VIEW", "REPLENISHMENT_VIEW", "SOURCING_VIEW",
-                "PURCHASE_ORDER_VIEW", "FINANCE_VIEW", "WAREHOUSE_RECEIPT_VIEW"));
+                "CATALOG_VIEW", "AUDIT_VIEW", "OVERVIEW_VIEW", "TIMELINE_VIEW", "STORE_VIEW",
+                "REPLENISHMENT_VIEW", "SOURCING_VIEW", "PURCHASE_ORDER_VIEW", "FINANCE_VIEW",
+                "WAREHOUSE_RECEIPT_VIEW"));
         if (operator.role() == Role.PURCHASER) {
             permissions.add("REPLENISHMENT_OVERRIDE");
             permissions.add("AI_IMAGE_SEARCH");

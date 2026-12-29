@@ -394,6 +394,7 @@ export function ShipmentBatchesPanel({
             columns={columns}
             dataSource={order.shipmentBatches}
             scroll={{ x: 1120 }}
+            onRow={(batch) => ({ id: `batch-${batch.shipmentBatchId}` })}
           />
         )}
       </div>

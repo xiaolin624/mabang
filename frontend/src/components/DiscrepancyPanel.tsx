@@ -377,6 +377,7 @@ export function DiscrepancyPanel({
           columns={columns}
           dataSource={order.discrepancyItems}
           scroll={{ x: 1250 }}
+          onRow={(item) => ({ id: `discrepancy-${item.discrepancyId}` })}
         />
       )}
     </div>

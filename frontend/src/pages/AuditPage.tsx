@@ -18,6 +18,20 @@ const ACTION_LABELS: Record<string, string> = {
   PURCHASE_ORDER_CREATED: '创建采购单',
   SIMULATED_PLATFORM_ORDER_PLACED: '模拟下单（生成待拉取平台订单）',
   SIMULATED_PLATFORM_ORDER_PULLED: '订单拉取（模拟视为已支付并记录预付款）',
+  SIMULATED_SUPPLIER_SHIPMENT_DECLARED: '模拟供应商发货（声明发货批次）',
+  WAREHOUSE_RECEIPT_CONFIRMED: '仓库确认实收（未验收）',
+  WAREHOUSE_ACCEPTANCE_RECORDED: '仓库录入验收（合格 / 残次）',
+  DAMAGED_DISCREPANCY_CREATED: '验收残次自动生成到货破损差异',
+  WAREHOUSE_LISTING_RECORDED: '仓库上架（待上架转可卖）',
+  STORE_INVENTORY_RECOVERED: '店铺库存恢复（断货变在售）',
+  SHORT_DISCREPANCY_CREATED: '采购创建未发差异',
+  DISCREPANCY_REFUND_NO_REPLACEMENT_CONFIRMED: '差异处理为退款、不补发',
+  SUPPLIER_REFUND_ARRIVAL_CONFIRMED: '财务确认退款到账（模拟）',
+  PURCHASE_ORDER_CLOSED: '采购单自动关闭（终态）',
+  AI_IMAGE_SEARCH: '以图找货（AI 候选与来源）',
+  SNAPSHOT_IMPORTED: '真实快照导入',
+  SNAPSHOT_IMPORT_REPLAYED: '真实快照导入幂等重放',
+  OPS_IMPORT_DENIED: '运维导入尝试被拒绝',
 };
 
 /**
@@ -110,14 +124,16 @@ export default function AuditPage() {
     <div className="page">
       <div className="page-head">
         <div>
-          <div className="page-eyebrow">审计事件 · T1 / T4 / T3 / T5 / T6 采购决策与模拟平台动作</div>
+          <div className="page-eyebrow">审计事件 · 采购 / 仓库 / 财务 / 店铺 / 运维导入 · 统一时间线读取同一张审计事件表</div>
           <h1 className="page-title">审计事件</h1>
           <p className="page-subtitle">
             服务端以追加方式记录关键动作：操作人、角色、时间、对象、摘要与来源。记录只读角色的写请求被拒绝事件、
             采购对补货建议数量的覆盖（原建议、新数量与原因），采购人工确认货源、绑定真实货源与从真实货源创建内部 SKU，
             采购单创建（冻结单价、仓库分配、T4 覆盖原因与来源快照），以及 T6 的模拟下单与订单拉取
             （模拟平台动作，记录整单金额、平台已付数量与预付款，不代表真实交易或真实付款）；
-            目录、店铺、补货建议、供应商比较、采购单与财务预付款视图的只读浏览不写入审计。
+            T7–T12 的模拟发货、仓库实收、验收、残次差异、上架与店铺恢复、未发差异、退款不补发、退款到账与采购单关闭，
+            以及 T13 的以图找货候选来源、货源确认、绑定与建档都追加在同一张审计事件表中。
+            目录、总览、统一时间线、店铺、补货建议、供应商比较、采购单与财务视图的只读浏览不写入审计。
           </p>
         </div>
       </div>

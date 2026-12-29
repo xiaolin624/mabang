@@ -6,6 +6,7 @@ import CatalogPage from './pages/CatalogPage';
 import FinancePage from './pages/FinancePage';
 import NotFoundPage from './pages/NotFoundPage';
 import OfferDetailPage from './pages/OfferDetailPage';
+import OverviewPage from './pages/OverviewPage';
 import PurchaseOrderCreatePage from './pages/PurchaseOrderCreatePage';
 import PurchaseOrderDetailPage from './pages/PurchaseOrderDetailPage';
 import PurchaseOrdersPage from './pages/PurchaseOrdersPage';
@@ -14,13 +15,16 @@ import SkuDetailPage from './pages/SkuDetailPage';
 import SourceImportsPage from './pages/SourceImportsPage';
 import SourcingPage from './pages/SourcingPage';
 import StorePage from './pages/StorePage';
+import TimelinePage from './pages/TimelinePage';
 import WarehouseReceiptsPage from './pages/WarehouseReceiptsPage';
 
 export default function App() {
   return (
     <Routes>
       <Route element={<AppShell />}>
-        <Route path="/" element={<Navigate to="/catalog" replace />} />
+        <Route path="/" element={<Navigate to="/overview" replace />} />
+        <Route path="/overview" element={<OverviewPage />} />
+        <Route path="/timeline" element={<TimelinePage />} />
         <Route path="/catalog" element={<CatalogPage />} />
         <Route path="/catalog/skus/:skuCode" element={<SkuDetailPage />} />
         <Route path="/catalog/offers/:offerId" element={<OfferDetailPage />} />

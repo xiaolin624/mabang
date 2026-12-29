@@ -386,6 +386,39 @@ public class AiSearchService {
             auditDetails.put("candidateSkuCodes", skuCandidates.stream().map(SkuCandidate::skuCode).toList());
             auditDetails.put("candidateOfferIds",
                     offerCandidates.stream().map(candidate -> candidate.offer().offerId()).toList());
+            // T13：追加候选来源的可核验明细（货源链接、标题、供应商、列表展示价与候选内部 SKU），
+            // 供统一时间线展示“以图找货及候选来源”；仅追加字段，不改变既有审计语义或任何业务状态。
+            List<Map<String, Object>> auditCandidateOffers = new ArrayList<>();
+            for (OfferCandidate candidate : offerCandidates) {
+                OfferView offer = candidate.offer();
+                Map<String, Object> item = new LinkedHashMap<>();
+                item.put("rank", candidate.rank());
+                item.put("offerId", offer.offerId());
+                item.put("title", offer.title());
+                item.put("sourceUrl", offer.url());
+                item.put("listPrice", offer.listPrice());
+                item.put("currency", offer.currency());
+                item.put("priceBasis", offer.priceBasis());
+                item.put("supplierName", offer.supplier().name());
+                item.put("moqLabel", offer.moqLabel());
+                item.put("score", candidate.score());
+                item.put("reliable", candidate.reliable());
+                auditCandidateOffers.add(item);
+            }
+            auditDetails.put("candidateOffers", auditCandidateOffers);
+            List<Map<String, Object>> auditCandidateSkus = new ArrayList<>();
+            for (SkuCandidate candidate : skuCandidates) {
+                Map<String, Object> item = new LinkedHashMap<>();
+                item.put("rank", candidate.rank());
+                item.put("skuCode", candidate.skuCode());
+                item.put("name", candidate.name());
+                item.put("category", candidate.category());
+                item.put("isMainSku", candidate.isMainSku());
+                item.put("score", candidate.score());
+                item.put("reliable", candidate.reliable());
+                auditCandidateSkus.add(item);
+            }
+            auditDetails.put("candidateSkus", auditCandidateSkus);
             auditDetails.put("fileName", queryView.fileName());
             auditDetails.put("byteSize", queryView.byteSize());
             auditDetails.put("width", queryView.width());

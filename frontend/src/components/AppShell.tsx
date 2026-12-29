@@ -5,7 +5,9 @@ import {
   AuditOutlined,
   CameraOutlined,
   CalculatorOutlined,
+  DashboardOutlined,
   FileTextOutlined,
+  FieldTimeOutlined,
   HistoryOutlined,
   InboxOutlined,
   LockOutlined,
@@ -108,6 +110,21 @@ export function AppShell() {
 
       <div className="shell-body">
         <nav className="sidenav" aria-label="主导航">
+          <div className="nav-section-label">决策总览</div>
+          <NavLink
+            to="/overview"
+            className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}
+          >
+            <DashboardOutlined />
+            <span>老板总览</span>
+          </NavLink>
+          <NavLink
+            to="/timeline"
+            className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}
+          >
+            <FieldTimeOutlined />
+            <span>统一时间线</span>
+          </NavLink>
           <div className="nav-section-label">货源工作台</div>
           <NavLink
             to="/catalog"
