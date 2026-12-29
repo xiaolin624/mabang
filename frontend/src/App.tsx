@@ -4,7 +4,9 @@ import AuditPage from './pages/AuditPage';
 import CatalogPage from './pages/CatalogPage';
 import NotFoundPage from './pages/NotFoundPage';
 import OfferDetailPage from './pages/OfferDetailPage';
+import ReplenishmentPage from './pages/ReplenishmentPage';
 import SkuDetailPage from './pages/SkuDetailPage';
+import StorePage from './pages/StorePage';
 
 export default function App() {
   return (
@@ -14,6 +16,8 @@ export default function App() {
         <Route path="/catalog" element={<CatalogPage />} />
         <Route path="/catalog/skus/:skuCode" element={<SkuDetailPage />} />
         <Route path="/catalog/offers/:offerId" element={<OfferDetailPage />} />
+        <Route path="/store" element={<StorePage />} />
+        <Route path="/replenishment" element={<ReplenishmentPage />} />
         <Route path="/audit" element={<AuditPage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>

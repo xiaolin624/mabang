@@ -5,6 +5,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -53,7 +54,12 @@ public class OperatorController {
         body.put("role", operator.role().name());
         body.put("roleLabel", operator.role().getLabel());
         body.put("readOnly", operator.readOnly());
-        body.put("permissions", List.of("CATALOG_VIEW", "AUDIT_VIEW"));
+        List<String> permissions = new ArrayList<>(List.of(
+                "CATALOG_VIEW", "AUDIT_VIEW", "STORE_VIEW", "REPLENISHMENT_VIEW"));
+        if (operator.role() == Role.PURCHASER) {
+            permissions.add("REPLENISHMENT_OVERRIDE");
+        }
+        body.put("permissions", permissions);
         body.put("roleSource", "SERVER_DERIVED_FROM_OPERATOR");
         return body;
     }

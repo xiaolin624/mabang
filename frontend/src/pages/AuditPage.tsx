@@ -10,6 +10,7 @@ import { formatDateTime } from '../utils/format';
 
 const ACTION_LABELS: Record<string, string> = {
   PERMISSION_DENIED_WRITE: '只读角色写操作被拒绝',
+  REPLENISHMENT_OVERRIDE: '补货数量覆盖',
 };
 
 /**
@@ -102,11 +103,11 @@ export default function AuditPage() {
     <div className="page">
       <div className="page-head">
         <div>
-          <div className="page-eyebrow">审计基础 · T1</div>
+          <div className="page-eyebrow">审计事件 · T1 / T4</div>
           <h1 className="page-title">审计事件</h1>
           <p className="page-subtitle">
-            服务端以追加方式记录关键动作：操作人、角色、时间、对象、摘要与来源。当前记录只读角色的写请求被拒绝事件；
-            目录浏览为只读操作，不写入审计。
+            服务端以追加方式记录关键动作：操作人、角色、时间、对象、摘要与来源。记录只读角色的写请求被拒绝事件，
+            以及采购对补货建议数量的覆盖（原建议、新数量与原因）；目录、店铺与补货建议的只读浏览不写入审计。
           </p>
         </div>
       </div>
@@ -152,7 +153,8 @@ export default function AuditPage() {
                 <div className="empty-state">
                   <div className="empty-title">暂无审计事件</div>
                   <div className="empty-note">
-                    当前演示会话中还没有被服务端拒绝的写请求。老板和店铺是只读角色，任何写操作都会被拒绝并记录在这里。
+                    当前演示会话中还没有审计事件。老板和店铺是只读角色，任何写操作都会被拒绝；采购覆盖补货数量时，
+                    原建议、新数量与原因也会记录在这里。
                   </div>
                 </div>
               ),

@@ -1,5 +1,11 @@
 import { NavLink, Outlet } from 'react-router-dom';
-import { AuditOutlined, AppstoreOutlined, LockOutlined } from '@ant-design/icons';
+import {
+  AppstoreOutlined,
+  AuditOutlined,
+  CalculatorOutlined,
+  LockOutlined,
+  ShopOutlined,
+} from '@ant-design/icons';
 import { Button, Spin } from 'antd';
 import { useOperator } from '../context/OperatorContext';
 
@@ -105,6 +111,20 @@ export function AppShell() {
             <span>商品与货源</span>
           </NavLink>
           <NavLink
+            to="/replenishment"
+            className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}
+          >
+            <CalculatorOutlined />
+            <span>补货建议</span>
+          </NavLink>
+          <NavLink
+            to="/store"
+            className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}
+          >
+            <ShopOutlined />
+            <span>店铺库存</span>
+          </NavLink>
+          <NavLink
             to="/audit"
             className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}
           >
@@ -113,9 +133,9 @@ export function AppShell() {
           </NavLink>
 
           <div className="nav-footer">
-            <strong>本地真实快照</strong>
+            <strong>本地真实快照 + 内部模拟</strong>
             <span>1688-public-seo-2026-12-29</span>
-            <span>只读浏览 · 运行时不访问 1688</span>
+            <span>不访问 1688 · 数据来源明确标识</span>
           </div>
         </nav>
 
