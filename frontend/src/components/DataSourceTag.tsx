@@ -4,6 +4,8 @@ const STYLES: Record<string, { className: string; label: string }> = {
   INTERNAL_SIMULATION: { className: 'sim', label: '内部模拟数据' },
   SIMULATED_PLATFORM_ACTION: { className: 'sim-action', label: '模拟平台动作' },
   AI_SUGGESTION: { className: 'ai', label: 'AI 建议' },
+  PURCHASER_DECISION: { className: 'internal', label: '采购人工确认' },
+  SERVER_DERIVED: { className: 'internal', label: '服务端派生' },
 };
 
 /** 数据来源标签：真实快照、内部主数据、内部模拟、模拟平台动作与 AI 建议有稳定的视觉区分。 */
