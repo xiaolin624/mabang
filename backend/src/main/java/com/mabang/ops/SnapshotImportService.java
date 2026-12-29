@@ -575,7 +575,9 @@ public class SnapshotImportService {
         Optional<ImportRow> existing = repository.findImportBySnapshotId(snapshot.snapshotId());
         if (existing.isPresent()) {
             ImportRow row = existing.get();
-            if (!row.contentSha256().equals(contentHash)) {
+            // 同一 snapshotId 的重复提交：文件内容一致，或按字段语义与已导入版本一致（仅 JSON 排版/序列化差异），
+            // 都视为幂等重放；同版本不同业务内容才返回版本冲突，避免误报。
+            if (!row.contentSha256().equals(contentHash) && !semanticallyMatches(snapshot, row.snapshotId())) {
                 throw versionConflict(snapshot.snapshotId(),
                         "该快照版本已导入过，但本次文件内容与既有记录不一致；快照版本不可覆盖，请使用新的 snapshotId。");
             }
@@ -749,6 +751,52 @@ public class SnapshotImportService {
                 + unchanged + " 条；当前货源总数 " + totalAfter
                 + "。已停用货源不删除历史引用，已有采购单冻结值保持不变。";
         return new SnapshotImportResult(toView(inserted), "IMPORTED", false, changeCount > 0, auditId, message);
+    }
+
+    /**
+     * 判断提交的快照是否与同版本已导入的货源语义一致：逐条按平台商品标识比较当前仍归属于该快照版本的货源
+     * 的业务字段与来源字段（忽略 JSON 排版、字段顺序、空白与文件内容哈希差异）。
+     */
+    private boolean semanticallyMatches(ParsedSnapshot snapshot, String snapshotId) {
+        Map<String, OfferStateRow> rowsByOfferId = new LinkedHashMap<>();
+        for (OfferStateRow row : repository.findOfferStates()) {
+            if (snapshotId.equals(row.snapshotId())) {
+                rowsByOfferId.put(row.offerId(), row);
+            }
+        }
+        if (rowsByOfferId.size() != snapshot.offers().size()) {
+            return false;
+        }
+        for (ParsedOffer offer : snapshot.offers()) {
+            OfferStateRow row = rowsByOfferId.get(offer.offerId());
+            if (row == null) {
+                return false;
+            }
+            if (!Objects.equals(row.title(), offer.title())
+                    || !Objects.equals(row.sourceUrl(), offer.url())
+                    || !Objects.equals(row.imageUrl(), offer.imageUrl())
+                    || !Objects.equals(row.currency(), offer.currency())
+                    || !Objects.equals(row.moqText(), offer.moqText())
+                    || !Objects.equals(row.moqQuantity(), offer.moqQuantity())
+                    || !Objects.equals(row.moqUnit(), offer.moqUnit())
+                    || !Objects.equals(row.supplierName(), offer.supplierName())
+                    || !Objects.equals(row.supplierYears(), offer.supplierYears())
+                    || !Objects.equals(parseStringList(row.serviceTagsJson()), offer.serviceTags())
+                    || !Objects.equals(row.channelKeyword(), offer.channelKeyword())
+                    || !Objects.equals(row.channelUrl(), offer.channelUrl())
+                    || !Objects.equals(row.capturedAt(), offer.capturedAt())
+                    || !Objects.equals(row.rawFile(), offer.rawFile())
+                    || !Objects.equals(row.rawSha256(), offer.rawSha256())
+                    || !Objects.equals(row.extraction(), offer.extraction())) {
+                return false;
+            }
+            BigDecimal rowPrice = row.listPrice();
+            BigDecimal offerPrice = offer.listPrice();
+            if (rowPrice == null ? offerPrice != null : (offerPrice == null || rowPrice.compareTo(offerPrice) != 0)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private ApiException versionConflict(String snapshotId, String message) {

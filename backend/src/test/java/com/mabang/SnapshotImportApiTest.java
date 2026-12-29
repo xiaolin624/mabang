@@ -290,6 +290,20 @@ class SnapshotImportApiTest extends ApiTestSupport {
         assertThat(replayAudits).isNotEmpty();
         assertThat(replayAudits.get(0).path("source").asText()).isEqualTo("DEMO_OPERATIONS");
         assertThat(replayAudits.get(0).path("operator").path("role").asText()).isEqualTo("DEMO_OPS");
+
+        // 同一快照版本仅 JSON 排版不同（重新序列化基线快照，字段语义一致）：仍幂等重放，不误报版本冲突。
+        ResponseEntity<String> semanticReplay = postOps(OPS_TOKEN, "reformatted-baseline.json",
+                write(baselineTree()));
+        assertThat(semanticReplay.getStatusCode()).as("语义重放：%s", semanticReplay.getBody())
+                .isEqualTo(HttpStatus.OK);
+        JsonNode semanticBody = json(semanticReplay);
+        assertThat(semanticBody.path("status").asText()).isEqualTo("IDEMPOTENT_REPLAY");
+        assertThat(semanticBody.path("idempotentReplay").asBoolean()).isTrue();
+        assertThat(semanticBody.path("changed").asBoolean()).isFalse();
+        assertThat(semanticBody.path("importRecord").path("importId").asLong())
+                .isEqualTo(baselineImport.path("importId").asLong());
+        assertThat(summary("op-owner").path("counts").path("offers").asInt()).isEqualTo(120);
+        assertThat(imports("op-owner").path("total").asInt()).isEqualTo(1);
     }
 
     @Test

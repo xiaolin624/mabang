@@ -193,7 +193,7 @@ npm run dev:frontend    # http://localhost:5173
   逐条校验平台商品标识（数字且快照内唯一）、标题、与 offerId 一致的 1688 来源链接、图片 URL、CNY 列表价（最多两位小数）、起订量原文/数值、供应商（名称、可选平台年限）、服务标签、频道关键词/1688 频道 URL、采集时间/原始页文件/SHA-256/抽取方式；来源元数据校验 `file`、`sha256`、频道关键词/URL、采集时间与卡片计数。
   坏 JSON 返回 422 `INVALID_SNAPSHOT_JSON`；字段/来源/商品标识校验失败返回 422 `INVALID_SNAPSHOT`（`details.errors` 列出具体字段与中文原因）；过大文件 422 `SNAPSHOT_TOO_LARGE`；令牌缺失/错误 403 `OPS_TOKEN_REQUIRED` / `OPS_TOKEN_INVALID`（`PERMISSION`）；同版本不同内容 409 `SNAPSHOT_VERSION_CONFLICT`（`BUSINESS_STATE`）。
   校验在任何写入之前完成，写入在单个事务内；失败整体回滚，不留下新货源、快照行或导入记录。
-- **按平台商品标识幂等生效**：同一 `snapshotId` + 相同文件内容（换行统一为 LF 并去首尾空白后的 SHA-256）重复提交返回既有导入记录（`status=IDEMPOTENT_REPLAY`、`idempotentReplay=true`、`changed=false`），不新增记录、不重复变更；同版本不同内容 409，快照版本不可覆盖，需要新 `snapshotId`。
+- **按平台商品标识幂等生效**：同一 `snapshotId` + 相同文件内容（换行统一为 LF 并去首尾空白后的 SHA-256），或仅 JSON 排版/字段顺序不同但货源字段语义与已导入版本一致时，重复提交返回既有导入记录（`status=IDEMPOTENT_REPLAY`、`idempotentReplay=true`、`changed=false`），不新增记录、不重复变更；同版本不同业务内容 409，快照版本不可覆盖，需要新 `snapshotId`。
   新快照内新增货源插入并置为可用于新采购；已存在货源按 offerId 更新快照字段（标题、价格、供应商、起订量、来源、频道、服务标签、采集证据），并刷新 `snapshot_id`；新快照中不存在的在售货源仅 `active_for_new_purchase=false`（只停用，不删除货源、绑定、确认记录、来源证据或历史引用）。
   `T3` 绑定/确认与 `T5` 采购单创建选项继续复用既有检查：停用货源显示不可用原因，创建采购单返回 409 `OFFER_INACTIVE_FOR_NEW_PURCHASE`；重新出现在后续快照中的货源恢复为可用于新采购（计入更新）。
 - **历史采购单冻结值不变**：导入只写 `offers`/`suppliers`（新供应商）/`snapshots`/`snapshot_sources`/`snapshot_imports` 以及 AI 索引缓存清理，绝不更新 `purchase_orders`、`purchase_order_lines`、`purchase_order_allocations`、库存或财务表。
@@ -450,7 +450,7 @@ node scripts/ai-quality-eval.mjs --base-url http://127.0.0.1:18090 --server-pid 
   未拉取订单的平台已付量为 0、无预付款、不能发货或收货；订单拉取后的 `fulfillmentBoundary.shipmentAllowed=true` 仅为后续 T7 发货预留状态边界，T6 不提供发货或收货写入接口。
   财务只读视图当前仅展示预付款与平台已付数量，不包含已验收成本、供应商待退、退款到账或采购单关闭（由后续 ticket 交付）。
 - T5、T6 与 T14 的独立 E2E 配置分别使用独立内存库端口 18081 / 18082 / 18083，因此 `npm run test:e2e` 会比仅运行主套件多启动三次演示 jar。
-- T14 的快照版本以 `snapshotId` 不可变：同一版本重复提交必须与既有文件内容一致（统一换行为 LF 并去首尾空白后比较 SHA-256），同版本不同内容返回 409，需使用新版本号；不提供删除/回滚快照版本的接口。
+- T14 的快照版本以 `snapshotId` 不可变：同一版本重复提交必须与既有文件内容一致（统一换行为 LF 并去首尾空白后比较 SHA-256），或字段语义与已导入版本一致（容错 JSON 排版/字段顺序差异）；同版本不同业务内容返回 409，需使用新版本号；不提供删除/回滚快照版本的接口。
 - T14 只刷新本地货源目录与来源元数据，不下载新图片、不访问 1688；新增货源或图片 URL 变化的货源保持 `imageCached=false` / `image_cache_stale`，页面按“未缓存/不可用”标识，AI 索引明确跳过（`IMAGE_NOT_CACHED` / `IMAGE_CACHE_STALE`），不使用替代图。
 - T14 不自动把新货源绑定到内部 SKU、不自动创建/修改采购人工确认记录；采购仍需通过 T3 绑定/确认货源，通过 T5 创建采购单。新快照缺失的货源只停用为不可用于新采购，仍保留在目录与历史引用中。
 - `/ops/snapshots/import` 的 `X-Ops-Token` 是本地演示/运维级受控入口，不是生产级认证边界；默认令牌 `local-demo-ops-token` 仅用于本地演示，可用 `MABANG_OPS_TOKEN` 覆盖。导入令牌不会出现在 `/api/me` 权限、前端页面或业务角色流程中。
