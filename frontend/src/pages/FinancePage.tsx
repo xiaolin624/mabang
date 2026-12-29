@@ -18,7 +18,8 @@ import { formatDateTime } from '../utils/format';
  * T6 财务对账（预付款只读视图）：展示订单拉取后生成的模拟预付款与平台已付数量。
  * 财务可读取预付款及金额，但不能执行模拟下单或订单拉取；本页没有任何写操作。
  * T9 起展示由验收事实派生的已验收成本（只按验收合格量 × 采购行冻结单价）、验收合格/残次/待上架数量与成本明细；
- * 供应商待退与退款到账由后续流程交付。
+ * T11 起展示由已处理为「退款、不补发」的差异事实派生的供应商待退金额与明细（未发 SHORT、到货破损 DAMAGED）；
+ * 本票不确认退款到账，也不关闭采购单（由 T12 交付），因此本页仍无任何写操作。
  */
 export default function FinancePage() {
   const { me, operatorId } = useOperator();
@@ -97,6 +98,7 @@ export default function FinancePage() {
         <div className="stack-cell">
           <span className="pill pill-amber">{item.stage.label}</span>
           <span className="mini-note mono">{item.stage.code}</span>
+          <span className="mini-note">{item.closed ? '采购单已关闭' : '采购单未关闭'}</span>
         </div>
       ),
     },
@@ -193,6 +195,34 @@ export default function FinancePage() {
       ),
     },
     {
+      title: '供应商待退（退款、不补发）',
+      key: 'supplierPendingRefund',
+      width: 300,
+      render: (_, item) => (
+        <div className="stack-cell">
+          <strong className="mono po-price" aria-label={`供应商待退 ${item.supplierPendingRefund}`}>
+            ¥{item.supplierPendingRefund}
+          </strong>
+          <span className="mini-note">
+            待退 {item.supplierPendingRefundQuantity} 个 · 仅来自已处理为退款、不补发的差异
+          </span>
+          {item.supplierRefundLines.length === 0 ? (
+            <span className="mini-note">尚无已处理差异形成的供应商待退</span>
+          ) : (
+            item.supplierRefundLines.map((line) => (
+              <span className="mini-note" key={line.discrepancyId}>
+                {line.typeLabel} {line.quantity} 个：{line.formula}（{line.discrepancyId}，
+                {line.processedBy?.operatorName ?? '—'} · {formatDateTime(line.processedAt)}）
+              </span>
+            ))
+          )}
+          <span className="mini-note">
+            尚未确认退款到账（T12 交付）；采购单仍未关闭，本页无确认到账动作。
+          </span>
+        </div>
+      ),
+    },
+    {
       title: '操作',
       key: 'action',
       width: 110,
@@ -206,12 +236,13 @@ export default function FinancePage() {
     <div className="page">
       <div className="page-head">
         <div>
-          <div className="page-eyebrow">财务对账 · 预付款只读视图 · 模拟平台动作 · 已验收成本</div>
+          <div className="page-eyebrow">财务对账 · 预付款只读视图 · 模拟平台动作 · 已验收成本 · 供应商待退</div>
           <h1 className="page-title">财务对账</h1>
           <p className="page-subtitle">
             财务可只读查看订单拉取后生成的模拟预付款与平台已付数量。模拟下单与订单拉取仅采购可执行，
             财务不能执行模拟下单或订单拉取。已验收成本只按验收合格数量 × 采购行冻结单价确认，
-            残次品、未验收与未发数量不计入成本；预付款仍为整单已付，不因验收变化。
+            残次品、未验收与未发数量不计入成本；预付款仍为整单已付，不因验收变化。供应商待退只来自已处理为
+            「退款、不补发」的未发与到货破损差异，财务可只读查看金额与明细；本票不确认退款到账。
           </p>
         </div>
         <div className="page-actions">
@@ -227,7 +258,8 @@ export default function FinancePage() {
           <span>
             当前角色「{me.roleLabel}」只读查看财务预付款视图；模拟下单与订单拉取仅采购可执行
             {me.role === 'FINANCE' ? '，财务不能执行模拟下单或订单拉取' : ''}。
-            T9 起展示已验收成本、验收合格/残次/待上架与未验收数量；供应商待退与退款到账由后续流程交付。
+            T9 起展示已验收成本、验收合格/残次/待上架与未验收数量；
+            T11 起展示供应商待退金额及未发/到货破损明细；退款到账确认与采购单关闭由 T12 交付，本页无确认到账动作。
           </span>
         </div>
       )}
@@ -294,7 +326,8 @@ export default function FinancePage() {
         <p>
           边界：预付款是系统内的模拟平台动作记录，不代表真实交易或真实付款；本页展示预付款、平台已付量、
           已验收成本（只按验收合格量 × 采购行冻结单价，残次/未验收/未发不计入）、验收合格、待上架、残次与未验收数量；
-          供应商待退、退款到账与采购单关闭由后续流程交付。
+          供应商待退只来自已处理为「退款、不补发」的差异（未发 SHORT、到货破损 DAMAGED），金额 = 差异数量 ×
+          采购行冻结单价，由服务端计算；确认退款到账与采购单关闭由 T12 交付，本页不生成到账或已退款记录。
         </p>
         <p>
           角色：五个角色均可只读查看本页；模拟下单与订单拉取只能由采购执行，财务不能执行模拟下单或订单拉取。

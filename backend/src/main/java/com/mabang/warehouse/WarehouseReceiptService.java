@@ -47,7 +47,7 @@ import java.util.Set;
  * <ul>
  *   <li>仓库角色按当前仓库上下文只看到发往该仓的待收批次；服务端对查询与动作都按上下文校验。</li>
  *   <li>实收只由仓库角色确认；某批累计实收不得超过供应商声明发货量，采购行累计实收不得超过可收余量
- *       （下单数量 - 累计实收 - 已取消未发；T8 无取消事实）。</li>
+ *       （下单数量 - 累计实收 - 已取消未发；已取消未发来自已处理为退款、不补发的 SHORT 差异）。</li>
  *   <li>允许在批次剩余量内分批实收；剩余未收数量继续保留为在途。</li>
  *   <li>实收只记录「已实收未验收」：不写库存余额/流水、已验收成本、预付款或退款，不使店铺恢复。</li>
  *   <li>每次实收与审计同事务提交；失败请求不产生实收、库存、成本、预付款、退款或审计副作用。</li>
@@ -163,12 +163,18 @@ public class WarehouseReceiptService {
 
         int pendingBatchCount = 0;
         int pendingReceivableQuantity = 0;
+        Map<Long, Integer> cancelledByLine = new LinkedHashMap<>();
         for (BatchListRow row : rows) {
             int remaining = Math.max(0, row.batch().supplierDeclaredQuantity() - row.batchReceivedQuantity());
+            int lineReceivable = Math.max(0, row.batch().orderedQuantity()
+                    - row.lineReceivedQuantity()
+                    - cancelledByLine.computeIfAbsent(row.batch().lineId(),
+                    this::cancelledUnshippedQuantity));
+            int receivable = Math.min(remaining, lineReceivable);
             boolean closed = row.batch().closedAt() != null;
-            if (remaining > 0 && !closed) {
+            if (receivable > 0 && !closed) {
                 pendingBatchCount += 1;
-                pendingReceivableQuantity += remaining;
+                pendingReceivableQuantity += receivable;
             }
         }
         int receivedTotal = receipts.stream().mapToInt(GoodsReceiptView::receivedQuantity).sum();
@@ -183,12 +189,14 @@ public class WarehouseReceiptService {
         notes.put("context", "当前仓库上下文：" + warehouse.warehouseName() + "（" + warehouse.warehouseId()
                 + "）。本工作台只返回发往该仓库的发货批次与该仓的实收记录；另一仓库的批次与实收不可见。");
         notes.put("pending", "待收批次按批次剩余量（供应商声明发货量 - 该批累计实收）与采购行可收余量"
-                + "（下单数量 - 累计实收 - 已取消未发；T8 无取消事实）双重校验；超收请求由服务端 409 拒绝且无副作用。");
+                + "（下单数量 - 累计实收 - 已取消未发；已取消未发来自已处理为退款、不补发的 SHORT 差异）双重校验；"
+                + "超收请求由服务端 409 拒绝且无副作用。");
         notes.put("notAccepted", "未验收数量 = 本仓累计实收 - 该仓已验收数量（合格 + 残次）。未验收数量只属于实收事实，"
                 + "不进入待上架或可卖库存，不形成已验收成本，也不改变预付款或退款。");
         notes.put("acceptance", "仓库验收（T9）：仓库在实收批次未验收数量内分次录入验收合格量与残次品量，二者之和不得超过"
                 + "该批次未验收量；验收合格进入本仓验收合格待上架库存桶，残次进入残次品库存桶并自动生成待处理到货破损差异；"
-                + "验收不写可卖库存、不触发店铺恢复、不改变预付款。上架由 T10 交付，差异处理与退款由 T11 交付。");
+                + "验收不写可卖库存、不触发店铺恢复、不改变预付款。待处理的到货破损差异不退款、不取消、不补发，"
+                + "由采购在采购单详情处理为「退款、不补发」（T11）；上架由 T10 交付，退款到账由 T12 交付。");
         notes.put("listing", "验收合格待上架数量来自本仓 PENDING_LISTING 库存桶；上架可卖仍为 0（T10 尚未交付上架），"
                 + "可卖库存只统计 SELLABLE 桶。");
         notes.put("cost", "已验收成本只按验收合格数量 × 采购行冻结单价确认；残次品、未验收与未发数量不计入成本。");
@@ -409,11 +417,11 @@ public class WarehouseReceiptService {
     }
 
     /**
-     * 已取消未发数量：T8 没有取消事实，恒为 0；T11 接入取消事实后替换本方法，
-     * 采购行可收余量 = 下单数量 - 累计实收 - 已取消未发 会自动生效。
+     * 已取消未发数量：只统计已处理为「退款、不补发」的 SHORT 差异；待处理 SHORT 不计入。
+     * 采购行可收余量 = 下单数量 - 累计实收 - 已取消未发数量。
      */
     private int cancelledUnshippedQuantity(long lineId) {
-        return 0;
+        return acceptanceRepository.processedShortQuantityByLine(lineId);
     }
 
     private void requireWarehouseRole(OperatorContext context, String path) {

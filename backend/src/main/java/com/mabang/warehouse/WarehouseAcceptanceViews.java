@@ -27,6 +27,9 @@ public final class WarehouseAcceptanceViews {
     public static final String DISCREPANCY_TYPE_SHORT = "SHORT";
     public static final String DISCREPANCY_TYPE_DAMAGED = "DAMAGED";
     public static final String DISCREPANCY_STATUS_PENDING = "PENDING";
+    public static final String DISCREPANCY_STATUS_PROCESSED = "PROCESSED";
+    public static final String PROCESSING_TYPE_REFUND_NO_REPLACEMENT = "REFUND_NO_REPLACEMENT";
+    public static final String PROCESSING_TYPE_REFUND_NO_REPLACEMENT_LABEL = "退款、不补发";
     public static final String REASON_ACCEPTED_QUALIFIED = "GOODS_ACCEPTED_QUALIFIED";
     public static final String REASON_ACCEPTED_DEFECTIVE = "GOODS_ACCEPTED_DEFECTIVE";
     public static final String MOVEMENT_SOURCE = "WAREHOUSE_ACCEPTANCE";
@@ -66,12 +69,28 @@ public final class WarehouseAcceptanceViews {
 
     public static DiscrepancyItemView toDiscrepancyView(DiscrepancyRow row) {
         String amount = formatMoney(row.unitPrice().multiply(BigDecimal.valueOf(row.quantity())));
-        String note = switch (row.discrepancyType()) {
-            case DISCREPANCY_TYPE_DAMAGED -> "到货破损差异由验收残次自动生成，数量等于残次品数量；"
-                    + "残次品保留在残次品库存桶，待处理状态不退款、不取消、不补发；处理由 T11 交付。";
-            case DISCREPANCY_TYPE_SHORT -> "未发差异由采购对未发余量创建；处理由 T11 交付。";
-            default -> "差异事项：" + row.discrepancyType();
-        };
+        boolean processed = DISCREPANCY_STATUS_PROCESSED.equals(row.status());
+        String refundAmount = processed
+                ? formatMoney(row.refundAmount() == null
+                        ? row.unitPrice().multiply(BigDecimal.valueOf(row.quantity())) : row.refundAmount())
+                : null;
+        String note;
+        if (processed) {
+            note = "已处理为「退款、不补发」："
+                    + (DISCREPANCY_TYPE_SHORT.equals(row.discrepancyType())
+                            ? "对应数量已记为已取消未发" : "残次品仍保留在残次品库存桶")
+                    + "，供应商待退 ¥" + refundAmount + "；确认后不能撤回或重复处理；"
+                    + "不补发、不退货、不换货，未人工调整金额。";
+        } else {
+            note = switch (row.discrepancyType()) {
+                case DISCREPANCY_TYPE_DAMAGED -> "到货破损差异由验收残次自动生成，数量等于残次品数量；"
+                        + "残次品保留在残次品库存桶，当前待处理。只能处理为「退款、不补发」；"
+                        + "确认后形成供应商待退并保留残次库存，不能撤回或重复处理；不补发、不退货、不换货。";
+                case DISCREPANCY_TYPE_SHORT -> "未发差异由采购对未发余量创建，当前待处理；只能处理为「退款、不补发」。"
+                        + "确认后对应数量记为已取消未发并形成供应商待退，不能撤回或重复处理；不补发、不退货、不换货。";
+                default -> "差异事项：" + row.discrepancyType();
+            };
+        }
         return new DiscrepancyItemView(
                 row.discrepancyId(),
                 row.discrepancyNo(),
@@ -97,7 +116,14 @@ public final class WarehouseAcceptanceViews {
                 operatorView(row.createdByOperatorId(), row.createdByOperatorName(), row.createdByRoleCode()),
                 row.dataSource(),
                 DataSourceKinds.label(row.dataSource()),
-                note);
+                note,
+                row.processingType(),
+                row.processingType() == null ? null : processingTypeLabel(row.processingType()),
+                refundAmount,
+                formatTime(row.processedAt()),
+                row.processedByOperatorId() == null ? null : operatorView(
+                        row.processedByOperatorId(), row.processedByOperatorName(), row.processedByRoleCode()),
+                row.processAuditEventId());
     }
 
     public static InventoryBucketView toBucketView(InventoryBucketRow row) {
@@ -165,7 +191,15 @@ public final class WarehouseAcceptanceViews {
     public static String discrepancyStatusLabel(String status) {
         return switch (status) {
             case DISCREPANCY_STATUS_PENDING -> "待处理";
+            case DISCREPANCY_STATUS_PROCESSED -> "已处理（退款、不补发）";
             default -> status;
+        };
+    }
+
+    public static String processingTypeLabel(String processingType) {
+        return switch (processingType) {
+            case PROCESSING_TYPE_REFUND_NO_REPLACEMENT -> PROCESSING_TYPE_REFUND_NO_REPLACEMENT_LABEL;
+            default -> processingType;
         };
     }
 

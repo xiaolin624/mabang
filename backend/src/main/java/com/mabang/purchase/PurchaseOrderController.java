@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.mabang.common.PageResponse;
 import com.mabang.identity.OperatorContext;
 import com.mabang.purchase.PurchaseOrderDtos.CreationOptionsView;
+import com.mabang.purchase.PurchaseOrderDtos.DiscrepancyActionResult;
 import com.mabang.purchase.PurchaseOrderDtos.PlatformOrderActionResult;
 import com.mabang.purchase.PurchaseOrderDtos.PurchaseOrderCreationResult;
 import com.mabang.purchase.PurchaseOrderDtos.PurchaseOrderDetailView;
@@ -89,6 +90,45 @@ public class PurchaseOrderController {
                                                     HttpServletRequest httpRequest) {
         OperatorContext context = OperatorContext.require(httpRequest);
         return purchaseOrderService.createShipmentBatch(context, purchaseOrderId, body,
+                httpRequest.getRequestURI());
+    }
+
+    /**
+     * 创建未发（SHORT）差异：仅采购；只对未发余量创建，且必须在订单拉取（模拟视为已支付）
+     * 且该采购行已有供应商声明发货之后；发货前、未支付、非正数或超过未发余量被拒绝且无副作用。
+     * 请求体：lineId 或 lineNo、quantity，可选 discrepancyType=SHORT。
+     */
+    @PostMapping("/{purchaseOrderId}/discrepancies")
+    public DiscrepancyActionResult createShortDiscrepancy(@PathVariable String purchaseOrderId,
+                                                          @RequestBody(required = false) JsonNode body,
+                                                          HttpServletRequest httpRequest) {
+        OperatorContext context = OperatorContext.require(httpRequest);
+        return purchaseOrderService.createShortDiscrepancy(context, purchaseOrderId, body,
+                httpRequest.getRequestURI());
+    }
+
+    /**
+     * 处理差异为「退款、不补发」：仅采购；SHORT 确认后取消对应未发数量，DAMAGED 确认后保留残次品库存；
+     * 两类差异都形成供应商待退，确认后不能撤回或重复处理；不补发、不退货、不换货、不人工改金额。
+     * 请求体可为空或 {"processingType":"REFUND_NO_REPLACEMENT"}；任何金额/数量结果字段一律拒绝。
+     */
+    @PostMapping("/{purchaseOrderId}/discrepancies/{discrepancyId}/process")
+    public DiscrepancyActionResult processDiscrepancy(@PathVariable String purchaseOrderId,
+                                                      @PathVariable String discrepancyId,
+                                                      @RequestBody(required = false) JsonNode body,
+                                                      HttpServletRequest httpRequest) {
+        OperatorContext context = OperatorContext.require(httpRequest);
+        return purchaseOrderService.processDiscrepancy(context, purchaseOrderId, discrepancyId, body,
+                httpRequest.getRequestURI());
+    }
+
+    /** 首版不支持撤回差异（待处理与已处理都不能撤回）；返回明确的 409 且无副作用。 */
+    @PostMapping("/{purchaseOrderId}/discrepancies/{discrepancyId}/withdraw")
+    public DiscrepancyActionResult withdrawDiscrepancy(@PathVariable String purchaseOrderId,
+                                                       @PathVariable String discrepancyId,
+                                                       HttpServletRequest httpRequest) {
+        OperatorContext context = OperatorContext.require(httpRequest);
+        return purchaseOrderService.withdrawDiscrepancy(context, purchaseOrderId, discrepancyId,
                 httpRequest.getRequestURI());
     }
 }

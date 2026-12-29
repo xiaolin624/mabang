@@ -67,6 +67,8 @@ public class OperatorController {
             permissions.add("SIMULATE_PLATFORM_ORDER");
             permissions.add("PULL_PLATFORM_ORDER");
             permissions.add("CREATE_SHIPMENT_BATCH");
+            permissions.add("CREATE_SHORT_DISCREPANCY");
+            permissions.add("PROCESS_DISCREPANCY");
         }
         if (operator.role() == Role.WAREHOUSE) {
             permissions.add("CONFIRM_WAREHOUSE_RECEIPT");

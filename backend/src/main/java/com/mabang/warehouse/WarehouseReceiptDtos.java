@@ -110,7 +110,10 @@ public final class WarehouseReceiptDtos {
             String note) {
     }
 
-    /** 差异事项：首版只有未发 SHORT 与到货破损 DAMAGED；T9 只自动生成残次对应的待处理 DAMAGED。 */
+    /**
+     * 差异事项：首版只有未发 SHORT 与到货破损 DAMAGED。
+     * T9 自动生成残次对应的待处理 DAMAGED；T11 由采购创建 SHORT，并把两类差异都处理为「退款、不补发」。
+     */
     public record DiscrepancyItemView(
             String discrepancyId,
             String discrepancyNo,
@@ -136,7 +139,13 @@ public final class WarehouseReceiptDtos {
             OperatorView createdBy,
             String dataSource,
             String dataSourceLabel,
-            String note) {
+            String note,
+            String processingType,
+            String processingTypeLabel,
+            String refundAmount,
+            String processedAt,
+            OperatorView processedBy,
+            Long processAuditEventId) {
     }
 
     /** 仓库 × 内部 SKU 的库存桶余额：验收合格进入 PENDING_LISTING，残次进入 DEFECTIVE；SELLABLE 只由上架（T10）写入。 */
