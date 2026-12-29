@@ -1,0 +1,3625 @@
+{
+  "snapshotId": "1688-public-seo-2026-12-29",
+  "platform": "1688",
+  "sourceKind": "public-seo-channel-pages",
+  "capturedAt": "2026-12-29T18:02:53+08:00",
+  "offerCount": 120,
+  "sourceSummaries": [
+    {
+      "file": "data/raw/1688/chanpin-B1A3CEF1B1AD.html",
+      "sha256": "ac55415c694e7bc7dc245649ff110ed3e26a2325b7fa53bf4beab6f23f0aa8d9",
+      "channelKeyword": "保务杯",
+      "channelUrl": "https://www.1688.com/chanpin/-B1A3CEF1B1AD.html",
+      "capturedAt": "2026-12-29T18:02:53+08:00",
+      "cardCount": 60,
+      "parsedCount": 60,
+      "duplicateCount": 0,
+      "note": "抓取时关键词是 GBK 编码笔误“保务杯”；页面商品与卡片数据均为 1688 实际返回。"
+    },
+    {
+      "file": "data/raw/1688/chanpin-C5AEC5AE.html",
+      "sha256": "ac03161dc80294ef28c127dd7e89849433aa80f2eee11e6304cc5beadfe13815",
+      "channelKeyword": "女女",
+      "channelUrl": "https://www.1688.com/chanpin/-C5AEC5AE.html",
+      "capturedAt": "2026-12-29T18:02:55+08:00",
+      "cardCount": 60,
+      "parsedCount": 60,
+      "duplicateCount": 0,
+      "note": "抓取时关键词是 GBK 编码笔误“女女”；页面商品与卡片数据均为 1688 实际返回。"
+    }
+  ],
+  "caveats": [
+    "仅抓取到两个公开 SEO 频道页，各 60 条，共 120 条；未达到原计划的 200 条。",
+    "价格和起订量来自列表展示口径，未进入详情页二次核验；列表价不保证等于详情页阶梯价或成交价。",
+    "起订量缺失的记录保留原始文案，数值字段为空；不得用价格替代或推断。",
+    "未绕过登录、验证码或风控；详情页与搜索页未登录访问会被跳转或验证码拦截。",
+    "这些是商品快照，不表示当前仍有库存、价格未变或供应商可接单。"
+  ],
+  "offers": [
+    {
+      "platform": "1688",
+      "offerId": "1102741032048",
+      "title": "简约风香务餐县家厅省保杯干礼意会装陶务伴三礼商务活动工厂批发",
+      "url": "https://detail.1688.com/offer/1102741032048.html",
+      "imageUrl": "https://cbu01.alicdn.com/img/ibank/O1CN01PeUlZ4xoBJB3thOC_!!2222383780855-0-cib.jpg",
+      "listPrice": "82.40",
+      "currency": "CNY",
+      "moqText": "1件起订",
+      "moqQuantity": 1,
+      "moqUnit": "件",
+      "supplier": {
+        "name": "唐山鸿凯陶瓷有限公司",
+        "yearsOnPlatform": 1
+      },
+      "serviceTags": [
+        "48小时发货",
+        "退货包运费"
+      ],
+      "channel": {
+        "keyword": "保务杯",
+        "url": "https://www.1688.com/chanpin/-B1A3CEF1B1AD.html"
+      },
+      "provenance": {
+        "capturedAt": "2026-12-29T18:02:53+08:00",
+        "rawFile": "data/raw/1688/chanpin-B1A3CEF1B1AD.html",
+        "rawSha256": "ac55415c694e7bc7dc245649ff110ed3e26a2325b7fa53bf4beab6f23f0aa8d9",
+        "extraction": "JSON-LD/卡片 DOM 交叉结构；价格与起订量为列表展示口径"
+      }
+    },
+    {
+      "platform": "1688",
+      "offerId": "957977468941",
+      "title": "全光谱护眼筒灯嵌入式75mm深杯防眩目家用超亮大瓦数led天花灯具",
+      "url": "https://detail.1688.com/offer/957977468941.html",
+      "imageUrl": "https://cbu01.alicdn.com/img/ibank/O1CN01ynQuQI22H6lgtk4BV_!!2219806297094-0-cib.jpg",
+      "listPrice": "16.00",
+      "currency": "CNY",
+      "moqText": "1个起订",
+      "moqQuantity": 1,
+      "moqUnit": "个",
+      "supplier": {
+        "name": "中山市曼烁灯饰有限公司",
+        "yearsOnPlatform": 2
+      },
+      "serviceTags": [
+        "退货包运费"
+      ],
+      "channel": {
+        "keyword": "保务杯",
+        "url": "https://www.1688.com/chanpin/-B1A3CEF1B1AD.html"
+      },
+      "provenance": {
+        "capturedAt": "2026-12-29T18:02:53+08:00",
+        "rawFile": "data/raw/1688/chanpin-B1A3CEF1B1AD.html",
+        "rawSha256": "ac55415c694e7bc7dc245649ff110ed3e26a2325b7fa53bf4beab6f23f0aa8d9",
+        "extraction": "JSON-LD/卡片 DOM 交叉结构；价格与起订量为列表展示口径"
+      }
+    },
+    {
+      "platform": "1688",
+      "offerId": "1061371343681",
+      "title": "电子生煎炉商用不锈钢燃气点心炉烤饼炉煎锅生煎包炉水煎包煎饺子",
+      "url": "https://detail.1688.com/offer/1061371343681.html",
+      "imageUrl": "https://cbu01.alicdn.com/img/ibank/O1CN01C620SL1pG6yJZanDN_!!2219758775332-0-cib.jpg",
+      "listPrice": "622.50",
+      "currency": "CNY",
+      "moqText": "1件起订",
+      "moqQuantity": 1,
+      "moqUnit": "件",
+      "supplier": {
+        "name": "杭州建德务几贸易商行",
+        "yearsOnPlatform": 2
+      },
+      "serviceTags": [
+        "退货包运费"
+      ],
+      "channel": {
+        "keyword": "保务杯",
+        "url": "https://www.1688.com/chanpin/-B1A3CEF1B1AD.html"
+      },
+      "provenance": {
+        "capturedAt": "2026-12-29T18:02:53+08:00",
+        "rawFile": "data/raw/1688/chanpin-B1A3CEF1B1AD.html",
+        "rawSha256": "ac55415c694e7bc7dc245649ff110ed3e26a2325b7fa53bf4beab6f23f0aa8d9",
+        "extraction": "JSON-LD/卡片 DOM 交叉结构；价格与起订量为列表展示口径"
+      }
+    },
+    {
+      "platform": "1688",
+      "offerId": "948512997557",
+      "title": "全光谱护眼筒灯嵌入式75mm深杯防眩目家用超亮大瓦数led天花灯具",
+      "url": "https://detail.1688.com/offer/948512997557.html",
+      "imageUrl": "https://cbu01.alicdn.com/img/ibank/O1CN01cx2Kjg22H6lfQ9h1U_!!2219806297094-0-cib.jpg",
+      "listPrice": "14.50",
+      "currency": "CNY",
+      "moqText": "1个起订",
+      "moqQuantity": 1,
+      "moqUnit": "个",
+      "supplier": {
+        "name": "中山市曼烁灯饰有限公司",
+        "yearsOnPlatform": 2
+      },
+      "serviceTags": [
+        "48小时发货",
+        "退货包运费"
+      ],
+      "channel": {
+        "keyword": "保务杯",
+        "url": "https://www.1688.com/chanpin/-B1A3CEF1B1AD.html"
+      },
+      "provenance": {
+        "capturedAt": "2026-12-29T18:02:53+08:00",
+        "rawFile": "data/raw/1688/chanpin-B1A3CEF1B1AD.html",
+        "rawSha256": "ac55415c694e7bc7dc245649ff110ed3e26a2325b7fa53bf4beab6f23f0aa8d9",
+        "extraction": "JSON-LD/卡片 DOM 交叉结构；价格与起订量为列表展示口径"
+      }
+    },
+    {
+      "platform": "1688",
+      "offerId": "927268989275",
+      "title": "高颜值覆钛渐变口袋杯迷你便携钛杯双层真空保温水杯高档礼品杯子",
+      "url": "https://detail.1688.com/offer/927268989275.html",
+      "imageUrl": "https://cbu01.alicdn.com/img/ibank/O1CN01c1aIve1oOWY2r0SfP_!!2217914575215-0-cib.jpg",
+      "listPrice": "17.20",
+      "currency": "CNY",
+      "moqText": "1个起订",
+      "moqQuantity": 1,
+      "moqUnit": "个",
+      "supplier": {
+        "name": "永康市启力工贸有限公司",
+        "yearsOnPlatform": null
+      },
+      "serviceTags": [
+        "48小时发货",
+        "退货包运费"
+      ],
+      "channel": {
+        "keyword": "保务杯",
+        "url": "https://www.1688.com/chanpin/-B1A3CEF1B1AD.html"
+      },
+      "provenance": {
+        "capturedAt": "2026-12-29T18:02:53+08:00",
+        "rawFile": "data/raw/1688/chanpin-B1A3CEF1B1AD.html",
+        "rawSha256": "ac55415c694e7bc7dc245649ff110ed3e26a2325b7fa53bf4beab6f23f0aa8d9",
+        "extraction": "JSON-LD/卡片 DOM 交叉结构；价格与起订量为列表展示口径"
+      }
+    },
+    {
+      "platform": "1688",
+      "offerId": "867078101893",
+      "title": "新款栀子花保温杯316不锈钢大容量水杯户外便携高颜值女生泡茶杯",
+      "url": "https://detail.1688.com/offer/867078101893.html",
+      "imageUrl": "https://cbu01.alicdn.com/img/ibank/O1CN012S9iYj1LeRTgk5ZNT_!!2217591551324-0-cib.jpg",
+      "listPrice": "21.00",
+      "currency": "CNY",
+      "moqText": "2个起订",
+      "moqQuantity": 2,
+      "moqUnit": "个",
+      "supplier": {
+        "name": "永康市兴燃工贸有限公司",
+        "yearsOnPlatform": 3
+      },
+      "serviceTags": [
+        "破损包赔",
+        "退货包运费"
+      ],
+      "channel": {
+        "keyword": "保务杯",
+        "url": "https://www.1688.com/chanpin/-B1A3CEF1B1AD.html"
+      },
+      "provenance": {
+        "capturedAt": "2026-12-29T18:02:53+08:00",
+        "rawFile": "data/raw/1688/chanpin-B1A3CEF1B1AD.html",
+        "rawSha256": "ac55415c694e7bc7dc245649ff110ed3e26a2325b7fa53bf4beab6f23f0aa8d9",
+        "extraction": "JSON-LD/卡片 DOM 交叉结构；价格与起订量为列表展示口径"
+      }
+    },
+    {
+      "platform": "1688",
+      "offerId": "1101830242781",
+      "title": "食品级不锈钢大容量水杯家用办公室餐饮泡茶保温壶智能显温焖茶壶",
+      "url": "https://detail.1688.com/offer/1101830242781.html",
+      "imageUrl": "https://cbu01.alicdn.com/img/ibank/O1CN01hESersFTbyI3thOC_!!2223268677510-0-cib.jpg",
+      "listPrice": "18.90",
+      "currency": "CNY",
+      "moqText": "已售100+件",
+      "moqQuantity": null,
+      "moqUnit": null,
+      "supplier": {
+        "name": "永康市研初五金制品厂",
+        "yearsOnPlatform": null
+      },
+      "serviceTags": [
+        "48小时发货",
+        "退货包运费"
+      ],
+      "channel": {
+        "keyword": "保务杯",
+        "url": "https://www.1688.com/chanpin/-B1A3CEF1B1AD.html"
+      },
+      "provenance": {
+        "capturedAt": "2026-12-29T18:02:53+08:00",
+        "rawFile": "data/raw/1688/chanpin-B1A3CEF1B1AD.html",
+        "rawSha256": "ac55415c694e7bc7dc245649ff110ed3e26a2325b7fa53bf4beab6f23f0aa8d9",
+        "extraction": "JSON-LD/卡片 DOM 交叉结构；价格与起订量为列表展示口径"
+      }
+    },
+    {
+      "platform": "1688",
+      "offerId": "962583634459",
+      "title": "316不锈钢浮球吸管保温杯女高颜值便携提绳卡通可爱便携水杯定制",
+      "url": "https://detail.1688.com/offer/962583634459.html",
+      "imageUrl": "https://cbu01.alicdn.com/img/ibank/O1CN01iGI3OP1Q4miQDj1LH_!!3504721923-0-cib.jpg",
+      "listPrice": "13.80",
+      "currency": "CNY",
+      "moqText": "50个起订",
+      "moqQuantity": 50,
+      "moqUnit": "个",
+      "supplier": {
+        "name": "永康市璟航工贸有限公司",
+        "yearsOnPlatform": 10
+      },
+      "serviceTags": [
+        "48小时发货",
+        "退货包运费"
+      ],
+      "channel": {
+        "keyword": "保务杯",
+        "url": "https://www.1688.com/chanpin/-B1A3CEF1B1AD.html"
+      },
+      "provenance": {
+        "capturedAt": "2026-12-29T18:02:53+08:00",
+        "rawFile": "data/raw/1688/chanpin-B1A3CEF1B1AD.html",
+        "rawSha256": "ac55415c694e7bc7dc245649ff110ed3e26a2325b7fa53bf4beab6f23f0aa8d9",
+        "extraction": "JSON-LD/卡片 DOM 交叉结构；价格与起订量为列表展示口径"
+      }
+    },
+    {
+      "platform": "1688",
+      "offerId": "985478552803",
+      "title": "跨境温显双层不锈钢直身保温杯男女公司商务礼品水杯可刻字印LOGO",
+      "url": "https://detail.1688.com/offer/985478552803.html",
+      "imageUrl": "https://cbu01.alicdn.com/img/ibank/O1CN01QJNlrzH3yyH3thOC_!!2220884242404-0-cib.jpg",
+      "listPrice": "7.30",
+      "currency": "CNY",
+      "moqText": "已售100+件",
+      "moqQuantity": null,
+      "moqUnit": null,
+      "supplier": {
+        "name": "永康市锐硕工贸有限公司",
+        "yearsOnPlatform": null
+      },
+      "serviceTags": [
+        "48小时发货",
+        "退货包运费"
+      ],
+      "channel": {
+        "keyword": "保务杯",
+        "url": "https://www.1688.com/chanpin/-B1A3CEF1B1AD.html"
+      },
+      "provenance": {
+        "capturedAt": "2026-12-29T18:02:53+08:00",
+        "rawFile": "data/raw/1688/chanpin-B1A3CEF1B1AD.html",
+        "rawSha256": "ac55415c694e7bc7dc245649ff110ed3e26a2325b7fa53bf4beab6f23f0aa8d9",
+        "extraction": "JSON-LD/卡片 DOM 交叉结构；价格与起订量为列表展示口径"
+      }
+    },
+    {
+      "platform": "1688",
+      "offerId": "676371015612",
+      "title": "创意304不锈钢咖啡杯翻盖便携车载随手杯真空保温杯礼品水杯批发",
+      "url": "https://detail.1688.com/offer/676371015612.html",
+      "imageUrl": "https://cbu01.alicdn.com/img/ibank/O1CN01bi5ohz5YQNF37MJM_!!2214059762909-0-cib.jpg",
+      "listPrice": "17.80",
+      "currency": "CNY",
+      "moqText": "3个起订",
+      "moqQuantity": 3,
+      "moqUnit": "个",
+      "supplier": {
+        "name": "永康市亿千喜杯业有限公司",
+        "yearsOnPlatform": 5
+      },
+      "serviceTags": [
+        "48小时发货",
+        "退货包运费"
+      ],
+      "channel": {
+        "keyword": "保务杯",
+        "url": "https://www.1688.com/chanpin/-B1A3CEF1B1AD.html"
+      },
+      "provenance": {
+        "capturedAt": "2026-12-29T18:02:53+08:00",
+        "rawFile": "data/raw/1688/chanpin-B1A3CEF1B1AD.html",
+        "rawSha256": "ac55415c694e7bc7dc245649ff110ed3e26a2325b7fa53bf4beab6f23f0aa8d9",
+        "extraction": "JSON-LD/卡片 DOM 交叉结构；价格与起订量为列表展示口径"
+      }
+    },
+    {
+      "platform": "1688",
+      "offerId": "959148241423",
+      "title": "手柄办公保温杯不锈钢做高档家用泡茶杯子防刮耐磨带手柄批发刻字",
+      "url": "https://detail.1688.com/offer/959148241423.html",
+      "imageUrl": "https://cbu01.alicdn.com/img/ibank/O1CN01tFgPpt1VzdzUVu0jx_!!2514212724-0-cib.jpg",
+      "listPrice": "28.00",
+      "currency": "CNY",
+      "moqText": "1个起订",
+      "moqQuantity": 1,
+      "moqUnit": "个",
+      "supplier": {
+        "name": "永康市哈朗工贸有限公司",
+        "yearsOnPlatform": null
+      },
+      "serviceTags": [
+        "48小时发货",
+        "退货包运费"
+      ],
+      "channel": {
+        "keyword": "保务杯",
+        "url": "https://www.1688.com/chanpin/-B1A3CEF1B1AD.html"
+      },
+      "provenance": {
+        "capturedAt": "2026-12-29T18:02:53+08:00",
+        "rawFile": "data/raw/1688/chanpin-B1A3CEF1B1AD.html",
+        "rawSha256": "ac55415c694e7bc7dc245649ff110ed3e26a2325b7fa53bf4beab6f23f0aa8d9",
+        "extraction": "JSON-LD/卡片 DOM 交叉结构；价格与起订量为列表展示口径"
+      }
+    },
+    {
+      "platform": "1688",
+      "offerId": "832459885821",
+      "title": "商务男士用316不锈钢保温杯家用办公智能温显茶杯茶水分离泡茶杯",
+      "url": "https://detail.1688.com/offer/832459885821.html",
+      "imageUrl": "https://cbu01.alicdn.com/img/ibank/O1CN01HyZYXV2Ij4t34CfTn_!!2215963409321-0-cib.jpg",
+      "listPrice": "24.00",
+      "currency": "CNY",
+      "moqText": "2个起订",
+      "moqQuantity": 2,
+      "moqUnit": "个",
+      "supplier": {
+        "name": "永康市鸿赢工贸有限公司",
+        "yearsOnPlatform": null
+      },
+      "serviceTags": [
+        "48小时发货",
+        "退货包运费"
+      ],
+      "channel": {
+        "keyword": "保务杯",
+        "url": "https://www.1688.com/chanpin/-B1A3CEF1B1AD.html"
+      },
+      "provenance": {
+        "capturedAt": "2026-12-29T18:02:53+08:00",
+        "rawFile": "data/raw/1688/chanpin-B1A3CEF1B1AD.html",
+        "rawSha256": "ac55415c694e7bc7dc245649ff110ed3e26a2325b7fa53bf4beab6f23f0aa8d9",
+        "extraction": "JSON-LD/卡片 DOM 交叉结构；价格与起订量为列表展示口径"
+      }
+    },
+    {
+      "platform": "1688",
+      "offerId": "651444361954",
+      "title": "外贸热供不锈钢12oz马克杯真空保温保冷手柄杯办公便携咖啡杯批发",
+      "url": "https://detail.1688.com/offer/651444361954.html",
+      "imageUrl": "https://cbu01.alicdn.com/img/ibank/O1CN017wzfnk2AZtgS8mml0_!!2211662898218-0-cib.jpg",
+      "listPrice": "27.00",
+      "currency": "CNY",
+      "moqText": "2个起订",
+      "moqQuantity": 2,
+      "moqUnit": "个",
+      "supplier": {
+        "name": "永康市开发区恩隆日用五金制品厂",
+        "yearsOnPlatform": null
+      },
+      "serviceTags": [
+        "48小时发货",
+        "退货包运费"
+      ],
+      "channel": {
+        "keyword": "保务杯",
+        "url": "https://www.1688.com/chanpin/-B1A3CEF1B1AD.html"
+      },
+      "provenance": {
+        "capturedAt": "2026-12-29T18:02:53+08:00",
+        "rawFile": "data/raw/1688/chanpin-B1A3CEF1B1AD.html",
+        "rawSha256": "ac55415c694e7bc7dc245649ff110ed3e26a2325b7fa53bf4beab6f23f0aa8d9",
+        "extraction": "JSON-LD/卡片 DOM 交叉结构；价格与起订量为列表展示口径"
+      }
+    },
+    {
+      "platform": "1688",
+      "offerId": "862543769309",
+      "title": "雅莱316不锈钢保温杯带杯盖男女士高颜值户外便携过滤网泡茶杯子",
+      "url": "https://detail.1688.com/offer/862543769309.html",
+      "imageUrl": "https://cbu01.alicdn.com/img/ibank/O1CN018RkOVw1xB5QNBFE5R_!!2641116404-0-cib.jpg",
+      "listPrice": "27.00",
+      "currency": "CNY",
+      "moqText": "1个起订",
+      "moqQuantity": 1,
+      "moqUnit": "个",
+      "supplier": {
+        "name": "金华市赛邦日用百货有限公司",
+        "yearsOnPlatform": null
+      },
+      "serviceTags": [
+        "48小时发货",
+        "退货包运费"
+      ],
+      "channel": {
+        "keyword": "保务杯",
+        "url": "https://www.1688.com/chanpin/-B1A3CEF1B1AD.html"
+      },
+      "provenance": {
+        "capturedAt": "2026-12-29T18:02:53+08:00",
+        "rawFile": "data/raw/1688/chanpin-B1A3CEF1B1AD.html",
+        "rawSha256": "ac55415c694e7bc7dc245649ff110ed3e26a2325b7fa53bf4beab6f23f0aa8d9",
+        "extraction": "JSON-LD/卡片 DOM 交叉结构；价格与起订量为列表展示口径"
+      }
+    },
+    {
+      "platform": "1688",
+      "offerId": "1055156460227",
+      "title": "创意可爱风苹果吸管杯316不锈钢高颜值保温杯户外便携带提绳水杯",
+      "url": "https://detail.1688.com/offer/1055156460227.html",
+      "imageUrl": "https://cbu01.alicdn.com/img/ibank/O1CN01JoikX41j68e91ZI82_!!2220616524498-0-cib.jpg",
+      "listPrice": "13.00",
+      "currency": "CNY",
+      "moqText": "2个起订",
+      "moqQuantity": 2,
+      "moqUnit": "个",
+      "supplier": {
+        "name": "永康市正曜工贸有限公司",
+        "yearsOnPlatform": 2
+      },
+      "serviceTags": [
+        "48小时发货",
+        "退货包运费"
+      ],
+      "channel": {
+        "keyword": "保务杯",
+        "url": "https://www.1688.com/chanpin/-B1A3CEF1B1AD.html"
+      },
+      "provenance": {
+        "capturedAt": "2026-12-29T18:02:53+08:00",
+        "rawFile": "data/raw/1688/chanpin-B1A3CEF1B1AD.html",
+        "rawSha256": "ac55415c694e7bc7dc245649ff110ed3e26a2325b7fa53bf4beab6f23f0aa8d9",
+        "extraction": "JSON-LD/卡片 DOM 交叉结构；价格与起订量为列表展示口径"
+      }
+    },
+    {
+      "platform": "1688",
+      "offerId": "894410653100",
+      "title": "太阳壶316不锈钢保温杯大容量泡茶水杯户外便携运动水壶礼品杯子",
+      "url": "https://detail.1688.com/offer/894410653100.html",
+      "imageUrl": "https://cbu01.alicdn.com/img/ibank/O1CN01lYmUHN1Zn3Uw9Ydy3_!!2215476583238-0-cib.jpg",
+      "listPrice": "9.56",
+      "currency": "CNY",
+      "moqText": "1个起订",
+      "moqQuantity": 1,
+      "moqUnit": "个",
+      "supplier": {
+        "name": "义乌市烨赫杯业有限公司",
+        "yearsOnPlatform": null
+      },
+      "serviceTags": [
+        "48小时发货",
+        "退货包运费"
+      ],
+      "channel": {
+        "keyword": "保务杯",
+        "url": "https://www.1688.com/chanpin/-B1A3CEF1B1AD.html"
+      },
+      "provenance": {
+        "capturedAt": "2026-12-29T18:02:53+08:00",
+        "rawFile": "data/raw/1688/chanpin-B1A3CEF1B1AD.html",
+        "rawSha256": "ac55415c694e7bc7dc245649ff110ed3e26a2325b7fa53bf4beab6f23f0aa8d9",
+        "extraction": "JSON-LD/卡片 DOM 交叉结构；价格与起订量为列表展示口径"
+      }
+    },
+    {
+      "platform": "1688",
+      "offerId": "1014650839827",
+      "title": "新款铃兰花不锈钢保温杯办公室用带提绳水杯咖啡杯大口径便携车",
+      "url": "https://detail.1688.com/offer/1014650839827.html",
+      "imageUrl": "https://cbu01.alicdn.com/img/ibank/O1CN01v1fesG2A1YHcL2IzV_!!2219816798143-0-cib.jpg",
+      "listPrice": "12.00",
+      "currency": "CNY",
+      "moqText": "2个起订",
+      "moqQuantity": 2,
+      "moqUnit": "个",
+      "supplier": {
+        "name": "永康市铭选工贸有限公司",
+        "yearsOnPlatform": 2
+      },
+      "serviceTags": [
+        "48小时发货",
+        "退货包运费"
+      ],
+      "channel": {
+        "keyword": "保务杯",
+        "url": "https://www.1688.com/chanpin/-B1A3CEF1B1AD.html"
+      },
+      "provenance": {
+        "capturedAt": "2026-12-29T18:02:53+08:00",
+        "rawFile": "data/raw/1688/chanpin-B1A3CEF1B1AD.html",
+        "rawSha256": "ac55415c694e7bc7dc245649ff110ed3e26a2325b7fa53bf4beab6f23f0aa8d9",
+        "extraction": "JSON-LD/卡片 DOM 交叉结构；价格与起订量为列表展示口径"
+      }
+    },
+    {
+      "platform": "1688",
+      "offerId": "994212868127",
+      "title": "跨境新款64oz大容量太空壶 304不锈钢保温杯户外便携提手运动水壶",
+      "url": "https://detail.1688.com/offer/994212868127.html",
+      "imageUrl": "https://cbu01.alicdn.com/img/ibank/O1CN01ccfmal1N4pw4K79Is_!!2219745611517-0-cib.jpg",
+      "listPrice": "35.00",
+      "currency": "CNY",
+      "moqText": "1个起订",
+      "moqQuantity": 1,
+      "moqUnit": "个",
+      "supplier": {
+        "name": "永康市皙皙工贸有限公司",
+        "yearsOnPlatform": 2
+      },
+      "serviceTags": [
+        "48小时发货",
+        "退货包运费"
+      ],
+      "channel": {
+        "keyword": "保务杯",
+        "url": "https://www.1688.com/chanpin/-B1A3CEF1B1AD.html"
+      },
+      "provenance": {
+        "capturedAt": "2026-12-29T18:02:53+08:00",
+        "rawFile": "data/raw/1688/chanpin-B1A3CEF1B1AD.html",
+        "rawSha256": "ac55415c694e7bc7dc245649ff110ed3e26a2325b7fa53bf4beab6f23f0aa8d9",
+        "extraction": "JSON-LD/卡片 DOM 交叉结构；价格与起订量为列表展示口径"
+      }
+    },
+    {
+      "platform": "1688",
+      "offerId": "1050716370813",
+      "title": "跨境304不锈钢保温高脚杯双层真空水杯保冷红酒杯防漏冷饮杯",
+      "url": "https://detail.1688.com/offer/1050716370813.html",
+      "imageUrl": "https://cbu01.alicdn.com/img/ibank/O1CN01HDlopajXfYE24uCu_!!6000000002280-0-cib.jpg",
+      "listPrice": "25.80",
+      "currency": "CNY",
+      "moqText": "5个起订",
+      "moqQuantity": 5,
+      "moqUnit": "个",
+      "supplier": {
+        "name": "永康市霖铄五金制品厂",
+        "yearsOnPlatform": null
+      },
+      "serviceTags": [
+        "包邮",
+        "退货包运费"
+      ],
+      "channel": {
+        "keyword": "保务杯",
+        "url": "https://www.1688.com/chanpin/-B1A3CEF1B1AD.html"
+      },
+      "provenance": {
+        "capturedAt": "2026-12-29T18:02:53+08:00",
+        "rawFile": "data/raw/1688/chanpin-B1A3CEF1B1AD.html",
+        "rawSha256": "ac55415c694e7bc7dc245649ff110ed3e26a2325b7fa53bf4beab6f23f0aa8d9",
+        "extraction": "JSON-LD/卡片 DOM 交叉结构；价格与起订量为列表展示口径"
+      }
+    },
+    {
+      "platform": "1688",
+      "offerId": "829261845095",
+      "title": "亚马逊20oz汽车杯304不锈钢保温杯户外旅行便携式手提冰霸杯批发",
+      "url": "https://detail.1688.com/offer/829261845095.html",
+      "imageUrl": "https://cbu01.alicdn.com/img/ibank/O1CN016pOB3q2HNGHq76kul_!!2208876679138-0-cib.jpg",
+      "listPrice": "15.00",
+      "currency": "CNY",
+      "moqText": "1个起订",
+      "moqQuantity": 1,
+      "moqUnit": "个",
+      "supplier": {
+        "name": "永康市新轩潞工贸有限公司",
+        "yearsOnPlatform": 7
+      },
+      "serviceTags": [
+        "48小时发货",
+        "退货包运费"
+      ],
+      "channel": {
+        "keyword": "保务杯",
+        "url": "https://www.1688.com/chanpin/-B1A3CEF1B1AD.html"
+      },
+      "provenance": {
+        "capturedAt": "2026-12-29T18:02:53+08:00",
+        "rawFile": "data/raw/1688/chanpin-B1A3CEF1B1AD.html",
+        "rawSha256": "ac55415c694e7bc7dc245649ff110ed3e26a2325b7fa53bf4beab6f23f0aa8d9",
+        "extraction": "JSON-LD/卡片 DOM 交叉结构；价格与起订量为列表展示口径"
+      }
+    },
+    {
+      "platform": "1688",
+      "offerId": "735146668582",
+      "title": "富光保温杯定制马克杯316不锈钢咖啡杯男办公室杯子批发水杯印字",
+      "url": "https://detail.1688.com/offer/735146668582.html",
+      "imageUrl": "https://cbu01.alicdn.com/img/ibank/O1CN01v8j7El7to2B21stE_!!980238250-0-cib.jpg",
+      "listPrice": "49.90",
+      "currency": "CNY",
+      "moqText": "1个起订",
+      "moqQuantity": 1,
+      "moqUnit": "个",
+      "supplier": {
+        "name": "杭州新富光家居用品有限公司",
+        "yearsOnPlatform": null
+      },
+      "serviceTags": [
+        "包邮",
+        "退货包运费"
+      ],
+      "channel": {
+        "keyword": "保务杯",
+        "url": "https://www.1688.com/chanpin/-B1A3CEF1B1AD.html"
+      },
+      "provenance": {
+        "capturedAt": "2026-12-29T18:02:53+08:00",
+        "rawFile": "data/raw/1688/chanpin-B1A3CEF1B1AD.html",
+        "rawSha256": "ac55415c694e7bc7dc245649ff110ed3e26a2325b7fa53bf4beab6f23f0aa8d9",
+        "extraction": "JSON-LD/卡片 DOM 交叉结构；价格与起订量为列表展示口径"
+      }
+    },
+    {
+      "platform": "1688",
+      "offerId": "988350242986",
+      "title": "哈利波特赫敏马尔福316保温杯大容量轻便高颜值水杯不锈钢学生",
+      "url": "https://detail.1688.com/offer/988350242986.html",
+      "imageUrl": "https://cbu01.alicdn.com/img/ibank/O1CN01itYecD1dSgP9z4hac_!!2217712843735-0-cib.jpg",
+      "listPrice": "28.00",
+      "currency": "CNY",
+      "moqText": "1个起订",
+      "moqQuantity": 1,
+      "moqUnit": "个",
+      "supplier": {
+        "name": "义乌市姜植贸易商行",
+        "yearsOnPlatform": 3
+      },
+      "serviceTags": [
+        "48小时发货",
+        "退货包运费"
+      ],
+      "channel": {
+        "keyword": "保务杯",
+        "url": "https://www.1688.com/chanpin/-B1A3CEF1B1AD.html"
+      },
+      "provenance": {
+        "capturedAt": "2026-12-29T18:02:53+08:00",
+        "rawFile": "data/raw/1688/chanpin-B1A3CEF1B1AD.html",
+        "rawSha256": "ac55415c694e7bc7dc245649ff110ed3e26a2325b7fa53bf4beab6f23f0aa8d9",
+        "extraction": "JSON-LD/卡片 DOM 交叉结构；价格与起订量为列表展示口径"
+      }
+    },
+    {
+      "platform": "1688",
+      "offerId": "969623261577",
+      "title": "正版巨无霸吸管杯卡通防摔保温杯蜡笔小新可爱高颜值大容量冰霸杯",
+      "url": "https://detail.1688.com/offer/969623261577.html",
+      "imageUrl": "https://cbu01.alicdn.com/img/ibank/O1CN0172KgBl1FfSfD6td8T_!!2217337990514-0-cib.jpg",
+      "listPrice": "45.90",
+      "currency": "CNY",
+      "moqText": "1个起订",
+      "moqQuantity": 1,
+      "moqUnit": "个",
+      "supplier": {
+        "name": "长沙上云科技有限公司",
+        "yearsOnPlatform": 3
+      },
+      "serviceTags": [
+        "48小时发货",
+        "退货包运费"
+      ],
+      "channel": {
+        "keyword": "保务杯",
+        "url": "https://www.1688.com/chanpin/-B1A3CEF1B1AD.html"
+      },
+      "provenance": {
+        "capturedAt": "2026-12-29T18:02:53+08:00",
+        "rawFile": "data/raw/1688/chanpin-B1A3CEF1B1AD.html",
+        "rawSha256": "ac55415c694e7bc7dc245649ff110ed3e26a2325b7fa53bf4beab6f23f0aa8d9",
+        "extraction": "JSON-LD/卡片 DOM 交叉结构；价格与起订量为列表展示口径"
+      }
+    },
+    {
+      "platform": "1688",
+      "offerId": "671381458258",
+      "title": "跨境亚马逊蛋壳杯真空保温杯啤酒制定U型蛋型6oz红酒杯swig蛋壳杯",
+      "url": "https://detail.1688.com/offer/671381458258.html",
+      "imageUrl": "https://cbu01.alicdn.com/img/ibank/O1CN01gdet6k2Eh0U2MJvRV_!!2211089408775-0-cib.jpg",
+      "listPrice": "12.50",
+      "currency": "CNY",
+      "moqText": "1个起订",
+      "moqQuantity": 1,
+      "moqUnit": "个",
+      "supplier": {
+        "name": "永康市欣艺润工贸有限公司",
+        "yearsOnPlatform": null
+      },
+      "serviceTags": [
+        "48小时发货",
+        "退货包运费"
+      ],
+      "channel": {
+        "keyword": "保务杯",
+        "url": "https://www.1688.com/chanpin/-B1A3CEF1B1AD.html"
+      },
+      "provenance": {
+        "capturedAt": "2026-12-29T18:02:53+08:00",
+        "rawFile": "data/raw/1688/chanpin-B1A3CEF1B1AD.html",
+        "rawSha256": "ac55415c694e7bc7dc245649ff110ed3e26a2325b7fa53bf4beab6f23f0aa8d9",
+        "extraction": "JSON-LD/卡片 DOM 交叉结构；价格与起订量为列表展示口径"
+      }
+    },
+    {
+      "platform": "1688",
+      "offerId": "974153015709",
+      "title": "保温杯男女高颜值316不锈钢学生便携大容量冬季2026新款水杯子",
+      "url": "https://detail.1688.com/offer/974153015709.html",
+      "imageUrl": "https://cbu01.alicdn.com/img/ibank/O1CN01JTiZkg1P0NJ7TtF0m_!!2220331721778-0-cib.jpg",
+      "listPrice": "29.80",
+      "currency": "CNY",
+      "moqText": "1个起订",
+      "moqQuantity": 1,
+      "moqUnit": "个",
+      "supplier": {
+        "name": "合肥畅饮时光贸易有限公司",
+        "yearsOnPlatform": null
+      },
+      "serviceTags": [
+        "48小时发货",
+        "退货包运费"
+      ],
+      "channel": {
+        "keyword": "保务杯",
+        "url": "https://www.1688.com/chanpin/-B1A3CEF1B1AD.html"
+      },
+      "provenance": {
+        "capturedAt": "2026-12-29T18:02:53+08:00",
+        "rawFile": "data/raw/1688/chanpin-B1A3CEF1B1AD.html",
+        "rawSha256": "ac55415c694e7bc7dc245649ff110ed3e26a2325b7fa53bf4beab6f23f0aa8d9",
+        "extraction": "JSON-LD/卡片 DOM 交叉结构；价格与起订量为列表展示口径"
+      }
+    },
+    {
+      "platform": "1688",
+      "offerId": "840996147511",
+      "title": "hellokitty联名保温杯女咖啡杯高颜值生日礼物大容量吸管水杯夏天",
+      "url": "https://detail.1688.com/offer/840996147511.html",
+      "imageUrl": "https://cbu01.alicdn.com/img/ibank/O1CN01KcEEd31wnGo5NOSfP_!!2218288776352-0-cib.jpg",
+      "listPrice": "69.00",
+      "currency": "CNY",
+      "moqText": "1件起订",
+      "moqQuantity": 1,
+      "moqUnit": "件",
+      "supplier": {
+        "name": "永康市云兮电子商务商行",
+        "yearsOnPlatform": null
+      },
+      "serviceTags": [
+        "退货包运费"
+      ],
+      "channel": {
+        "keyword": "保务杯",
+        "url": "https://www.1688.com/chanpin/-B1A3CEF1B1AD.html"
+      },
+      "provenance": {
+        "capturedAt": "2026-12-29T18:02:53+08:00",
+        "rawFile": "data/raw/1688/chanpin-B1A3CEF1B1AD.html",
+        "rawSha256": "ac55415c694e7bc7dc245649ff110ed3e26a2325b7fa53bf4beab6f23f0aa8d9",
+        "extraction": "JSON-LD/卡片 DOM 交叉结构；价格与起订量为列表展示口径"
+      }
+    },
+    {
+      "platform": "1688",
+      "offerId": "1103187473303",
+      "title": "玫瑰金26字母花卉保温杯不锈钢直筒保冷杯亚马逊热卖随行咖啡杯",
+      "url": "https://detail.1688.com/offer/1103187473303.html",
+      "imageUrl": "https://cbu01.alicdn.com/img/ibank/O1CN01mC5fTthmEHL21stE_!!2219892943065-0-cib.jpg",
+      "listPrice": "13.50",
+      "currency": "CNY",
+      "moqText": "2个起订",
+      "moqQuantity": 2,
+      "moqUnit": "个",
+      "supplier": {
+        "name": "永康锦贤工贸有限公司",
+        "yearsOnPlatform": 2
+      },
+      "serviceTags": [
+        "48小时发货",
+        "退货包运费"
+      ],
+      "channel": {
+        "keyword": "保务杯",
+        "url": "https://www.1688.com/chanpin/-B1A3CEF1B1AD.html"
+      },
+      "provenance": {
+        "capturedAt": "2026-12-29T18:02:53+08:00",
+        "rawFile": "data/raw/1688/chanpin-B1A3CEF1B1AD.html",
+        "rawSha256": "ac55415c694e7bc7dc245649ff110ed3e26a2325b7fa53bf4beab6f23f0aa8d9",
+        "extraction": "JSON-LD/卡片 DOM 交叉结构；价格与起订量为列表展示口径"
+      }
+    },
+    {
+      "platform": "1688",
+      "offerId": "707137583967",
+      "title": "跨境不锈钢电镀真空保温杯美式大口瓶户外便携提手登山壶运动水壶",
+      "url": "https://detail.1688.com/offer/707137583967.html",
+      "imageUrl": "https://cbu01.alicdn.com/img/ibank/O1CN01NhZ4111LWeTg5UGoT_!!1005041307-0-cib.jpg",
+      "listPrice": "23.00",
+      "currency": "CNY",
+      "moqText": "2个起订",
+      "moqQuantity": 2,
+      "moqUnit": "个",
+      "supplier": {
+        "name": "永康市芝英永灿日用金属制品厂",
+        "yearsOnPlatform": 17
+      },
+      "serviceTags": [
+        "48小时发货",
+        "退货包运费"
+      ],
+      "channel": {
+        "keyword": "保务杯",
+        "url": "https://www.1688.com/chanpin/-B1A3CEF1B1AD.html"
+      },
+      "provenance": {
+        "capturedAt": "2026-12-29T18:02:53+08:00",
+        "rawFile": "data/raw/1688/chanpin-B1A3CEF1B1AD.html",
+        "rawSha256": "ac55415c694e7bc7dc245649ff110ed3e26a2325b7fa53bf4beab6f23f0aa8d9",
+        "extraction": "JSON-LD/卡片 DOM 交叉结构；价格与起订量为列表展示口径"
+      }
+    },
+    {
+      "platform": "1688",
+      "offerId": "668988900239",
+      "title": "跨境大容量户外运动喷塑水壶304不锈钢保温杯创意便携太空杯",
+      "url": "https://detail.1688.com/offer/668988900239.html",
+      "imageUrl": "https://cbu01.alicdn.com/img/ibank/O1CN01n6P73Z1brkj4196G7_!!2213267233519-0-cib.jpg",
+      "listPrice": "25.00",
+      "currency": "CNY",
+      "moqText": "1个起订",
+      "moqQuantity": 1,
+      "moqUnit": "个",
+      "supplier": {
+        "name": "永康市巨泓杯业有限公司",
+        "yearsOnPlatform": 5
+      },
+      "serviceTags": [
+        "48小时发货",
+        "退货包运费"
+      ],
+      "channel": {
+        "keyword": "保务杯",
+        "url": "https://www.1688.com/chanpin/-B1A3CEF1B1AD.html"
+      },
+      "provenance": {
+        "capturedAt": "2026-12-29T18:02:53+08:00",
+        "rawFile": "data/raw/1688/chanpin-B1A3CEF1B1AD.html",
+        "rawSha256": "ac55415c694e7bc7dc245649ff110ed3e26a2325b7fa53bf4beab6f23f0aa8d9",
+        "extraction": "JSON-LD/卡片 DOM 交叉结构；价格与起订量为列表展示口径"
+      }
+    },
+    {
+      "platform": "1688",
+      "offerId": "889853490350",
+      "title": "草莓生活陶瓷内胆咖啡杯保温杯家用便携杯子316不锈钢智能随行杯",
+      "url": "https://detail.1688.com/offer/889853490350.html",
+      "imageUrl": "https://cbu01.alicdn.com/img/ibank/O1CN01gu26RA1PNjHacIzjO_!!992231829-0-cib.jpg",
+      "listPrice": "52.00",
+      "currency": "CNY",
+      "moqText": "1个起订",
+      "moqQuantity": 1,
+      "moqUnit": "个",
+      "supplier": {
+        "name": "义乌市择聚商贸有限公司",
+        "yearsOnPlatform": 8
+      },
+      "serviceTags": [
+        "退货包运费"
+      ],
+      "channel": {
+        "keyword": "保务杯",
+        "url": "https://www.1688.com/chanpin/-B1A3CEF1B1AD.html"
+      },
+      "provenance": {
+        "capturedAt": "2026-12-29T18:02:53+08:00",
+        "rawFile": "data/raw/1688/chanpin-B1A3CEF1B1AD.html",
+        "rawSha256": "ac55415c694e7bc7dc245649ff110ed3e26a2325b7fa53bf4beab6f23f0aa8d9",
+        "extraction": "JSON-LD/卡片 DOM 交叉结构；价格与起订量为列表展示口径"
+      }
+    },
+    {
+      "platform": "1688",
+      "offerId": "1083069126589",
+      "title": "严选高颜值可爱口袋保温杯迷你小巧不锈钢水杯户外运动杯子便携",
+      "url": "https://detail.1688.com/offer/1083069126589.html",
+      "imageUrl": "https://cbu01.alicdn.com/img/ibank/O1CN01r6g6XulMYID3thOC_!!2213256201136-0-cib.jpg",
+      "listPrice": "9.99",
+      "currency": "CNY",
+      "moqText": "1个起订",
+      "moqQuantity": 1,
+      "moqUnit": "个",
+      "supplier": {
+        "name": "义乌市久温日用品有限公司",
+        "yearsOnPlatform": null
+      },
+      "serviceTags": [
+        "48小时发货",
+        "退货包运费"
+      ],
+      "channel": {
+        "keyword": "保务杯",
+        "url": "https://www.1688.com/chanpin/-B1A3CEF1B1AD.html"
+      },
+      "provenance": {
+        "capturedAt": "2026-12-29T18:02:53+08:00",
+        "rawFile": "data/raw/1688/chanpin-B1A3CEF1B1AD.html",
+        "rawSha256": "ac55415c694e7bc7dc245649ff110ed3e26a2325b7fa53bf4beab6f23f0aa8d9",
+        "extraction": "JSON-LD/卡片 DOM 交叉结构；价格与起订量为列表展示口径"
+      }
+    },
+    {
+      "platform": "1688",
+      "offerId": "993822522784",
+      "title": "跨境双层不锈钢40oz汽车杯便携提手车载啤酒杯大容量男女手柄杯",
+      "url": "https://detail.1688.com/offer/993822522784.html",
+      "imageUrl": "https://cbu01.alicdn.com/img/ibank/O1CN01n5WduG29uDvnduv5x_!!2217653828127-0-cib.jpg",
+      "listPrice": "19.00",
+      "currency": "CNY",
+      "moqText": "2个起订",
+      "moqQuantity": 2,
+      "moqUnit": "个",
+      "supplier": {
+        "name": "永康市贤柱五金制品厂",
+        "yearsOnPlatform": 3
+      },
+      "serviceTags": [
+        "48小时发货",
+        "退货包运费"
+      ],
+      "channel": {
+        "keyword": "保务杯",
+        "url": "https://www.1688.com/chanpin/-B1A3CEF1B1AD.html"
+      },
+      "provenance": {
+        "capturedAt": "2026-12-29T18:02:53+08:00",
+        "rawFile": "data/raw/1688/chanpin-B1A3CEF1B1AD.html",
+        "rawSha256": "ac55415c694e7bc7dc245649ff110ed3e26a2325b7fa53bf4beab6f23f0aa8d9",
+        "extraction": "JSON-LD/卡片 DOM 交叉结构；价格与起订量为列表展示口径"
+      }
+    },
+    {
+      "platform": "1688",
+      "offerId": "1053695755084",
+      "title": "大容量保温杯学生上学专用运动儿童水壶男孩新款高颜值女吸管水杯",
+      "url": "https://detail.1688.com/offer/1053695755084.html",
+      "imageUrl": "https://cbu01.alicdn.com/img/ibank/O1CN01G9kqt81z2xkmVxbbB_!!2218323436657-0-cib.jpg",
+      "listPrice": "32.90",
+      "currency": "CNY",
+      "moqText": "1个起订",
+      "moqQuantity": 1,
+      "moqUnit": "个",
+      "supplier": {
+        "name": "永康市嘉咩贸易有限公司",
+        "yearsOnPlatform": null
+      },
+      "serviceTags": [
+        "包邮",
+        "退货包运费"
+      ],
+      "channel": {
+        "keyword": "保务杯",
+        "url": "https://www.1688.com/chanpin/-B1A3CEF1B1AD.html"
+      },
+      "provenance": {
+        "capturedAt": "2026-12-29T18:02:53+08:00",
+        "rawFile": "data/raw/1688/chanpin-B1A3CEF1B1AD.html",
+        "rawSha256": "ac55415c694e7bc7dc245649ff110ed3e26a2325b7fa53bf4beab6f23f0aa8d9",
+        "extraction": "JSON-LD/卡片 DOM 交叉结构；价格与起订量为列表展示口径"
+      }
+    },
+    {
+      "platform": "1688",
+      "offerId": "1098063338756",
+      "title": "小茶日记纯钛TA1双盖弹跳杯便携直身保温喝水杯子礼品定制批发",
+      "url": "https://detail.1688.com/offer/1098063338756.html",
+      "imageUrl": "https://cbu01.alicdn.com/img/ibank/O1CN01eEeUV11q88H1chua_!!2210401288178-0-cib.jpg",
+      "listPrice": "28.90",
+      "currency": "CNY",
+      "moqText": "1个起订",
+      "moqQuantity": 1,
+      "moqUnit": "个",
+      "supplier": {
+        "name": "义乌市芬沏商贸有限公司",
+        "yearsOnPlatform": 6
+      },
+      "serviceTags": [
+        "48小时发货",
+        "退货包运费"
+      ],
+      "channel": {
+        "keyword": "保务杯",
+        "url": "https://www.1688.com/chanpin/-B1A3CEF1B1AD.html"
+      },
+      "provenance": {
+        "capturedAt": "2026-12-29T18:02:53+08:00",
+        "rawFile": "data/raw/1688/chanpin-B1A3CEF1B1AD.html",
+        "rawSha256": "ac55415c694e7bc7dc245649ff110ed3e26a2325b7fa53bf4beab6f23f0aa8d9",
+        "extraction": "JSON-LD/卡片 DOM 交叉结构；价格与起订量为列表展示口径"
+      }
+    },
+    {
+      "platform": "1688",
+      "offerId": "1108620841559",
+      "title": "新款创意真空不锈钢保温杯女生高颜值 手提便携式运动水壶大容量",
+      "url": "https://detail.1688.com/offer/1108620841559.html",
+      "imageUrl": "https://cbu01.alicdn.com/img/ibank/O1CN01BYDN6H1CSERGTxHIi_!!2219638330079-0-cib.jpg",
+      "listPrice": "20.00",
+      "currency": "CNY",
+      "moqText": "1个起订",
+      "moqQuantity": 1,
+      "moqUnit": "个",
+      "supplier": {
+        "name": "永康市华熊五金制品厂",
+        "yearsOnPlatform": 2
+      },
+      "serviceTags": [
+        "48小时发货",
+        "退货包运费"
+      ],
+      "channel": {
+        "keyword": "保务杯",
+        "url": "https://www.1688.com/chanpin/-B1A3CEF1B1AD.html"
+      },
+      "provenance": {
+        "capturedAt": "2026-12-29T18:02:53+08:00",
+        "rawFile": "data/raw/1688/chanpin-B1A3CEF1B1AD.html",
+        "rawSha256": "ac55415c694e7bc7dc245649ff110ed3e26a2325b7fa53bf4beab6f23f0aa8d9",
+        "extraction": "JSON-LD/卡片 DOM 交叉结构；价格与起订量为列表展示口径"
+      }
+    },
+    {
+      "platform": "1688",
+      "offerId": "1055616237628",
+      "title": "保温杯女2026新款高颜值食品级316儿童水杯上学专用学生可爱杯子",
+      "url": "https://detail.1688.com/offer/1055616237628.html",
+      "imageUrl": "https://cbu01.alicdn.com/img/ibank/O1CN01Ott4cj1lijFeRKlsg_!!2222110254853-0-cib.jpg",
+      "listPrice": "26.80",
+      "currency": "CNY",
+      "moqText": "1个起订",
+      "moqQuantity": 1,
+      "moqUnit": "个",
+      "supplier": {
+        "name": "义乌市岸安家居用品有限公司",
+        "yearsOnPlatform": null
+      },
+      "serviceTags": [
+        "48小时发货",
+        "退货包运费"
+      ],
+      "channel": {
+        "keyword": "保务杯",
+        "url": "https://www.1688.com/chanpin/-B1A3CEF1B1AD.html"
+      },
+      "provenance": {
+        "capturedAt": "2026-12-29T18:02:53+08:00",
+        "rawFile": "data/raw/1688/chanpin-B1A3CEF1B1AD.html",
+        "rawSha256": "ac55415c694e7bc7dc245649ff110ed3e26a2325b7fa53bf4beab6f23f0aa8d9",
+        "extraction": "JSON-LD/卡片 DOM 交叉结构；价格与起订量为列表展示口径"
+      }
+    },
+    {
+      "platform": "1688",
+      "offerId": "1093351259680",
+      "title": "沐韩可爱保温杯大容量带吸管手提外带便携水杯高颜值女生车载茶杯",
+      "url": "https://detail.1688.com/offer/1093351259680.html",
+      "imageUrl": "https://cbu01.alicdn.com/img/ibank/O1CN01yLxENsFfkDK24uCu_!!2212963516326-0-cib.jpg",
+      "listPrice": "27.50",
+      "currency": "CNY",
+      "moqText": "1个起订",
+      "moqQuantity": 1,
+      "moqUnit": "个",
+      "supplier": {
+        "name": "金华市亦沁工贸有限公司",
+        "yearsOnPlatform": 5
+      },
+      "serviceTags": [
+        "48小时发货",
+        "退货包运费"
+      ],
+      "channel": {
+        "keyword": "保务杯",
+        "url": "https://www.1688.com/chanpin/-B1A3CEF1B1AD.html"
+      },
+      "provenance": {
+        "capturedAt": "2026-12-29T18:02:53+08:00",
+        "rawFile": "data/raw/1688/chanpin-B1A3CEF1B1AD.html",
+        "rawSha256": "ac55415c694e7bc7dc245649ff110ed3e26a2325b7fa53bf4beab6f23f0aa8d9",
+        "extraction": "JSON-LD/卡片 DOM 交叉结构；价格与起订量为列表展示口径"
+      }
+    },
+    {
+      "platform": "1688",
+      "offerId": "1099747126968",
+      "title": "2027新款不锈钢运动水壶大容量900大口保温杯便携户外配吸嘴水杯",
+      "url": "https://detail.1688.com/offer/1099747126968.html",
+      "imageUrl": "https://cbu01.alicdn.com/img/ibank/O1CN01sRN81Pjsj7K2vH2e_!!2218170598744-0-cib.jpg",
+      "listPrice": "20.00",
+      "currency": "CNY",
+      "moqText": "1个起订",
+      "moqQuantity": 1,
+      "moqUnit": "个",
+      "supplier": {
+        "name": "永康市铁瑛悦工贸有限公司",
+        "yearsOnPlatform": 3
+      },
+      "serviceTags": [
+        "退货包运费"
+      ],
+      "channel": {
+        "keyword": "保务杯",
+        "url": "https://www.1688.com/chanpin/-B1A3CEF1B1AD.html"
+      },
+      "provenance": {
+        "capturedAt": "2026-12-29T18:02:53+08:00",
+        "rawFile": "data/raw/1688/chanpin-B1A3CEF1B1AD.html",
+        "rawSha256": "ac55415c694e7bc7dc245649ff110ed3e26a2325b7fa53bf4beab6f23f0aa8d9",
+        "extraction": "JSON-LD/卡片 DOM 交叉结构；价格与起订量为列表展示口径"
+      }
+    },
+    {
+      "platform": "1688",
+      "offerId": "1057467886877",
+      "title": "bocyo星星牛仔保温杯女新款冰霸办公室水杯新款桌面保冰咖啡杯子",
+      "url": "https://detail.1688.com/offer/1057467886877.html",
+      "imageUrl": "https://cbu01.alicdn.com/img/ibank/O1CN01hIesgr1CLMUfIydWO_!!2220309700064-0-cib.jpg",
+      "listPrice": "39.90",
+      "currency": "CNY",
+      "moqText": "5个起订",
+      "moqQuantity": 5,
+      "moqUnit": "个",
+      "supplier": {
+        "name": "合肥携音电子商务有限公司",
+        "yearsOnPlatform": 2
+      },
+      "serviceTags": [
+        "48小时发货",
+        "退货包运费"
+      ],
+      "channel": {
+        "keyword": "保务杯",
+        "url": "https://www.1688.com/chanpin/-B1A3CEF1B1AD.html"
+      },
+      "provenance": {
+        "capturedAt": "2026-12-29T18:02:53+08:00",
+        "rawFile": "data/raw/1688/chanpin-B1A3CEF1B1AD.html",
+        "rawSha256": "ac55415c694e7bc7dc245649ff110ed3e26a2325b7fa53bf4beab6f23f0aa8d9",
+        "extraction": "JSON-LD/卡片 DOM 交叉结构；价格与起订量为列表展示口径"
+      }
+    },
+    {
+      "platform": "1688",
+      "offerId": "1057872398562",
+      "title": "跨境铃兰咖啡杯高颜值不锈钢保温杯便携双饮吸管水杯保温杯定制",
+      "url": "https://detail.1688.com/offer/1057872398562.html",
+      "imageUrl": "https://cbu01.alicdn.com/img/ibank/O1CN01oaDk5i1OSwQg4zu10_!!2217572221705-0-cib.jpg",
+      "listPrice": "9.70",
+      "currency": "CNY",
+      "moqText": "1个起订",
+      "moqQuantity": 1,
+      "moqUnit": "个",
+      "supplier": {
+        "name": "永康市柏邦五金制品厂",
+        "yearsOnPlatform": 3
+      },
+      "serviceTags": [
+        "48小时发货",
+        "退货包运费"
+      ],
+      "channel": {
+        "keyword": "保务杯",
+        "url": "https://www.1688.com/chanpin/-B1A3CEF1B1AD.html"
+      },
+      "provenance": {
+        "capturedAt": "2026-12-29T18:02:53+08:00",
+        "rawFile": "data/raw/1688/chanpin-B1A3CEF1B1AD.html",
+        "rawSha256": "ac55415c694e7bc7dc245649ff110ed3e26a2325b7fa53bf4beab6f23f0aa8d9",
+        "extraction": "JSON-LD/卡片 DOM 交叉结构；价格与起订量为列表展示口径"
+      }
+    },
+    {
+      "platform": "1688",
+      "offerId": "1080236710938",
+      "title": "新款热销316不锈钢保温杯高颜值可爱卡通吸管杯一盖三饮学生水杯",
+      "url": "https://detail.1688.com/offer/1080236710938.html",
+      "imageUrl": "https://cbu01.alicdn.com/img/ibank/O1CN01900upzRL59K24uCu_!!2216543325259-0-cib.jpg",
+      "listPrice": "12.50",
+      "currency": "CNY",
+      "moqText": "2个起订",
+      "moqQuantity": 2,
+      "moqUnit": "个",
+      "supplier": {
+        "name": "永康市叶迪工贸有限公司",
+        "yearsOnPlatform": null
+      },
+      "serviceTags": [
+        "48小时发货",
+        "退货包运费"
+      ],
+      "channel": {
+        "keyword": "保务杯",
+        "url": "https://www.1688.com/chanpin/-B1A3CEF1B1AD.html"
+      },
+      "provenance": {
+        "capturedAt": "2026-12-29T18:02:53+08:00",
+        "rawFile": "data/raw/1688/chanpin-B1A3CEF1B1AD.html",
+        "rawSha256": "ac55415c694e7bc7dc245649ff110ed3e26a2325b7fa53bf4beab6f23f0aa8d9",
+        "extraction": "JSON-LD/卡片 DOM 交叉结构；价格与起订量为列表展示口径"
+      }
+    },
+    {
+      "platform": "1688",
+      "offerId": "1077884493434",
+      "title": "厂家直供儿童保温杯小学生上学专用吸管水杯男女孩户外便携饮水杯",
+      "url": "https://detail.1688.com/offer/1077884493434.html",
+      "imageUrl": "https://cbu01.alicdn.com/img/ibank/O1CN01Y5J1TaoxQJH3thOC_!!2208305166051-0-cib.jpg",
+      "listPrice": "15.90",
+      "currency": "CNY",
+      "moqText": "1个起订",
+      "moqQuantity": 1,
+      "moqUnit": "个",
+      "supplier": {
+        "name": "永康市彤乐工贸有限公司",
+        "yearsOnPlatform": 7
+      },
+      "serviceTags": [
+        "48小时发货",
+        "退货包运费"
+      ],
+      "channel": {
+        "keyword": "保务杯",
+        "url": "https://www.1688.com/chanpin/-B1A3CEF1B1AD.html"
+      },
+      "provenance": {
+        "capturedAt": "2026-12-29T18:02:53+08:00",
+        "rawFile": "data/raw/1688/chanpin-B1A3CEF1B1AD.html",
+        "rawSha256": "ac55415c694e7bc7dc245649ff110ed3e26a2325b7fa53bf4beab6f23f0aa8d9",
+        "extraction": "JSON-LD/卡片 DOM 交叉结构；价格与起订量为列表展示口径"
+      }
+    },
+    {
+      "platform": "1688",
+      "offerId": "1091495901844",
+      "title": "跨境迷你316不锈钢保温杯高颜值印花提绳上学便携学生水杯口袋杯",
+      "url": "https://detail.1688.com/offer/1091495901844.html",
+      "imageUrl": "https://cbu01.alicdn.com/img/ibank/O1CN016GvEEW2HqMG3thOC_!!2218128992154-0-cib.jpg",
+      "listPrice": "13.50",
+      "currency": "CNY",
+      "moqText": "2个起订",
+      "moqQuantity": 2,
+      "moqUnit": "个",
+      "supplier": {
+        "name": "永康市澜慕工贸有限公司",
+        "yearsOnPlatform": 3
+      },
+      "serviceTags": [
+        "48小时发货",
+        "退货包运费"
+      ],
+      "channel": {
+        "keyword": "保务杯",
+        "url": "https://www.1688.com/chanpin/-B1A3CEF1B1AD.html"
+      },
+      "provenance": {
+        "capturedAt": "2026-12-29T18:02:53+08:00",
+        "rawFile": "data/raw/1688/chanpin-B1A3CEF1B1AD.html",
+        "rawSha256": "ac55415c694e7bc7dc245649ff110ed3e26a2325b7fa53bf4beab6f23f0aa8d9",
+        "extraction": "JSON-LD/卡片 DOM 交叉结构；价格与起订量为列表展示口径"
+      }
+    },
+    {
+      "platform": "1688",
+      "offerId": "1087765213212",
+      "title": "爆款30oz手提汽车杯304不锈钢保温杯便携硅胶盖吸管水杯冰霸杯",
+      "url": "https://detail.1688.com/offer/1087765213212.html",
+      "imageUrl": "https://cbu01.alicdn.com/img/ibank/O1CN01wBWQpcKKIlF2qzfw_!!2222587136851-0-cib.jpg",
+      "listPrice": "14.50",
+      "currency": "CNY",
+      "moqText": "1个起订",
+      "moqQuantity": 1,
+      "moqUnit": "个",
+      "supplier": {
+        "name": "永康市添沐五金制品厂",
+        "yearsOnPlatform": 1
+      },
+      "serviceTags": [
+        "48小时发货",
+        "退货包运费"
+      ],
+      "channel": {
+        "keyword": "保务杯",
+        "url": "https://www.1688.com/chanpin/-B1A3CEF1B1AD.html"
+      },
+      "provenance": {
+        "capturedAt": "2026-12-29T18:02:53+08:00",
+        "rawFile": "data/raw/1688/chanpin-B1A3CEF1B1AD.html",
+        "rawSha256": "ac55415c694e7bc7dc245649ff110ed3e26a2325b7fa53bf4beab6f23f0aa8d9",
+        "extraction": "JSON-LD/卡片 DOM 交叉结构；价格与起订量为列表展示口径"
+      }
+    },
+    {
+      "platform": "1688",
+      "offerId": "1061932523505",
+      "title": "新款高颜值保温杯一键速开创意保冷杯户外便携带提绳吸管水杯批发",
+      "url": "https://detail.1688.com/offer/1061932523505.html",
+      "imageUrl": "https://cbu01.alicdn.com/img/ibank/O1CN0175pWpm1DHWnc8HAsC_!!2219666850191-0-cib.jpg",
+      "listPrice": "25.50",
+      "currency": "CNY",
+      "moqText": "1个起订",
+      "moqQuantity": 1,
+      "moqUnit": "个",
+      "supplier": {
+        "name": "永康市朗昌电子商务有限公司",
+        "yearsOnPlatform": null
+      },
+      "serviceTags": [
+        "48小时发货",
+        "退货包运费"
+      ],
+      "channel": {
+        "keyword": "保务杯",
+        "url": "https://www.1688.com/chanpin/-B1A3CEF1B1AD.html"
+      },
+      "provenance": {
+        "capturedAt": "2026-12-29T18:02:53+08:00",
+        "rawFile": "data/raw/1688/chanpin-B1A3CEF1B1AD.html",
+        "rawSha256": "ac55415c694e7bc7dc245649ff110ed3e26a2325b7fa53bf4beab6f23f0aa8d9",
+        "extraction": "JSON-LD/卡片 DOM 交叉结构；价格与起订量为列表展示口径"
+      }
+    },
+    {
+      "platform": "1688",
+      "offerId": "1102621170242",
+      "title": "双饮咖啡杯保温杯316不锈钢杯子提手便携车载水杯礼品定制印logo",
+      "url": "https://detail.1688.com/offer/1102621170242.html",
+      "imageUrl": "https://cbu01.alicdn.com/img/ibank/O1CN01HU5wmRbNrmG2XrKe_!!2223345042754-0-cib.jpg",
+      "listPrice": "11.98",
+      "currency": "CNY",
+      "moqText": "1个起订",
+      "moqQuantity": 1,
+      "moqUnit": "个",
+      "supplier": {
+        "name": "金华市锐壶杯业有限公司",
+        "yearsOnPlatform": 1
+      },
+      "serviceTags": [
+        "48小时发货",
+        "退货包运费"
+      ],
+      "channel": {
+        "keyword": "保务杯",
+        "url": "https://www.1688.com/chanpin/-B1A3CEF1B1AD.html"
+      },
+      "provenance": {
+        "capturedAt": "2026-12-29T18:02:53+08:00",
+        "rawFile": "data/raw/1688/chanpin-B1A3CEF1B1AD.html",
+        "rawSha256": "ac55415c694e7bc7dc245649ff110ed3e26a2325b7fa53bf4beab6f23f0aa8d9",
+        "extraction": "JSON-LD/卡片 DOM 交叉结构；价格与起订量为列表展示口径"
+      }
+    },
+    {
+      "platform": "1688",
+      "offerId": "1081652997954",
+      "title": "跨境亚马逊304不锈钢保温杯吸管大容量车载户外汽车杯手柄冰霸杯",
+      "url": "https://detail.1688.com/offer/1081652997954.html",
+      "imageUrl": "https://cbu01.alicdn.com/img/ibank/O1CN01a5PqihJELjF1chua_!!2222954319484-0-cib.jpg",
+      "listPrice": "21.00",
+      "currency": "CNY",
+      "moqText": "1个起订",
+      "moqQuantity": 1,
+      "moqUnit": "个",
+      "supplier": {
+        "name": "永康市万朔杯业有限公司",
+        "yearsOnPlatform": null
+      },
+      "serviceTags": [
+        "48小时发货",
+        "诚e赊"
+      ],
+      "channel": {
+        "keyword": "保务杯",
+        "url": "https://www.1688.com/chanpin/-B1A3CEF1B1AD.html"
+      },
+      "provenance": {
+        "capturedAt": "2026-12-29T18:02:53+08:00",
+        "rawFile": "data/raw/1688/chanpin-B1A3CEF1B1AD.html",
+        "rawSha256": "ac55415c694e7bc7dc245649ff110ed3e26a2325b7fa53bf4beab6f23f0aa8d9",
+        "extraction": "JSON-LD/卡片 DOM 交叉结构；价格与起订量为列表展示口径"
+      }
+    },
+    {
+      "platform": "1688",
+      "offerId": "1058634938789",
+      "title": "正版迪士尼儿童保温杯316不锈钢儿童上学上班便携咖啡口袋杯迷你",
+      "url": "https://detail.1688.com/offer/1058634938789.html",
+      "imageUrl": "https://cbu01.alicdn.com/img/ibank/O1CN01tJXPNPMuvPE37MJM_!!1949937652-0-cib.jpg",
+      "listPrice": "31.49",
+      "currency": "CNY",
+      "moqText": "1个起订",
+      "moqQuantity": 1,
+      "moqUnit": "个",
+      "supplier": {
+        "name": "中山联众动漫文化有限公司",
+        "yearsOnPlatform": null
+      },
+      "serviceTags": [
+        "48小时发货",
+        "诚e赊"
+      ],
+      "channel": {
+        "keyword": "保务杯",
+        "url": "https://www.1688.com/chanpin/-B1A3CEF1B1AD.html"
+      },
+      "provenance": {
+        "capturedAt": "2026-12-29T18:02:53+08:00",
+        "rawFile": "data/raw/1688/chanpin-B1A3CEF1B1AD.html",
+        "rawSha256": "ac55415c694e7bc7dc245649ff110ed3e26a2325b7fa53bf4beab6f23f0aa8d9",
+        "extraction": "JSON-LD/卡片 DOM 交叉结构；价格与起订量为列表展示口径"
+      }
+    },
+    {
+      "platform": "1688",
+      "offerId": "1057894265060",
+      "title": "活动简约316不锈钢保温杯户外便携弹跳杯ins风高颜值学生直身杯",
+      "url": "https://detail.1688.com/offer/1057894265060.html",
+      "imageUrl": "https://cbu01.alicdn.com/img/ibank/O1CN01nus70q1y4xsJ8vCyR_!!2222234586526-0-cib.jpg",
+      "listPrice": "26.50",
+      "currency": "CNY",
+      "moqText": "1个起订",
+      "moqQuantity": 1,
+      "moqUnit": "个",
+      "supplier": {
+        "name": "武义中李金属制品加工厂",
+        "yearsOnPlatform": 1
+      },
+      "serviceTags": [
+        "48小时发货",
+        "退货包运费"
+      ],
+      "channel": {
+        "keyword": "保务杯",
+        "url": "https://www.1688.com/chanpin/-B1A3CEF1B1AD.html"
+      },
+      "provenance": {
+        "capturedAt": "2026-12-29T18:02:53+08:00",
+        "rawFile": "data/raw/1688/chanpin-B1A3CEF1B1AD.html",
+        "rawSha256": "ac55415c694e7bc7dc245649ff110ed3e26a2325b7fa53bf4beab6f23f0aa8d9",
+        "extraction": "JSON-LD/卡片 DOM 交叉结构；价格与起订量为列表展示口径"
+      }
+    },
+    {
+      "platform": "1688",
+      "offerId": "979920145151",
+      "title": "FAKKAN 吸管斜挎保温杯 卡通简约 轻氧学训保温杯 316不锈钢480ml",
+      "url": "https://detail.1688.com/offer/979920145151.html",
+      "imageUrl": "https://cbu01.alicdn.com/img/ibank/O1CN01vwbLvS2HRNuDmMODP_!!2219084199147-0-cib.jpg",
+      "listPrice": "26.99",
+      "currency": "CNY",
+      "moqText": "2个起订",
+      "moqQuantity": 2,
+      "moqUnit": "个",
+      "supplier": {
+        "name": "新能供应链(海口)有限公司",
+        "yearsOnPlatform": 3
+      },
+      "serviceTags": [
+        "48小时发货",
+        "退货包运费"
+      ],
+      "channel": {
+        "keyword": "保务杯",
+        "url": "https://www.1688.com/chanpin/-B1A3CEF1B1AD.html"
+      },
+      "provenance": {
+        "capturedAt": "2026-12-29T18:02:53+08:00",
+        "rawFile": "data/raw/1688/chanpin-B1A3CEF1B1AD.html",
+        "rawSha256": "ac55415c694e7bc7dc245649ff110ed3e26a2325b7fa53bf4beab6f23f0aa8d9",
+        "extraction": "JSON-LD/卡片 DOM 交叉结构；价格与起订量为列表展示口径"
+      }
+    },
+    {
+      "platform": "1688",
+      "offerId": "744450434184",
+      "title": "大容量渐变色不锈钢保温杯女生户外随身吸管水壶学生运动大肚杯子",
+      "url": "https://detail.1688.com/offer/744450434184.html",
+      "imageUrl": "https://cbu01.alicdn.com/img/ibank/O1CN01bQ6WgI1pwF9P93h4b_!!2207850245424-0-cib.jpg",
+      "listPrice": "51.80",
+      "currency": "CNY",
+      "moqText": "1个起订",
+      "moqQuantity": 1,
+      "moqUnit": "个",
+      "supplier": {
+        "name": "义乌市娇川贸易有限公司",
+        "yearsOnPlatform": 7
+      },
+      "serviceTags": [
+        "退货包运费"
+      ],
+      "channel": {
+        "keyword": "保务杯",
+        "url": "https://www.1688.com/chanpin/-B1A3CEF1B1AD.html"
+      },
+      "provenance": {
+        "capturedAt": "2026-12-29T18:02:53+08:00",
+        "rawFile": "data/raw/1688/chanpin-B1A3CEF1B1AD.html",
+        "rawSha256": "ac55415c694e7bc7dc245649ff110ed3e26a2325b7fa53bf4beab6f23f0aa8d9",
+        "extraction": "JSON-LD/卡片 DOM 交叉结构；价格与起订量为列表展示口径"
+      }
+    },
+    {
+      "platform": "1688",
+      "offerId": "979248424389",
+      "title": "跨境新款不锈钢双层真空保温杯手提吸管水果杯户外车载便携汽车杯",
+      "url": "https://detail.1688.com/offer/979248424389.html",
+      "imageUrl": "https://cbu01.alicdn.com/img/ibank/O1CN019M3MNc2AZu1Cdafck_!!2211662898218-0-cib.jpg",
+      "listPrice": "22.00",
+      "currency": "CNY",
+      "moqText": "2个起订",
+      "moqQuantity": 2,
+      "moqUnit": "个",
+      "supplier": {
+        "name": "永康市开发区恩隆日用五金制品厂",
+        "yearsOnPlatform": 6
+      },
+      "serviceTags": [
+        "48小时发货",
+        "退货包运费"
+      ],
+      "channel": {
+        "keyword": "保务杯",
+        "url": "https://www.1688.com/chanpin/-B1A3CEF1B1AD.html"
+      },
+      "provenance": {
+        "capturedAt": "2026-12-29T18:02:53+08:00",
+        "rawFile": "data/raw/1688/chanpin-B1A3CEF1B1AD.html",
+        "rawSha256": "ac55415c694e7bc7dc245649ff110ed3e26a2325b7fa53bf4beab6f23f0aa8d9",
+        "extraction": "JSON-LD/卡片 DOM 交叉结构；价格与起订量为列表展示口径"
+      }
+    },
+    {
+      "platform": "1688",
+      "offerId": "1010583983552",
+      "title": "不锈钢咖啡杯旅行随身牙刷杯户外露营吸管杯304保温杯304不锈钢",
+      "url": "https://detail.1688.com/offer/1010583983552.html",
+      "imageUrl": "https://cbu01.alicdn.com/img/ibank/O1CN01y5NGkbeSIXD3thOC_!!2216360915209-0-cib.jpg",
+      "listPrice": "7.50",
+      "currency": "CNY",
+      "moqText": "2个起订",
+      "moqQuantity": 2,
+      "moqUnit": "个",
+      "supplier": {
+        "name": "金华佳水工贸有限公司",
+        "yearsOnPlatform": 4
+      },
+      "serviceTags": [
+        "48小时发货",
+        "退货包运费"
+      ],
+      "channel": {
+        "keyword": "保务杯",
+        "url": "https://www.1688.com/chanpin/-B1A3CEF1B1AD.html"
+      },
+      "provenance": {
+        "capturedAt": "2026-12-29T18:02:53+08:00",
+        "rawFile": "data/raw/1688/chanpin-B1A3CEF1B1AD.html",
+        "rawSha256": "ac55415c694e7bc7dc245649ff110ed3e26a2325b7fa53bf4beab6f23f0aa8d9",
+        "extraction": "JSON-LD/卡片 DOM 交叉结构；价格与起订量为列表展示口径"
+      }
+    },
+    {
+      "platform": "1688",
+      "offerId": "992010335889",
+      "title": "新款儿童保温杯高颜值大容量316不锈钢保温杯男女便携带手提水杯",
+      "url": "https://detail.1688.com/offer/992010335889.html",
+      "imageUrl": "https://cbu01.alicdn.com/img/ibank/O1CN01dJTrGk1NrNv03mbwn_!!2221143881623-0-cib.jpg",
+      "listPrice": "16.50",
+      "currency": "CNY",
+      "moqText": "1个起订",
+      "moqQuantity": 1,
+      "moqUnit": "个",
+      "supplier": {
+        "name": "永康市大礼五金制品厂",
+        "yearsOnPlatform": 2
+      },
+      "serviceTags": [
+        "48小时发货",
+        "退货包运费"
+      ],
+      "channel": {
+        "keyword": "保务杯",
+        "url": "https://www.1688.com/chanpin/-B1A3CEF1B1AD.html"
+      },
+      "provenance": {
+        "capturedAt": "2026-12-29T18:02:53+08:00",
+        "rawFile": "data/raw/1688/chanpin-B1A3CEF1B1AD.html",
+        "rawSha256": "ac55415c694e7bc7dc245649ff110ed3e26a2325b7fa53bf4beab6f23f0aa8d9",
+        "extraction": "JSON-LD/卡片 DOM 交叉结构；价格与起订量为列表展示口径"
+      }
+    },
+    {
+      "platform": "1688",
+      "offerId": "775943009452",
+      "title": "帝怡不锈钢保温杯陶瓷内胆咖啡杯水杯可爱吸管杯学生高颜值随行杯",
+      "url": "https://detail.1688.com/offer/775943009452.html",
+      "imageUrl": "https://cbu01.alicdn.com/img/ibank/O1CN01nwfgOm29WPAYi9CVI_!!2212175598075-0-cib.jpg",
+      "listPrice": "55.00",
+      "currency": "CNY",
+      "moqText": "1个起订",
+      "moqQuantity": 1,
+      "moqUnit": "个",
+      "supplier": {
+        "name": "杭州徐行科技有限公司",
+        "yearsOnPlatform": 5
+      },
+      "serviceTags": [
+        "包邮",
+        "退货包运费"
+      ],
+      "channel": {
+        "keyword": "保务杯",
+        "url": "https://www.1688.com/chanpin/-B1A3CEF1B1AD.html"
+      },
+      "provenance": {
+        "capturedAt": "2026-12-29T18:02:53+08:00",
+        "rawFile": "data/raw/1688/chanpin-B1A3CEF1B1AD.html",
+        "rawSha256": "ac55415c694e7bc7dc245649ff110ed3e26a2325b7fa53bf4beab6f23f0aa8d9",
+        "extraction": "JSON-LD/卡片 DOM 交叉结构；价格与起订量为列表展示口径"
+      }
+    },
+    {
+      "platform": "1688",
+      "offerId": "1047247051564",
+      "title": "跨境热销不锈钢运动水壶304大容量户外健身便携车载保温杯批发",
+      "url": "https://detail.1688.com/offer/1047247051564.html",
+      "imageUrl": "https://cbu01.alicdn.com/img/ibank/O1CN01PfV2Je2HeD2Z68IO2_!!2222141279175-0-cib.jpg",
+      "listPrice": "13.50",
+      "currency": "CNY",
+      "moqText": "20个起订",
+      "moqQuantity": 20,
+      "moqUnit": "个",
+      "supplier": {
+        "name": "永康市番祥工贸有限公司",
+        "yearsOnPlatform": 1
+      },
+      "serviceTags": [
+        "48小时发货",
+        "退货包运费"
+      ],
+      "channel": {
+        "keyword": "保务杯",
+        "url": "https://www.1688.com/chanpin/-B1A3CEF1B1AD.html"
+      },
+      "provenance": {
+        "capturedAt": "2026-12-29T18:02:53+08:00",
+        "rawFile": "data/raw/1688/chanpin-B1A3CEF1B1AD.html",
+        "rawSha256": "ac55415c694e7bc7dc245649ff110ed3e26a2325b7fa53bf4beab6f23f0aa8d9",
+        "extraction": "JSON-LD/卡片 DOM 交叉结构；价格与起订量为列表展示口径"
+      }
+    },
+    {
+      "platform": "1688",
+      "offerId": "776850211314",
+      "title": "Piano小羊保温杯可爱学生便携弹盖三丽欧小羊卡通304不锈钢水杯",
+      "url": "https://detail.1688.com/offer/776850211314.html",
+      "imageUrl": "https://cbu01.alicdn.com/img/ibank/O1CN014GifA22AqqSnBvZBW_!!2214927008255-0-cib.jpg",
+      "listPrice": "34.00",
+      "currency": "CNY",
+      "moqText": "1个起订",
+      "moqQuantity": 1,
+      "moqUnit": "个",
+      "supplier": {
+        "name": "沈阳从一贸易有限公司",
+        "yearsOnPlatform": 5
+      },
+      "serviceTags": [
+        "包邮",
+        "退货包运费"
+      ],
+      "channel": {
+        "keyword": "保务杯",
+        "url": "https://www.1688.com/chanpin/-B1A3CEF1B1AD.html"
+      },
+      "provenance": {
+        "capturedAt": "2026-12-29T18:02:53+08:00",
+        "rawFile": "data/raw/1688/chanpin-B1A3CEF1B1AD.html",
+        "rawSha256": "ac55415c694e7bc7dc245649ff110ed3e26a2325b7fa53bf4beab6f23f0aa8d9",
+        "extraction": "JSON-LD/卡片 DOM 交叉结构；价格与起订量为列表展示口径"
+      }
+    },
+    {
+      "platform": "1688",
+      "offerId": "1001864466006",
+      "title": "跨境不锈钢马岱杯便捷式啤酒杯户外车载旅行咖啡杯双层真空保温杯",
+      "url": "https://detail.1688.com/offer/1001864466006.html",
+      "imageUrl": "https://cbu01.alicdn.com/img/ibank/O1CN01CNaXFzM5gAJ1chua_!!2217498399213-0-cib.jpg",
+      "listPrice": "10.00",
+      "currency": "CNY",
+      "moqText": "100个起订",
+      "moqQuantity": 100,
+      "moqUnit": "个",
+      "supplier": {
+        "name": "永康市安水迪工贸有限公司",
+        "yearsOnPlatform": 3
+      },
+      "serviceTags": [
+        "破损包赔",
+        "退货包运费"
+      ],
+      "channel": {
+        "keyword": "保务杯",
+        "url": "https://www.1688.com/chanpin/-B1A3CEF1B1AD.html"
+      },
+      "provenance": {
+        "capturedAt": "2026-12-29T18:02:53+08:00",
+        "rawFile": "data/raw/1688/chanpin-B1A3CEF1B1AD.html",
+        "rawSha256": "ac55415c694e7bc7dc245649ff110ed3e26a2325b7fa53bf4beab6f23f0aa8d9",
+        "extraction": "JSON-LD/卡片 DOM 交叉结构；价格与起订量为列表展示口径"
+      }
+    },
+    {
+      "platform": "1688",
+      "offerId": "1053856724898",
+      "title": "跨境304不锈钢保温杯车载汽车杯户外随行杯大容量水壶运动水杯",
+      "url": "https://detail.1688.com/offer/1053856724898.html",
+      "imageUrl": "https://cbu01.alicdn.com/img/ibank/O1CN017pfi1A1GYQFMxKRO9_!!2222407940634-0-cib.jpg",
+      "listPrice": "28.00",
+      "currency": "CNY",
+      "moqText": "200个起订",
+      "moqQuantity": 200,
+      "moqUnit": "个",
+      "supplier": {
+        "name": "永康市鼎巨五金厂",
+        "yearsOnPlatform": 1
+      },
+      "serviceTags": [
+        "退货包运费"
+      ],
+      "channel": {
+        "keyword": "保务杯",
+        "url": "https://www.1688.com/chanpin/-B1A3CEF1B1AD.html"
+      },
+      "provenance": {
+        "capturedAt": "2026-12-29T18:02:53+08:00",
+        "rawFile": "data/raw/1688/chanpin-B1A3CEF1B1AD.html",
+        "rawSha256": "ac55415c694e7bc7dc245649ff110ed3e26a2325b7fa53bf4beab6f23f0aa8d9",
+        "extraction": "JSON-LD/卡片 DOM 交叉结构；价格与起订量为列表展示口径"
+      }
+    },
+    {
+      "platform": "1688",
+      "offerId": "934389109940",
+      "title": "新款高颜值纯钛口袋杯轻奢家用聚会小酒杯户外便携野营车载小酒杯",
+      "url": "https://detail.1688.com/offer/934389109940.html",
+      "imageUrl": "https://cbu01.alicdn.com/img/ibank/O1CN01RmV5xc1wtE1X67Q0Y_!!2218013386365-0-cib.jpg",
+      "listPrice": "19.90",
+      "currency": "CNY",
+      "moqText": "1个起订",
+      "moqQuantity": 1,
+      "moqUnit": "个",
+      "supplier": {
+        "name": "永康市钧钛工贸有限公司",
+        "yearsOnPlatform": 3
+      },
+      "serviceTags": [
+        "48小时发货",
+        "退货包运费"
+      ],
+      "channel": {
+        "keyword": "保务杯",
+        "url": "https://www.1688.com/chanpin/-B1A3CEF1B1AD.html"
+      },
+      "provenance": {
+        "capturedAt": "2026-12-29T18:02:53+08:00",
+        "rawFile": "data/raw/1688/chanpin-B1A3CEF1B1AD.html",
+        "rawSha256": "ac55415c694e7bc7dc245649ff110ed3e26a2325b7fa53bf4beab6f23f0aa8d9",
+        "extraction": "JSON-LD/卡片 DOM 交叉结构；价格与起订量为列表展示口径"
+      }
+    },
+    {
+      "platform": "1688",
+      "offerId": "994684361569",
+      "title": "女生纯棉内裤女中腰全棉10A抗菌加长裆大码A类棉英伦风女士批发",
+      "url": "https://detail.1688.com/offer/994684361569.html",
+      "imageUrl": "https://cbu01.alicdn.com/img/ibank/O1CN01Okv86d1uEnsMU1x5N_!!2219601786006-0-cib.jpg",
+      "listPrice": "7.30",
+      "currency": "CNY",
+      "moqText": "1条起订",
+      "moqQuantity": 1,
+      "moqUnit": "条",
+      "supplier": {
+        "name": "汕头市悦伴欲内衣有限公司",
+        "yearsOnPlatform": 2
+      },
+      "serviceTags": [
+        "包邮",
+        "退货包运费"
+      ],
+      "channel": {
+        "keyword": "女女",
+        "url": "https://www.1688.com/chanpin/-C5AEC5AE.html"
+      },
+      "provenance": {
+        "capturedAt": "2026-12-29T18:02:55+08:00",
+        "rawFile": "data/raw/1688/chanpin-C5AEC5AE.html",
+        "rawSha256": "ac03161dc80294ef28c127dd7e89849433aa80f2eee11e6304cc5beadfe13815",
+        "extraction": "JSON-LD/卡片 DOM 交叉结构；价格与起订量为列表展示口径"
+      }
+    },
+    {
+      "platform": "1688",
+      "offerId": "820116381413",
+      "title": "灰色袜子女春秋纯棉竖条堆堆袜简约纯色ins潮夏季中筒袜日系长袜",
+      "url": "https://detail.1688.com/offer/820116381413.html",
+      "imageUrl": "https://cbu01.alicdn.com/img/ibank/O1CN01OKOgQl2K1gQY5MICC_!!2216098619497-0-cib.jpg",
+      "listPrice": "3.50",
+      "currency": "CNY",
+      "moqText": "1双起订",
+      "moqQuantity": 1,
+      "moqUnit": "双",
+      "supplier": {
+        "name": "诸暨市婉亦针织厂",
+        "yearsOnPlatform": 4
+      },
+      "serviceTags": [
+        "48小时发货"
+      ],
+      "channel": {
+        "keyword": "女女",
+        "url": "https://www.1688.com/chanpin/-C5AEC5AE.html"
+      },
+      "provenance": {
+        "capturedAt": "2026-12-29T18:02:55+08:00",
+        "rawFile": "data/raw/1688/chanpin-C5AEC5AE.html",
+        "rawSha256": "ac03161dc80294ef28c127dd7e89849433aa80f2eee11e6304cc5beadfe13815",
+        "extraction": "JSON-LD/卡片 DOM 交叉结构；价格与起订量为列表展示口径"
+      }
+    },
+    {
+      "platform": "1688",
+      "offerId": "874951349010",
+      "title": "袜子女秋冬中筒袜女日系纯色堆堆袜ins潮束腰运动袜黑白色长筒袜",
+      "url": "https://detail.1688.com/offer/874951349010.html",
+      "imageUrl": "https://cbu01.alicdn.com/img/ibank/O1CN01SMtgXz21JZEI8xg94_!!2212833116964-0-cib.jpg",
+      "listPrice": "3.50",
+      "currency": "CNY",
+      "moqText": "1双起订",
+      "moqQuantity": 1,
+      "moqUnit": "双",
+      "supplier": {
+        "name": "义乌市踵安针织有限公司",
+        "yearsOnPlatform": 6
+      },
+      "serviceTags": [
+        "48小时发货",
+        "退货包运费"
+      ],
+      "channel": {
+        "keyword": "女女",
+        "url": "https://www.1688.com/chanpin/-C5AEC5AE.html"
+      },
+      "provenance": {
+        "capturedAt": "2026-12-29T18:02:55+08:00",
+        "rawFile": "data/raw/1688/chanpin-C5AEC5AE.html",
+        "rawSha256": "ac03161dc80294ef28c127dd7e89849433aa80f2eee11e6304cc5beadfe13815",
+        "extraction": "JSON-LD/卡片 DOM 交叉结构；价格与起订量为列表展示口径"
+      }
+    },
+    {
+      "platform": "1688",
+      "offerId": "1043054659078",
+      "title": "咖色袜子女款春夏季薄款吸汗透气无骨短袜配勃肯鞋弹力松口月子袜",
+      "url": "https://detail.1688.com/offer/1043054659078.html",
+      "imageUrl": "https://cbu01.alicdn.com/img/ibank/O1CN01S3IvlY1uMadgFSHaf_!!1942156023-0-cib.jpg",
+      "listPrice": "2.79",
+      "currency": "CNY",
+      "moqText": "2双起订",
+      "moqQuantity": 2,
+      "moqUnit": "双",
+      "supplier": {
+        "name": "诸暨市瑞成美针织厂",
+        "yearsOnPlatform": 7
+      },
+      "serviceTags": [
+        "退货包运费"
+      ],
+      "channel": {
+        "keyword": "女女",
+        "url": "https://www.1688.com/chanpin/-C5AEC5AE.html"
+      },
+      "provenance": {
+        "capturedAt": "2026-12-29T18:02:55+08:00",
+        "rawFile": "data/raw/1688/chanpin-C5AEC5AE.html",
+        "rawSha256": "ac03161dc80294ef28c127dd7e89849433aa80f2eee11e6304cc5beadfe13815",
+        "extraction": "JSON-LD/卡片 DOM 交叉结构；价格与起订量为列表展示口径"
+      }
+    },
+    {
+      "platform": "1688",
+      "offerId": "1053327611710",
+      "title": "2027条纹睡衣女秋季涤棉舒适长袖短裤跨境女士家居服可外穿套装",
+      "url": "https://detail.1688.com/offer/1053327611710.html",
+      "imageUrl": "https://cbu01.alicdn.com/img/ibank/O1CN01hTEeJI2NeZ35BUp4l_!!2219795559988-0-cib.jpg",
+      "listPrice": "70.00",
+      "currency": "CNY",
+      "moqText": "1件起订",
+      "moqQuantity": 1,
+      "moqUnit": "件",
+      "supplier": {
+        "name": "汕头市诗珀雅服装厂",
+        "yearsOnPlatform": null
+      },
+      "serviceTags": [
+        "48小时发货",
+        "退货包运费"
+      ],
+      "channel": {
+        "keyword": "女女",
+        "url": "https://www.1688.com/chanpin/-C5AEC5AE.html"
+      },
+      "provenance": {
+        "capturedAt": "2026-12-29T18:02:55+08:00",
+        "rawFile": "data/raw/1688/chanpin-C5AEC5AE.html",
+        "rawSha256": "ac03161dc80294ef28c127dd7e89849433aa80f2eee11e6304cc5beadfe13815",
+        "extraction": "JSON-LD/卡片 DOM 交叉结构；价格与起订量为列表展示口径"
+      }
+    },
+    {
+      "platform": "1688",
+      "offerId": "1108087465388",
+      "title": "费尔岛风毛球护耳帽女秋冬新款针织毛线帽大头显脸小保暖雷锋帽",
+      "url": "https://detail.1688.com/offer/1108087465388.html",
+      "imageUrl": "https://cbu01.alicdn.com/img/ibank/O1CN01szAIXijF9QK2R3rs_!!2223068744612-0-cib.jpg",
+      "listPrice": "17.60",
+      "currency": "CNY",
+      "moqText": "已售100+件",
+      "moqQuantity": null,
+      "moqUnit": null,
+      "supplier": {
+        "name": "义乌市亿波饰品商行",
+        "yearsOnPlatform": null
+      },
+      "serviceTags": [
+        "48小时发货",
+        "退货包运费"
+      ],
+      "channel": {
+        "keyword": "女女",
+        "url": "https://www.1688.com/chanpin/-C5AEC5AE.html"
+      },
+      "provenance": {
+        "capturedAt": "2026-12-29T18:02:55+08:00",
+        "rawFile": "data/raw/1688/chanpin-C5AEC5AE.html",
+        "rawSha256": "ac03161dc80294ef28c127dd7e89849433aa80f2eee11e6304cc5beadfe13815",
+        "extraction": "JSON-LD/卡片 DOM 交叉结构；价格与起订量为列表展示口径"
+      }
+    },
+    {
+      "platform": "1688",
+      "offerId": "1030779833566",
+      "title": "桑蚕丝袜子夏女抑菌防臭月子袜抗起球不勒脚中筒袜松口休闲百搭女",
+      "url": "https://detail.1688.com/offer/1030779833566.html",
+      "imageUrl": "https://cbu01.alicdn.com/img/ibank/O1CN019cW7Ru1sGW9HVBbVw_!!2212898195739-0-cib.jpg",
+      "listPrice": "3.20",
+      "currency": "CNY",
+      "moqText": "2双起订",
+      "moqQuantity": 2,
+      "moqUnit": "双",
+      "supplier": {
+        "name": "诸暨市德豪针织厂",
+        "yearsOnPlatform": 6
+      },
+      "serviceTags": [
+        "48小时发货",
+        "退货包运费"
+      ],
+      "channel": {
+        "keyword": "女女",
+        "url": "https://www.1688.com/chanpin/-C5AEC5AE.html"
+      },
+      "provenance": {
+        "capturedAt": "2026-12-29T18:02:55+08:00",
+        "rawFile": "data/raw/1688/chanpin-C5AEC5AE.html",
+        "rawSha256": "ac03161dc80294ef28c127dd7e89849433aa80f2eee11e6304cc5beadfe13815",
+        "extraction": "JSON-LD/卡片 DOM 交叉结构；价格与起订量为列表展示口径"
+      }
+    },
+    {
+      "platform": "1688",
+      "offerId": "948589084077",
+      "title": "跨境欧美风小众设计镂空十字链条百搭女士简约冷淡锁骨链钛钢项链",
+      "url": "https://detail.1688.com/offer/948589084077.html",
+      "imageUrl": "https://cbu01.alicdn.com/img/ibank/O1CN01E4JaCI1iNiAWdaKcD_!!2219040554401-0-cib.jpg",
+      "listPrice": "1.20",
+      "currency": "CNY",
+      "moqText": "1条起订",
+      "moqQuantity": 1,
+      "moqUnit": "条",
+      "supplier": {
+        "name": "义乌市泠汐饰品厂",
+        "yearsOnPlatform": null
+      },
+      "serviceTags": [
+        "48小时发货",
+        "退货包运费"
+      ],
+      "channel": {
+        "keyword": "女女",
+        "url": "https://www.1688.com/chanpin/-C5AEC5AE.html"
+      },
+      "provenance": {
+        "capturedAt": "2026-12-29T18:02:55+08:00",
+        "rawFile": "data/raw/1688/chanpin-C5AEC5AE.html",
+        "rawSha256": "ac03161dc80294ef28c127dd7e89849433aa80f2eee11e6304cc5beadfe13815",
+        "extraction": "JSON-LD/卡片 DOM 交叉结构；价格与起订量为列表展示口径"
+      }
+    },
+    {
+      "platform": "1688",
+      "offerId": "842014449267",
+      "title": "厚袜子女2024新款爆款纯棉秋冬款中筒冬季羊绒加绒加厚保暖高腰袜",
+      "url": "https://detail.1688.com/offer/842014449267.html",
+      "imageUrl": "https://cbu01.alicdn.com/img/ibank/O1CN01fbSSIk22rHycF4gqo_!!2217555377173-0-cib.jpg",
+      "listPrice": "1.90",
+      "currency": "CNY",
+      "moqText": "已售100+件",
+      "moqQuantity": null,
+      "moqUnit": null,
+      "supplier": {
+        "name": "诸暨市颖跃针织有限公司",
+        "yearsOnPlatform": null
+      },
+      "serviceTags": [
+        "48小时发货",
+        "退货包运费"
+      ],
+      "channel": {
+        "keyword": "女女",
+        "url": "https://www.1688.com/chanpin/-C5AEC5AE.html"
+      },
+      "provenance": {
+        "capturedAt": "2026-12-29T18:02:55+08:00",
+        "rawFile": "data/raw/1688/chanpin-C5AEC5AE.html",
+        "rawSha256": "ac03161dc80294ef28c127dd7e89849433aa80f2eee11e6304cc5beadfe13815",
+        "extraction": "JSON-LD/卡片 DOM 交叉结构；价格与起订量为列表展示口径"
+      }
+    },
+    {
+      "platform": "1688",
+      "offerId": "670451559086",
+      "title": "帽子女夏季鸭舌帽韩版潮休闲百搭男士春秋学生情侣街头遮阳棒球帽",
+      "url": "https://detail.1688.com/offer/670451559086.html",
+      "imageUrl": "https://cbu01.alicdn.com/img/ibank/O1CN01gByZBf1zD244lKTl0_!!3908716679-0-cib.jpg",
+      "listPrice": "5.30",
+      "currency": "CNY",
+      "moqText": "2顶起订",
+      "moqQuantity": 2,
+      "moqUnit": "顶",
+      "supplier": {
+        "name": "义乌市语萌帽业有限公司",
+        "yearsOnPlatform": null
+      },
+      "serviceTags": [
+        "48小时发货",
+        "退货包运费"
+      ],
+      "channel": {
+        "keyword": "女女",
+        "url": "https://www.1688.com/chanpin/-C5AEC5AE.html"
+      },
+      "provenance": {
+        "capturedAt": "2026-12-29T18:02:55+08:00",
+        "rawFile": "data/raw/1688/chanpin-C5AEC5AE.html",
+        "rawSha256": "ac03161dc80294ef28c127dd7e89849433aa80f2eee11e6304cc5beadfe13815",
+        "extraction": "JSON-LD/卡片 DOM 交叉结构；价格与起订量为列表展示口径"
+      }
+    },
+    {
+      "platform": "1688",
+      "offerId": "558889478609",
+      "title": "莫代尔性感内裤女士低腰细带女生三角裤头衩用品舞蹈艺考日系内裤",
+      "url": "https://detail.1688.com/offer/558889478609.html",
+      "imageUrl": "https://cbu01.alicdn.com/img/ibank/O1CN01fLXMhk5cedF3thOC_!!3427128106-0-cib.jpg",
+      "listPrice": "3.60",
+      "currency": "CNY",
+      "moqText": "已售1k+件",
+      "moqQuantity": null,
+      "moqUnit": null,
+      "supplier": {
+        "name": "宁波永之恒日用品有限公司",
+        "yearsOnPlatform": null
+      },
+      "serviceTags": [
+        "48小时发货",
+        "退货包运费"
+      ],
+      "channel": {
+        "keyword": "女女",
+        "url": "https://www.1688.com/chanpin/-C5AEC5AE.html"
+      },
+      "provenance": {
+        "capturedAt": "2026-12-29T18:02:55+08:00",
+        "rawFile": "data/raw/1688/chanpin-C5AEC5AE.html",
+        "rawSha256": "ac03161dc80294ef28c127dd7e89849433aa80f2eee11e6304cc5beadfe13815",
+        "extraction": "JSON-LD/卡片 DOM 交叉结构；价格与起订量为列表展示口径"
+      }
+    },
+    {
+      "platform": "1688",
+      "offerId": "1032539105786",
+      "title": "跨境外贸春夏袜子女隐形薄款低帮浅口郁金香船袜硅胶防滑可爱女袜",
+      "url": "https://detail.1688.com/offer/1032539105786.html",
+      "imageUrl": "https://cbu01.alicdn.com/img/ibank/O1CN01NmCocD1eBZFRzlGbH_!!2216035803833-0-cib.jpg",
+      "listPrice": "1.40",
+      "currency": "CNY",
+      "moqText": "6双起订",
+      "moqQuantity": 6,
+      "moqUnit": "双",
+      "supplier": {
+        "name": "杭州心海服饰有限公司",
+        "yearsOnPlatform": 4
+      },
+      "serviceTags": [
+        "48小时发货",
+        "退货包运费"
+      ],
+      "channel": {
+        "keyword": "女女",
+        "url": "https://www.1688.com/chanpin/-C5AEC5AE.html"
+      },
+      "provenance": {
+        "capturedAt": "2026-12-29T18:02:55+08:00",
+        "rawFile": "data/raw/1688/chanpin-C5AEC5AE.html",
+        "rawSha256": "ac03161dc80294ef28c127dd7e89849433aa80f2eee11e6304cc5beadfe13815",
+        "extraction": "JSON-LD/卡片 DOM 交叉结构；价格与起订量为列表展示口径"
+      }
+    },
+    {
+      "platform": "1688",
+      "offerId": "1040283419120",
+      "title": "新品冰丝无痕内裤女中腰瑜伽健身专用隐形内裤纯棉抗菌裆三角裤",
+      "url": "https://detail.1688.com/offer/1040283419120.html",
+      "imageUrl": "https://cbu01.alicdn.com/img/ibank/O1CN01ERVLfr22N3yN0FH4O_!!4120277107-0-cib.jpg",
+      "listPrice": "12.90",
+      "currency": "CNY",
+      "moqText": "1条起订",
+      "moqQuantity": 1,
+      "moqUnit": "条",
+      "supplier": {
+        "name": "中山市方锦服饰有限公司",
+        "yearsOnPlatform": 8
+      },
+      "serviceTags": [
+        "48小时发货",
+        "退货包运费"
+      ],
+      "channel": {
+        "keyword": "女女",
+        "url": "https://www.1688.com/chanpin/-C5AEC5AE.html"
+      },
+      "provenance": {
+        "capturedAt": "2026-12-29T18:02:55+08:00",
+        "rawFile": "data/raw/1688/chanpin-C5AEC5AE.html",
+        "rawSha256": "ac03161dc80294ef28c127dd7e89849433aa80f2eee11e6304cc5beadfe13815",
+        "extraction": "JSON-LD/卡片 DOM 交叉结构；价格与起订量为列表展示口径"
+      }
+    },
+    {
+      "platform": "1688",
+      "offerId": "984063916630",
+      "title": "秋季欧美辣妹风条纹拼接时尚休闲套装女圆领长袖T恤纽扣低腰短裤",
+      "url": "https://detail.1688.com/offer/984063916630.html",
+      "imageUrl": "https://cbu01.alicdn.com/img/ibank/O1CN01gT5pTD2GbAkuyEs1b_!!2219952609033-0-cib.jpg",
+      "listPrice": "30.90",
+      "currency": "CNY",
+      "moqText": "1件起订",
+      "moqQuantity": 1,
+      "moqUnit": "件",
+      "supplier": {
+        "name": "广州市拾光服装有限公司",
+        "yearsOnPlatform": null
+      },
+      "serviceTags": [
+        "48小时发货",
+        "退货包运费"
+      ],
+      "channel": {
+        "keyword": "女女",
+        "url": "https://www.1688.com/chanpin/-C5AEC5AE.html"
+      },
+      "provenance": {
+        "capturedAt": "2026-12-29T18:02:55+08:00",
+        "rawFile": "data/raw/1688/chanpin-C5AEC5AE.html",
+        "rawSha256": "ac03161dc80294ef28c127dd7e89849433aa80f2eee11e6304cc5beadfe13815",
+        "extraction": "JSON-LD/卡片 DOM 交叉结构；价格与起订量为列表展示口径"
+      }
+    },
+    {
+      "platform": "1688",
+      "offerId": "965016015692",
+      "title": "外贸夏季新款女装法式复古气质无袖束腰修身性感露背挂脖连衣长裙",
+      "url": "https://detail.1688.com/offer/965016015692.html",
+      "imageUrl": "https://cbu01.alicdn.com/img/ibank/O1CN01HQZSsP29GpqfzKM2l_!!2219806708041-0-cib.jpg",
+      "listPrice": "72.00",
+      "currency": "CNY",
+      "moqText": "1件起订",
+      "moqQuantity": 1,
+      "moqUnit": "件",
+      "supplier": {
+        "name": "常熟市莫城街道花慧菲服饰商行",
+        "yearsOnPlatform": null
+      },
+      "serviceTags": [
+        "48小时发货",
+        "退货包运费"
+      ],
+      "channel": {
+        "keyword": "女女",
+        "url": "https://www.1688.com/chanpin/-C5AEC5AE.html"
+      },
+      "provenance": {
+        "capturedAt": "2026-12-29T18:02:55+08:00",
+        "rawFile": "data/raw/1688/chanpin-C5AEC5AE.html",
+        "rawSha256": "ac03161dc80294ef28c127dd7e89849433aa80f2eee11e6304cc5beadfe13815",
+        "extraction": "JSON-LD/卡片 DOM 交叉结构；价格与起订量为列表展示口径"
+      }
+    },
+    {
+      "platform": "1688",
+      "offerId": "676395428270",
+      "title": "帽子女双面渔夫帽遮阳户外盆帽大帽檐防紫外线防嗮帽百搭显脸小",
+      "url": "https://detail.1688.com/offer/676395428270.html",
+      "imageUrl": "https://cbu01.alicdn.com/img/ibank/O1CN018l5Wzy1bGC2a3agc5_!!2207251003437-0-cib.jpg",
+      "listPrice": "8.00",
+      "currency": "CNY",
+      "moqText": "1顶起订",
+      "moqQuantity": 1,
+      "moqUnit": "顶",
+      "supplier": {
+        "name": "义乌市顶尚服饰有限公司",
+        "yearsOnPlatform": null
+      },
+      "serviceTags": [
+        "48小时发货",
+        "退货包运费"
+      ],
+      "channel": {
+        "keyword": "女女",
+        "url": "https://www.1688.com/chanpin/-C5AEC5AE.html"
+      },
+      "provenance": {
+        "capturedAt": "2026-12-29T18:02:55+08:00",
+        "rawFile": "data/raw/1688/chanpin-C5AEC5AE.html",
+        "rawSha256": "ac03161dc80294ef28c127dd7e89849433aa80f2eee11e6304cc5beadfe13815",
+        "extraction": "JSON-LD/卡片 DOM 交叉结构；价格与起订量为列表展示口径"
+      }
+    },
+    {
+      "platform": "1688",
+      "offerId": "546695045164",
+      "title": "少女内裤棉三角裤透气儿童裤头批发14卡通夏学生初中腰8女童棉",
+      "url": "https://detail.1688.com/offer/546695045164.html",
+      "imageUrl": "https://cbu01.alicdn.com/img/ibank/16129186646_556967668.jpg",
+      "listPrice": "3.05",
+      "currency": "CNY",
+      "moqText": "3条起订",
+      "moqQuantity": 3,
+      "moqUnit": "条",
+      "supplier": {
+        "name": "天津市蓟州区曼卫内衣商行",
+        "yearsOnPlatform": 11
+      },
+      "serviceTags": [
+        "48小时发货",
+        "退货包运费"
+      ],
+      "channel": {
+        "keyword": "女女",
+        "url": "https://www.1688.com/chanpin/-C5AEC5AE.html"
+      },
+      "provenance": {
+        "capturedAt": "2026-12-29T18:02:55+08:00",
+        "rawFile": "data/raw/1688/chanpin-C5AEC5AE.html",
+        "rawSha256": "ac03161dc80294ef28c127dd7e89849433aa80f2eee11e6304cc5beadfe13815",
+        "extraction": "JSON-LD/卡片 DOM 交叉结构；价格与起订量为列表展示口径"
+      }
+    },
+    {
+      "platform": "1688",
+      "offerId": "746410825432",
+      "title": "跨境热销创意时尚星星月亮黑色猫咪项链女士气质月光石吊坠锁骨链",
+      "url": "https://detail.1688.com/offer/746410825432.html",
+      "imageUrl": "https://cbu01.alicdn.com/img/ibank/O1CN01AzX4uv1NniXZTjKwx_!!2074121615-0-cib.jpg",
+      "listPrice": "4.30",
+      "currency": "CNY",
+      "moqText": "1PCS起订",
+      "moqQuantity": 1,
+      "moqUnit": "PCS",
+      "supplier": {
+        "name": "义乌市冈麦电子商务有限公司",
+        "yearsOnPlatform": 13
+      },
+      "serviceTags": [
+        "48小时发货",
+        "退货包运费"
+      ],
+      "channel": {
+        "keyword": "女女",
+        "url": "https://www.1688.com/chanpin/-C5AEC5AE.html"
+      },
+      "provenance": {
+        "capturedAt": "2026-12-29T18:02:55+08:00",
+        "rawFile": "data/raw/1688/chanpin-C5AEC5AE.html",
+        "rawSha256": "ac03161dc80294ef28c127dd7e89849433aa80f2eee11e6304cc5beadfe13815",
+        "extraction": "JSON-LD/卡片 DOM 交叉结构；价格与起订量为列表展示口径"
+      }
+    },
+    {
+      "platform": "1688",
+      "offerId": "901545226481",
+      "title": "糖果色爱心袜子女长筒袜ins潮时尚长筒袜个性学院风堆堆袜秋冬款",
+      "url": "https://detail.1688.com/offer/901545226481.html",
+      "imageUrl": "https://cbu01.alicdn.com/img/ibank/O1CN01LO6eG11UBQtEQ6pQG_!!2214792712479-0-cib.jpg",
+      "listPrice": "1.17",
+      "currency": "CNY",
+      "moqText": "5双起订",
+      "moqQuantity": 5,
+      "moqUnit": "双",
+      "supplier": {
+        "name": "诸暨市足袋袜厂",
+        "yearsOnPlatform": 5
+      },
+      "serviceTags": [
+        "48小时发货",
+        "退货包运费"
+      ],
+      "channel": {
+        "keyword": "女女",
+        "url": "https://www.1688.com/chanpin/-C5AEC5AE.html"
+      },
+      "provenance": {
+        "capturedAt": "2026-12-29T18:02:55+08:00",
+        "rawFile": "data/raw/1688/chanpin-C5AEC5AE.html",
+        "rawSha256": "ac03161dc80294ef28c127dd7e89849433aa80f2eee11e6304cc5beadfe13815",
+        "extraction": "JSON-LD/卡片 DOM 交叉结构；价格与起订量为列表展示口径"
+      }
+    },
+    {
+      "platform": "1688",
+      "offerId": "982265032421",
+      "title": "韩系板鞋女款2025新款春秋季厚底小白鞋配裙子百搭学生小众面包鞋",
+      "url": "https://detail.1688.com/offer/982265032421.html",
+      "imageUrl": "https://cbu01.alicdn.com/img/ibank/O1CN01IpLNys1WxBStAffEn_!!2200757152854-0-cib.jpg",
+      "listPrice": "24.00",
+      "currency": "CNY",
+      "moqText": "1双起订",
+      "moqQuantity": 1,
+      "moqUnit": "双",
+      "supplier": {
+        "name": "义乌市倾靡鞋业有限公司",
+        "yearsOnPlatform": null
+      },
+      "serviceTags": [
+        "48小时发货",
+        "退货包运费"
+      ],
+      "channel": {
+        "keyword": "女女",
+        "url": "https://www.1688.com/chanpin/-C5AEC5AE.html"
+      },
+      "provenance": {
+        "capturedAt": "2026-12-29T18:02:55+08:00",
+        "rawFile": "data/raw/1688/chanpin-C5AEC5AE.html",
+        "rawSha256": "ac03161dc80294ef28c127dd7e89849433aa80f2eee11e6304cc5beadfe13815",
+        "extraction": "JSON-LD/卡片 DOM 交叉结构；价格与起订量为列表展示口径"
+      }
+    },
+    {
+      "platform": "1688",
+      "offerId": "1030619660729",
+      "title": "春夏袜子女中筒袜精梳棉花朵刺绣棉袜女士防臭吸汗诸暨女袜批发",
+      "url": "https://detail.1688.com/offer/1030619660729.html",
+      "imageUrl": "https://cbu01.alicdn.com/img/ibank/O1CN01ehvMfm23qfBBdTB2G_!!3996107307-0-cib.jpg",
+      "listPrice": "3.89",
+      "currency": "CNY",
+      "moqText": "1双起订",
+      "moqQuantity": 1,
+      "moqUnit": "双",
+      "supplier": {
+        "name": "诸暨市宸序服饰有限公司",
+        "yearsOnPlatform": 9
+      },
+      "serviceTags": [
+        "48小时发货",
+        "退货包运费"
+      ],
+      "channel": {
+        "keyword": "女女",
+        "url": "https://www.1688.com/chanpin/-C5AEC5AE.html"
+      },
+      "provenance": {
+        "capturedAt": "2026-12-29T18:02:55+08:00",
+        "rawFile": "data/raw/1688/chanpin-C5AEC5AE.html",
+        "rawSha256": "ac03161dc80294ef28c127dd7e89849433aa80f2eee11e6304cc5beadfe13815",
+        "extraction": "JSON-LD/卡片 DOM 交叉结构；价格与起订量为列表展示口径"
+      }
+    },
+    {
+      "platform": "1688",
+      "offerId": "632420315170",
+      "title": "秋冬韩版灯芯绒遮阳帽子复古百搭盆帽ins女日系糖果色渔夫帽批发",
+      "url": "https://detail.1688.com/offer/632420315170.html",
+      "imageUrl": "https://cbu01.alicdn.com/img/ibank/O1CN01A5ZKwZ25c7LRmpwBy_!!6000000007546-0-cib.jpg",
+      "listPrice": "7.50",
+      "currency": "CNY",
+      "moqText": "2顶起订",
+      "moqQuantity": 2,
+      "moqUnit": "顶",
+      "supplier": {
+        "name": "义乌市星帽服饰有限公司",
+        "yearsOnPlatform": 14
+      },
+      "serviceTags": [
+        "48小时发货",
+        "退货包运费"
+      ],
+      "channel": {
+        "keyword": "女女",
+        "url": "https://www.1688.com/chanpin/-C5AEC5AE.html"
+      },
+      "provenance": {
+        "capturedAt": "2026-12-29T18:02:55+08:00",
+        "rawFile": "data/raw/1688/chanpin-C5AEC5AE.html",
+        "rawSha256": "ac03161dc80294ef28c127dd7e89849433aa80f2eee11e6304cc5beadfe13815",
+        "extraction": "JSON-LD/卡片 DOM 交叉结构；价格与起订量为列表展示口径"
+      }
+    },
+    {
+      "platform": "1688",
+      "offerId": "1016417757236",
+      "title": "户外成人旅游防晒太阳棒球帽欧美春夏季男女士透气老鹰遮阳网帽",
+      "url": "https://detail.1688.com/offer/1016417757236.html",
+      "imageUrl": "https://cbu01.alicdn.com/img/ibank/O1CN01lsze0r2D7SEcQyeXj_!!2212240188562-0-cib.jpg",
+      "listPrice": "9.00",
+      "currency": "CNY",
+      "moqText": "2顶起订",
+      "moqQuantity": 2,
+      "moqUnit": "顶",
+      "supplier": {
+        "name": "义乌市绪鹏服饰有限公司",
+        "yearsOnPlatform": 6
+      },
+      "serviceTags": [
+        "48小时发货",
+        "退货包运费"
+      ],
+      "channel": {
+        "keyword": "女女",
+        "url": "https://www.1688.com/chanpin/-C5AEC5AE.html"
+      },
+      "provenance": {
+        "capturedAt": "2026-12-29T18:02:55+08:00",
+        "rawFile": "data/raw/1688/chanpin-C5AEC5AE.html",
+        "rawSha256": "ac03161dc80294ef28c127dd7e89849433aa80f2eee11e6304cc5beadfe13815",
+        "extraction": "JSON-LD/卡片 DOM 交叉结构；价格与起订量为列表展示口径"
+      }
+    },
+    {
+      "platform": "1688",
+      "offerId": "1000462179050",
+      "title": "新款闪电吊坠蛇骨链男款项链美式嘻哈风女生锁骨链小众设计感配饰",
+      "url": "https://detail.1688.com/offer/1000462179050.html",
+      "imageUrl": "https://cbu01.alicdn.com/img/ibank/O1CN01zSmD3K1I5ECSfflCw_!!2209659700841-0-cib.jpg",
+      "listPrice": "1.50",
+      "currency": "CNY",
+      "moqText": "已售100+件",
+      "moqQuantity": null,
+      "moqUnit": null,
+      "supplier": {
+        "name": "义乌市姿辰饰品有限公司",
+        "yearsOnPlatform": null
+      },
+      "serviceTags": [
+        "48小时发货",
+        "退货包运费"
+      ],
+      "channel": {
+        "keyword": "女女",
+        "url": "https://www.1688.com/chanpin/-C5AEC5AE.html"
+      },
+      "provenance": {
+        "capturedAt": "2026-12-29T18:02:55+08:00",
+        "rawFile": "data/raw/1688/chanpin-C5AEC5AE.html",
+        "rawSha256": "ac03161dc80294ef28c127dd7e89849433aa80f2eee11e6304cc5beadfe13815",
+        "extraction": "JSON-LD/卡片 DOM 交叉结构；价格与起订量为列表展示口径"
+      }
+    },
+    {
+      "platform": "1688",
+      "offerId": "998449335490",
+      "title": "羊毛袜子女秋冬中筒袜加厚保暖浅灰色波点女士羊绒堆堆袜诸暨女袜",
+      "url": "https://detail.1688.com/offer/998449335490.html",
+      "imageUrl": "https://cbu01.alicdn.com/img/ibank/O1CN01sEp9Lw23qfA4DhtLH_!!3996107307-0-cib.jpg",
+      "listPrice": "6.12",
+      "currency": "CNY",
+      "moqText": "已售100+件",
+      "moqQuantity": null,
+      "moqUnit": null,
+      "supplier": {
+        "name": "诸暨市宸序服饰有限公司",
+        "yearsOnPlatform": null
+      },
+      "serviceTags": [
+        "48小时发货",
+        "退货包运费"
+      ],
+      "channel": {
+        "keyword": "女女",
+        "url": "https://www.1688.com/chanpin/-C5AEC5AE.html"
+      },
+      "provenance": {
+        "capturedAt": "2026-12-29T18:02:55+08:00",
+        "rawFile": "data/raw/1688/chanpin-C5AEC5AE.html",
+        "rawSha256": "ac03161dc80294ef28c127dd7e89849433aa80f2eee11e6304cc5beadfe13815",
+        "extraction": "JSON-LD/卡片 DOM 交叉结构；价格与起订量为列表展示口径"
+      }
+    },
+    {
+      "platform": "1688",
+      "offerId": "880101714446",
+      "title": "曼烟情趣内衣性感U领开衩挂脖系带露背火辣夜店吊带裙100096",
+      "url": "https://detail.1688.com/offer/880101714446.html",
+      "imageUrl": "https://cbu01.alicdn.com/img/ibank/O1CN01KMqAFr2AeTrE2V1hv_!!2453298228-0-cib.jpg",
+      "listPrice": "12.50",
+      "currency": "CNY",
+      "moqText": "1件起订",
+      "moqQuantity": 1,
+      "moqUnit": "件",
+      "supplier": {
+        "name": "苏州七彩暖色贸易有限公司",
+        "yearsOnPlatform": null
+      },
+      "serviceTags": [
+        "48小时发货",
+        "退货包运费"
+      ],
+      "channel": {
+        "keyword": "女女",
+        "url": "https://www.1688.com/chanpin/-C5AEC5AE.html"
+      },
+      "provenance": {
+        "capturedAt": "2026-12-29T18:02:55+08:00",
+        "rawFile": "data/raw/1688/chanpin-C5AEC5AE.html",
+        "rawSha256": "ac03161dc80294ef28c127dd7e89849433aa80f2eee11e6304cc5beadfe13815",
+        "extraction": "JSON-LD/卡片 DOM 交叉结构；价格与起订量为列表展示口径"
+      }
+    },
+    {
+      "platform": "1688",
+      "offerId": "757723364504",
+      "title": "升级版7A抑菌瑜伽女士内裤桑蚕丝底档中腰无痕秋冬亲肤简约三角裤",
+      "url": "https://detail.1688.com/offer/757723364504.html",
+      "imageUrl": "https://cbu01.alicdn.com/img/ibank/O1CN01M1090Y1DzUa7wlAqE_!!2215191100287-0-cib.jpg",
+      "listPrice": "6.59",
+      "currency": "CNY",
+      "moqText": "2条起订",
+      "moqQuantity": 2,
+      "moqUnit": "条",
+      "supplier": {
+        "name": "汕头市半糖内衣有限公司",
+        "yearsOnPlatform": null
+      },
+      "serviceTags": [
+        "48小时发货",
+        "退货包运费"
+      ],
+      "channel": {
+        "keyword": "女女",
+        "url": "https://www.1688.com/chanpin/-C5AEC5AE.html"
+      },
+      "provenance": {
+        "capturedAt": "2026-12-29T18:02:55+08:00",
+        "rawFile": "data/raw/1688/chanpin-C5AEC5AE.html",
+        "rawSha256": "ac03161dc80294ef28c127dd7e89849433aa80f2eee11e6304cc5beadfe13815",
+        "extraction": "JSON-LD/卡片 DOM 交叉结构；价格与起订量为列表展示口径"
+      }
+    },
+    {
+      "platform": "1688",
+      "offerId": "990251596395",
+      "title": "半高领针织打底衫女春秋冬季修身纯色内搭叠穿毛衣高级感中领上衣",
+      "url": "https://detail.1688.com/offer/990251596395.html",
+      "imageUrl": "https://cbu01.alicdn.com/img/ibank/O1CN015fcjas1GG6MZ99YtG_!!2219133440594-0-cib.jpg",
+      "listPrice": "25.00",
+      "currency": "CNY",
+      "moqText": "1套起订",
+      "moqQuantity": 1,
+      "moqUnit": "套",
+      "supplier": {
+        "name": "嘉兴市秀洲区洪合镇呗呗兔服装经营部",
+        "yearsOnPlatform": null
+      },
+      "serviceTags": [
+        "48小时发货",
+        "退货包运费"
+      ],
+      "channel": {
+        "keyword": "女女",
+        "url": "https://www.1688.com/chanpin/-C5AEC5AE.html"
+      },
+      "provenance": {
+        "capturedAt": "2026-12-29T18:02:55+08:00",
+        "rawFile": "data/raw/1688/chanpin-C5AEC5AE.html",
+        "rawSha256": "ac03161dc80294ef28c127dd7e89849433aa80f2eee11e6304cc5beadfe13815",
+        "extraction": "JSON-LD/卡片 DOM 交叉结构；价格与起订量为列表展示口径"
+      }
+    },
+    {
+      "platform": "1688",
+      "offerId": "1041903753008",
+      "title": "【10A抗菌防臭】袜子男短袜青少年夏天薄款网眼透气新疆棉学院风",
+      "url": "https://detail.1688.com/offer/1041903753008.html",
+      "imageUrl": "https://cbu01.alicdn.com/img/ibank/O1CN01f7PI1Z1DHzB4dPers_!!2209238980192-0-cib.jpg",
+      "listPrice": "3.80",
+      "currency": "CNY",
+      "moqText": "1双起订",
+      "moqQuantity": 1,
+      "moqUnit": "双",
+      "supplier": {
+        "name": "诸暨市帅铖电子商务有限公司",
+        "yearsOnPlatform": 7
+      },
+      "serviceTags": [
+        "48小时发货",
+        "退货包运费"
+      ],
+      "channel": {
+        "keyword": "女女",
+        "url": "https://www.1688.com/chanpin/-C5AEC5AE.html"
+      },
+      "provenance": {
+        "capturedAt": "2026-12-29T18:02:55+08:00",
+        "rawFile": "data/raw/1688/chanpin-C5AEC5AE.html",
+        "rawSha256": "ac03161dc80294ef28c127dd7e89849433aa80f2eee11e6304cc5beadfe13815",
+        "extraction": "JSON-LD/卡片 DOM 交叉结构；价格与起订量为列表展示口径"
+      }
+    },
+    {
+      "platform": "1688",
+      "offerId": "944800738217",
+      "title": "夏季新款修身中袖针织衫女套头毛衣打底衫温柔风短款上衣chic",
+      "url": "https://detail.1688.com/offer/944800738217.html",
+      "imageUrl": "https://cbu01.alicdn.com/img/ibank/O1CN01QMjrEf1l5nVddDJle_!!2219916604768-0-cib.jpg",
+      "listPrice": "13.50",
+      "currency": "CNY",
+      "moqText": "1件起订",
+      "moqQuantity": 1,
+      "moqUnit": "件",
+      "supplier": {
+        "name": "普宁市池尾淘金坊服装商行",
+        "yearsOnPlatform": null
+      },
+      "serviceTags": [
+        "48小时发货",
+        "退货包运费"
+      ],
+      "channel": {
+        "keyword": "女女",
+        "url": "https://www.1688.com/chanpin/-C5AEC5AE.html"
+      },
+      "provenance": {
+        "capturedAt": "2026-12-29T18:02:55+08:00",
+        "rawFile": "data/raw/1688/chanpin-C5AEC5AE.html",
+        "rawSha256": "ac03161dc80294ef28c127dd7e89849433aa80f2eee11e6304cc5beadfe13815",
+        "extraction": "JSON-LD/卡片 DOM 交叉结构；价格与起订量为列表展示口径"
+      }
+    },
+    {
+      "platform": "1688",
+      "offerId": "975061179538",
+      "title": "跨境夏季欧美罗纹提花家居女士小花吊带短裤家居服两件套欧美风",
+      "url": "https://detail.1688.com/offer/975061179538.html",
+      "imageUrl": "https://cbu01.alicdn.com/img/ibank/O1CN01teH9LK26dKSXcgvte_!!2220543347684-0-cib.jpg",
+      "listPrice": "11.88",
+      "currency": "CNY",
+      "moqText": "1件起订",
+      "moqQuantity": 1,
+      "moqUnit": "件",
+      "supplier": {
+        "name": "灌云县铭雨芯服装厂",
+        "yearsOnPlatform": null
+      },
+      "serviceTags": [
+        "48小时发货",
+        "退货包运费"
+      ],
+      "channel": {
+        "keyword": "女女",
+        "url": "https://www.1688.com/chanpin/-C5AEC5AE.html"
+      },
+      "provenance": {
+        "capturedAt": "2026-12-29T18:02:55+08:00",
+        "rawFile": "data/raw/1688/chanpin-C5AEC5AE.html",
+        "rawSha256": "ac03161dc80294ef28c127dd7e89849433aa80f2eee11e6304cc5beadfe13815",
+        "extraction": "JSON-LD/卡片 DOM 交叉结构；价格与起订量为列表展示口径"
+      }
+    },
+    {
+      "platform": "1688",
+      "offerId": "924587006507",
+      "title": "跨境锆石项链精致首饰女百搭轻奢高级感小众气质锁骨链时尚项链",
+      "url": "https://detail.1688.com/offer/924587006507.html",
+      "imageUrl": "https://cbu01.alicdn.com/img/ibank/O1CN01Cz7ele1dP1C4mkqzH_!!1732403727-0-cib.jpg",
+      "listPrice": "15.90",
+      "currency": "CNY",
+      "moqText": "1条起订",
+      "moqQuantity": 1,
+      "moqUnit": "条",
+      "supplier": {
+        "name": "义乌市淑妮特饰品有限公司",
+        "yearsOnPlatform": 13
+      },
+      "serviceTags": [
+        "48小时发货"
+      ],
+      "channel": {
+        "keyword": "女女",
+        "url": "https://www.1688.com/chanpin/-C5AEC5AE.html"
+      },
+      "provenance": {
+        "capturedAt": "2026-12-29T18:02:55+08:00",
+        "rawFile": "data/raw/1688/chanpin-C5AEC5AE.html",
+        "rawSha256": "ac03161dc80294ef28c127dd7e89849433aa80f2eee11e6304cc5beadfe13815",
+        "extraction": "JSON-LD/卡片 DOM 交叉结构；价格与起订量为列表展示口径"
+      }
+    },
+    {
+      "platform": "1688",
+      "offerId": "990089141045",
+      "title": "2025秋冬季澳洲84%羊毛女士礼帽优雅气质一件戴多年经典千金盆帽",
+      "url": "https://detail.1688.com/offer/990089141045.html",
+      "imageUrl": "https://cbu01.alicdn.com/img/ibank/O1CN010bsMoh1bKmL5LfWaD_!!2210029343447-0-cib.jpg",
+      "listPrice": "33.00",
+      "currency": "CNY",
+      "moqText": "已售100+件",
+      "moqQuantity": null,
+      "moqUnit": null,
+      "supplier": {
+        "name": "义乌市创睿帽业有限公司",
+        "yearsOnPlatform": null
+      },
+      "serviceTags": [
+        "48小时发货",
+        "退货包运费"
+      ],
+      "channel": {
+        "keyword": "女女",
+        "url": "https://www.1688.com/chanpin/-C5AEC5AE.html"
+      },
+      "provenance": {
+        "capturedAt": "2026-12-29T18:02:55+08:00",
+        "rawFile": "data/raw/1688/chanpin-C5AEC5AE.html",
+        "rawSha256": "ac03161dc80294ef28c127dd7e89849433aa80f2eee11e6304cc5beadfe13815",
+        "extraction": "JSON-LD/卡片 DOM 交叉结构；价格与起订量为列表展示口径"
+      }
+    },
+    {
+      "platform": "1688",
+      "offerId": "1043822428588",
+      "title": "久爱珠皇伸缩摇摆阳具软肉仿真假阴茎女用器具大种马异形炮机玩具",
+      "url": "https://detail.1688.com/offer/1043822428588.html",
+      "imageUrl": "https://cbu01.alicdn.com/img/ibank/O1CN01nOxE511Jm6vLXtHOe_!!2221168381070-0-cib.jpg",
+      "listPrice": "50.00",
+      "currency": "CNY",
+      "moqText": "1个起订",
+      "moqQuantity": 1,
+      "moqUnit": "个",
+      "supplier": {
+        "name": "宁波昵爱成人用品有限公司",
+        "yearsOnPlatform": 2
+      },
+      "serviceTags": [
+        "48小时发货",
+        "退货包运费"
+      ],
+      "channel": {
+        "keyword": "女女",
+        "url": "https://www.1688.com/chanpin/-C5AEC5AE.html"
+      },
+      "provenance": {
+        "capturedAt": "2026-12-29T18:02:55+08:00",
+        "rawFile": "data/raw/1688/chanpin-C5AEC5AE.html",
+        "rawSha256": "ac03161dc80294ef28c127dd7e89849433aa80f2eee11e6304cc5beadfe13815",
+        "extraction": "JSON-LD/卡片 DOM 交叉结构；价格与起订量为列表展示口径"
+      }
+    },
+    {
+      "platform": "1688",
+      "offerId": "1051434884141",
+      "title": "韩版薄款刺绣字母鸭舌帽女出街软顶宽檐显脸小百搭春夏棒球帽休闲",
+      "url": "https://detail.1688.com/offer/1051434884141.html",
+      "imageUrl": "https://cbu01.alicdn.com/img/ibank/O1CN01pOQnBA1R4cF2QiRZm_!!3934622058-0-cib.jpg",
+      "listPrice": "16.00",
+      "currency": "CNY",
+      "moqText": "1件起订",
+      "moqQuantity": 1,
+      "moqUnit": "件",
+      "supplier": {
+        "name": "东阳市语妃贸易有限公司",
+        "yearsOnPlatform": null
+      },
+      "serviceTags": [
+        "退货包运费"
+      ],
+      "channel": {
+        "keyword": "女女",
+        "url": "https://www.1688.com/chanpin/-C5AEC5AE.html"
+      },
+      "provenance": {
+        "capturedAt": "2026-12-29T18:02:55+08:00",
+        "rawFile": "data/raw/1688/chanpin-C5AEC5AE.html",
+        "rawSha256": "ac03161dc80294ef28c127dd7e89849433aa80f2eee11e6304cc5beadfe13815",
+        "extraction": "JSON-LD/卡片 DOM 交叉结构；价格与起订量为列表展示口径"
+      }
+    },
+    {
+      "platform": "1688",
+      "offerId": "1036669745680",
+      "title": "诸暨袜子女中筒纯棉袜子100全棉女士堆堆袜抗菌透气吸汗月子袜女",
+      "url": "https://detail.1688.com/offer/1036669745680.html",
+      "imageUrl": "https://cbu01.alicdn.com/img/ibank/O1CN010EUurc1RGyvY4tJm6_!!2217537322085-0-cib.jpg",
+      "listPrice": "4.80",
+      "currency": "CNY",
+      "moqText": "1双起订",
+      "moqQuantity": 1,
+      "moqUnit": "双",
+      "supplier": {
+        "name": "诸暨市织赋针织有限公司",
+        "yearsOnPlatform": 3
+      },
+      "serviceTags": [
+        "48小时发货",
+        "退货包运费"
+      ],
+      "channel": {
+        "keyword": "女女",
+        "url": "https://www.1688.com/chanpin/-C5AEC5AE.html"
+      },
+      "provenance": {
+        "capturedAt": "2026-12-29T18:02:55+08:00",
+        "rawFile": "data/raw/1688/chanpin-C5AEC5AE.html",
+        "rawSha256": "ac03161dc80294ef28c127dd7e89849433aa80f2eee11e6304cc5beadfe13815",
+        "extraction": "JSON-LD/卡片 DOM 交叉结构；价格与起订量为列表展示口径"
+      }
+    },
+    {
+      "platform": "1688",
+      "offerId": "673136480175",
+      "title": "JCSILK 法式桑蚕丝内裤女低腰薄款顺滑透气亲肤纯色不怕汗三角裤",
+      "url": "https://detail.1688.com/offer/673136480175.html",
+      "imageUrl": "https://cbu01.alicdn.com/img/ibank/O1CN01pM3GpD2DgFxvnXFHY_!!2201414108638-0-cib.jpg",
+      "listPrice": "27.00",
+      "currency": "CNY",
+      "moqText": "3条起订",
+      "moqQuantity": 3,
+      "moqUnit": "条",
+      "supplier": {
+        "name": "上海从竹信息科技有限公司",
+        "yearsOnPlatform": 8
+      },
+      "serviceTags": [
+        "48小时发货",
+        "退货包运费"
+      ],
+      "channel": {
+        "keyword": "女女",
+        "url": "https://www.1688.com/chanpin/-C5AEC5AE.html"
+      },
+      "provenance": {
+        "capturedAt": "2026-12-29T18:02:55+08:00",
+        "rawFile": "data/raw/1688/chanpin-C5AEC5AE.html",
+        "rawSha256": "ac03161dc80294ef28c127dd7e89849433aa80f2eee11e6304cc5beadfe13815",
+        "extraction": "JSON-LD/卡片 DOM 交叉结构；价格与起订量为列表展示口径"
+      }
+    },
+    {
+      "platform": "1688",
+      "offerId": "991507583919",
+      "title": "跨境新款10mm双面四叶草项链  女简约18K金百搭手饰设计高级",
+      "url": "https://detail.1688.com/offer/991507583919.html",
+      "imageUrl": "https://cbu01.alicdn.com/img/ibank/O1CN01vCDOyN1cTJKtCJRWS_!!2218071953601-0-cib.jpg",
+      "listPrice": "7.00",
+      "currency": "CNY",
+      "moqText": "1PCS起订",
+      "moqQuantity": 1,
+      "moqUnit": "PCS",
+      "supplier": {
+        "name": "东莞市丽升五金饰品有限公司",
+        "yearsOnPlatform": null
+      },
+      "serviceTags": [
+        "48小时发货",
+        "退货包运费"
+      ],
+      "channel": {
+        "keyword": "女女",
+        "url": "https://www.1688.com/chanpin/-C5AEC5AE.html"
+      },
+      "provenance": {
+        "capturedAt": "2026-12-29T18:02:55+08:00",
+        "rawFile": "data/raw/1688/chanpin-C5AEC5AE.html",
+        "rawSha256": "ac03161dc80294ef28c127dd7e89849433aa80f2eee11e6304cc5beadfe13815",
+        "extraction": "JSON-LD/卡片 DOM 交叉结构；价格与起订量为列表展示口径"
+      }
+    },
+    {
+      "platform": "1688",
+      "offerId": "962554411075",
+      "title": "孔雀蓝纯色百搭T恤秋冬新款修身显瘦V领基础款时尚百搭长袖上衣女",
+      "url": "https://detail.1688.com/offer/962554411075.html",
+      "imageUrl": "https://cbu01.alicdn.com/img/ibank/O1CN01G5hd7i20qiKbKBfMb_!!2219974256901-0-cib.jpg",
+      "listPrice": "16.50",
+      "currency": "CNY",
+      "moqText": "1件起订",
+      "moqQuantity": 1,
+      "moqUnit": "件",
+      "supplier": {
+        "name": "普宁市流沙衣尔尚服装经营部",
+        "yearsOnPlatform": null
+      },
+      "serviceTags": [
+        "48小时发货",
+        "退货包运费"
+      ],
+      "channel": {
+        "keyword": "女女",
+        "url": "https://www.1688.com/chanpin/-C5AEC5AE.html"
+      },
+      "provenance": {
+        "capturedAt": "2026-12-29T18:02:55+08:00",
+        "rawFile": "data/raw/1688/chanpin-C5AEC5AE.html",
+        "rawSha256": "ac03161dc80294ef28c127dd7e89849433aa80f2eee11e6304cc5beadfe13815",
+        "extraction": "JSON-LD/卡片 DOM 交叉结构；价格与起订量为列表展示口径"
+      }
+    },
+    {
+      "platform": "1688",
+      "offerId": "978186184166",
+      "title": "跨境热卖秋冬保暖提花针织帽男士女士无檐便帽时尚豆豆帽骑行冷帽",
+      "url": "https://detail.1688.com/offer/978186184166.html",
+      "imageUrl": "https://cbu01.alicdn.com/img/ibank/O1CN01DCFuLr1PxSN9qVssP_!!2216062271907-0-cib.jpg",
+      "listPrice": "6.50",
+      "currency": "CNY",
+      "moqText": "2顶起订",
+      "moqQuantity": 2,
+      "moqUnit": "顶",
+      "supplier": {
+        "name": "义乌市织殷电子商务有限公司",
+        "yearsOnPlatform": null
+      },
+      "serviceTags": [
+        "48小时发货",
+        "退货包运费"
+      ],
+      "channel": {
+        "keyword": "女女",
+        "url": "https://www.1688.com/chanpin/-C5AEC5AE.html"
+      },
+      "provenance": {
+        "capturedAt": "2026-12-29T18:02:55+08:00",
+        "rawFile": "data/raw/1688/chanpin-C5AEC5AE.html",
+        "rawSha256": "ac03161dc80294ef28c127dd7e89849433aa80f2eee11e6304cc5beadfe13815",
+        "extraction": "JSON-LD/卡片 DOM 交叉结构；价格与起订量为列表展示口径"
+      }
+    },
+    {
+      "platform": "1688",
+      "offerId": "992903248070",
+      "title": "9019暖小艾羊羔绒天菜糯米裤女加绒加厚垂感直筒裤显瘦阔腿休闲裤",
+      "url": "https://detail.1688.com/offer/992903248070.html",
+      "imageUrl": "https://cbu01.alicdn.com/img/ibank/O1CN01juGIz71uy95HGaRFj_!!2218507556105-0-cib.jpg",
+      "listPrice": "30.88",
+      "currency": "CNY",
+      "moqText": "1条起订",
+      "moqQuantity": 1,
+      "moqUnit": "条",
+      "supplier": {
+        "name": "义乌市瑞冉电子商务商行",
+        "yearsOnPlatform": null
+      },
+      "serviceTags": [
+        "48小时发货",
+        "退货包运费"
+      ],
+      "channel": {
+        "keyword": "女女",
+        "url": "https://www.1688.com/chanpin/-C5AEC5AE.html"
+      },
+      "provenance": {
+        "capturedAt": "2026-12-29T18:02:55+08:00",
+        "rawFile": "data/raw/1688/chanpin-C5AEC5AE.html",
+        "rawSha256": "ac03161dc80294ef28c127dd7e89849433aa80f2eee11e6304cc5beadfe13815",
+        "extraction": "JSON-LD/卡片 DOM 交叉结构；价格与起订量为列表展示口径"
+      }
+    },
+    {
+      "platform": "1688",
+      "offerId": "776048679597",
+      "title": "福利&粉丝特价 超值福利 随机内裤 背心款式 本链接不退换",
+      "url": "https://detail.1688.com/offer/776048679597.html",
+      "imageUrl": "https://cbu01.alicdn.com/img/ibank/O1CN01h3iPNE2GurdHLxQwX_!!2213054729076-0-cib.jpg",
+      "listPrice": "5.00",
+      "currency": "CNY",
+      "moqText": "1条起订",
+      "moqQuantity": 1,
+      "moqUnit": "条",
+      "supplier": {
+        "name": "汕头市潮阳区铜盂伊琳娜针织内衣厂",
+        "yearsOnPlatform": 5
+      },
+      "serviceTags": [
+        "退货包运费"
+      ],
+      "channel": {
+        "keyword": "女女",
+        "url": "https://www.1688.com/chanpin/-C5AEC5AE.html"
+      },
+      "provenance": {
+        "capturedAt": "2026-12-29T18:02:55+08:00",
+        "rawFile": "data/raw/1688/chanpin-C5AEC5AE.html",
+        "rawSha256": "ac03161dc80294ef28c127dd7e89849433aa80f2eee11e6304cc5beadfe13815",
+        "extraction": "JSON-LD/卡片 DOM 交叉结构；价格与起订量为列表展示口径"
+      }
+    },
+    {
+      "platform": "1688",
+      "offerId": "994455002377",
+      "title": "法式半高领纯色套头打底毛衣女秋冬季加厚收腰显瘦内搭针织衫上衣",
+      "url": "https://detail.1688.com/offer/994455002377.html",
+      "imageUrl": "https://cbu01.alicdn.com/img/ibank/O1CN01daPGko1ML2KY3i5sr_!!2217720041417-0-cib.jpg",
+      "listPrice": "26.50",
+      "currency": "CNY",
+      "moqText": "1件起订",
+      "moqQuantity": 1,
+      "moqUnit": "件",
+      "supplier": {
+        "name": "东莞市钟意服装有限公司",
+        "yearsOnPlatform": 3
+      },
+      "serviceTags": [
+        "48小时发货"
+      ],
+      "channel": {
+        "keyword": "女女",
+        "url": "https://www.1688.com/chanpin/-C5AEC5AE.html"
+      },
+      "provenance": {
+        "capturedAt": "2026-12-29T18:02:55+08:00",
+        "rawFile": "data/raw/1688/chanpin-C5AEC5AE.html",
+        "rawSha256": "ac03161dc80294ef28c127dd7e89849433aa80f2eee11e6304cc5beadfe13815",
+        "extraction": "JSON-LD/卡片 DOM 交叉结构；价格与起订量为列表展示口径"
+      }
+    },
+    {
+      "platform": "1688",
+      "offerId": "947691946551",
+      "title": "豹纹复古拼色三杠条纹中筒袜幸运草韩版网红运动袜潮款欧货袜子",
+      "url": "https://detail.1688.com/offer/947691946551.html",
+      "imageUrl": "https://cbu01.alicdn.com/img/ibank/O1CN01uvL2ahQEUNH2BxHU_!!2212738213266-0-cib.jpg",
+      "listPrice": "5.20",
+      "currency": "CNY",
+      "moqText": "已售100+件",
+      "moqQuantity": null,
+      "moqUnit": null,
+      "supplier": {
+        "name": "诸暨市伟豪针织厂",
+        "yearsOnPlatform": null
+      },
+      "serviceTags": [
+        "退货包运费"
+      ],
+      "channel": {
+        "keyword": "女女",
+        "url": "https://www.1688.com/chanpin/-C5AEC5AE.html"
+      },
+      "provenance": {
+        "capturedAt": "2026-12-29T18:02:55+08:00",
+        "rawFile": "data/raw/1688/chanpin-C5AEC5AE.html",
+        "rawSha256": "ac03161dc80294ef28c127dd7e89849433aa80f2eee11e6304cc5beadfe13815",
+        "extraction": "JSON-LD/卡片 DOM 交叉结构；价格与起订量为列表展示口径"
+      }
+    },
+    {
+      "platform": "1688",
+      "offerId": "1007860146798",
+      "title": "S925纯银花朵流苏项链女小众精致气质时尚百搭高级感锁骨链送女友",
+      "url": "https://detail.1688.com/offer/1007860146798.html",
+      "imageUrl": "https://cbu01.alicdn.com/img/ibank/O1CN01qhnTJV1wyGQjGS9pp_!!2216738416376-0-cib.jpg",
+      "listPrice": "41.20",
+      "currency": "CNY",
+      "moqText": "1件起订",
+      "moqQuantity": 1,
+      "moqUnit": "件",
+      "supplier": {
+        "name": "海丰县小茵首饰厂",
+        "yearsOnPlatform": 4
+      },
+      "serviceTags": [
+        "48小时发货",
+        "退货包运费"
+      ],
+      "channel": {
+        "keyword": "女女",
+        "url": "https://www.1688.com/chanpin/-C5AEC5AE.html"
+      },
+      "provenance": {
+        "capturedAt": "2026-12-29T18:02:55+08:00",
+        "rawFile": "data/raw/1688/chanpin-C5AEC5AE.html",
+        "rawSha256": "ac03161dc80294ef28c127dd7e89849433aa80f2eee11e6304cc5beadfe13815",
+        "extraction": "JSON-LD/卡片 DOM 交叉结构；价格与起订量为列表展示口径"
+      }
+    },
+    {
+      "platform": "1688",
+      "offerId": "1047209119712",
+      "title": "立体玫瑰~高开叉蕾丝性感中低腰纯棉裆纯欲镂空女士三角内裤2026",
+      "url": "https://detail.1688.com/offer/1047209119712.html",
+      "imageUrl": "https://cbu01.alicdn.com/img/ibank/O1CN01GnMaf91R02HTcOBjw_!!2206660512048-0-cib.jpg",
+      "listPrice": "7.00",
+      "currency": "CNY",
+      "moqText": "1条起订",
+      "moqQuantity": 1,
+      "moqUnit": "条",
+      "supplier": {
+        "name": "汕头市汇诚达内衣有限公司",
+        "yearsOnPlatform": 8
+      },
+      "serviceTags": [
+        "48小时发货",
+        "退货包运费"
+      ],
+      "channel": {
+        "keyword": "女女",
+        "url": "https://www.1688.com/chanpin/-C5AEC5AE.html"
+      },
+      "provenance": {
+        "capturedAt": "2026-12-29T18:02:55+08:00",
+        "rawFile": "data/raw/1688/chanpin-C5AEC5AE.html",
+        "rawSha256": "ac03161dc80294ef28c127dd7e89849433aa80f2eee11e6304cc5beadfe13815",
+        "extraction": "JSON-LD/卡片 DOM 交叉结构；价格与起订量为列表展示口径"
+      }
+    },
+    {
+      "platform": "1688",
+      "offerId": "998942668283",
+      "title": "独立站wish亚马逊 秋季跨境新款纯色缎面长袖 衬衫女",
+      "url": "https://detail.1688.com/offer/998942668283.html",
+      "imageUrl": "https://cbu01.alicdn.com/img/ibank/O1CN01XOnSEU1e7Rf9r4EPq_!!3932863824-0-cib.jpg",
+      "listPrice": "39.00",
+      "currency": "CNY",
+      "moqText": "1件起订",
+      "moqQuantity": 1,
+      "moqUnit": "件",
+      "supplier": {
+        "name": "深圳市龙岗区欧丽娜服装商行",
+        "yearsOnPlatform": null
+      },
+      "serviceTags": [
+        "48小时发货",
+        "退货包运费"
+      ],
+      "channel": {
+        "keyword": "女女",
+        "url": "https://www.1688.com/chanpin/-C5AEC5AE.html"
+      },
+      "provenance": {
+        "capturedAt": "2026-12-29T18:02:55+08:00",
+        "rawFile": "data/raw/1688/chanpin-C5AEC5AE.html",
+        "rawSha256": "ac03161dc80294ef28c127dd7e89849433aa80f2eee11e6304cc5beadfe13815",
+        "extraction": "JSON-LD/卡片 DOM 交叉结构；价格与起订量为列表展示口径"
+      }
+    },
+    {
+      "platform": "1688",
+      "offerId": "1009793011875",
+      "title": "5345#50S纳米棉日系小波点印花高弹无痕少女中腰三角裤亲肤透气",
+      "url": "https://detail.1688.com/offer/1009793011875.html",
+      "imageUrl": "https://cbu01.alicdn.com/img/ibank/O1CN01k8D74V1HOdNH7jyjk_!!2837460748-0-cib.jpg",
+      "listPrice": "7.10",
+      "currency": "CNY",
+      "moqText": "1条起订",
+      "moqQuantity": 1,
+      "moqUnit": "条",
+      "supplier": {
+        "name": "汕头市旭日创意供应链有限公司",
+        "yearsOnPlatform": null
+      },
+      "serviceTags": [
+        "7天包换",
+        "退货包运费"
+      ],
+      "channel": {
+        "keyword": "女女",
+        "url": "https://www.1688.com/chanpin/-C5AEC5AE.html"
+      },
+      "provenance": {
+        "capturedAt": "2026-12-29T18:02:55+08:00",
+        "rawFile": "data/raw/1688/chanpin-C5AEC5AE.html",
+        "rawSha256": "ac03161dc80294ef28c127dd7e89849433aa80f2eee11e6304cc5beadfe13815",
+        "extraction": "JSON-LD/卡片 DOM 交叉结构；价格与起订量为列表展示口径"
+      }
+    },
+    {
+      "platform": "1688",
+      "offerId": "1043834352651",
+      "title": "欧美多色锆石项链女镶嵌小众设计INS风双层叠戴轻奢不掉色锁骨链",
+      "url": "https://detail.1688.com/offer/1043834352651.html",
+      "imageUrl": "https://cbu01.alicdn.com/img/ibank/O1CN01D1gD8J20XTkUrnGVY_!!2217677156859-0-cib.jpg",
+      "listPrice": "6.60",
+      "currency": "CNY",
+      "moqText": "2件起订",
+      "moqQuantity": 2,
+      "moqUnit": "件",
+      "supplier": {
+        "name": "东莞市梵思雅饰品有限公司",
+        "yearsOnPlatform": null
+      },
+      "serviceTags": [
+        "48小时发货",
+        "退货包运费"
+      ],
+      "channel": {
+        "keyword": "女女",
+        "url": "https://www.1688.com/chanpin/-C5AEC5AE.html"
+      },
+      "provenance": {
+        "capturedAt": "2026-12-29T18:02:55+08:00",
+        "rawFile": "data/raw/1688/chanpin-C5AEC5AE.html",
+        "rawSha256": "ac03161dc80294ef28c127dd7e89849433aa80f2eee11e6304cc5beadfe13815",
+        "extraction": "JSON-LD/卡片 DOM 交叉结构；价格与起订量为列表展示口径"
+      }
+    },
+    {
+      "platform": "1688",
+      "offerId": "1015351972810",
+      "title": "春季新款民族风帽子女个性复古贝雷帽色织提花格子鸭舌帽男前进帽",
+      "url": "https://detail.1688.com/offer/1015351972810.html",
+      "imageUrl": "https://cbu01.alicdn.com/img/ibank/O1CN01QGlm0n1LgjURFIEES_!!2220283631329-0-cib.jpg",
+      "listPrice": "14.00",
+      "currency": "CNY",
+      "moqText": "1顶起订",
+      "moqQuantity": 1,
+      "moqUnit": "顶",
+      "supplier": {
+        "name": "义乌市圣逸服饰有限公司",
+        "yearsOnPlatform": 2
+      },
+      "serviceTags": [
+        "48小时发货",
+        "退货包运费"
+      ],
+      "channel": {
+        "keyword": "女女",
+        "url": "https://www.1688.com/chanpin/-C5AEC5AE.html"
+      },
+      "provenance": {
+        "capturedAt": "2026-12-29T18:02:55+08:00",
+        "rawFile": "data/raw/1688/chanpin-C5AEC5AE.html",
+        "rawSha256": "ac03161dc80294ef28c127dd7e89849433aa80f2eee11e6304cc5beadfe13815",
+        "extraction": "JSON-LD/卡片 DOM 交叉结构；价格与起订量为列表展示口径"
+      }
+    },
+    {
+      "platform": "1688",
+      "offerId": "972527674003",
+      "title": "重磅纯棉圆领长袖t恤女宽松显瘦白色内搭打底衫春秋冬季上衣",
+      "url": "https://detail.1688.com/offer/972527674003.html",
+      "imageUrl": "https://cbu01.alicdn.com/img/ibank/O1CN01H7NgLC1tohHdRzvT6_!!2219016445949-0-cib.jpg",
+      "listPrice": "19.90",
+      "currency": "CNY",
+      "moqText": "1件起订",
+      "moqQuantity": 1,
+      "moqUnit": "件",
+      "supplier": {
+        "name": "汝州市燃鸾服饰有限公司",
+        "yearsOnPlatform": null
+      },
+      "serviceTags": [
+        "7天包换"
+      ],
+      "channel": {
+        "keyword": "女女",
+        "url": "https://www.1688.com/chanpin/-C5AEC5AE.html"
+      },
+      "provenance": {
+        "capturedAt": "2026-12-29T18:02:55+08:00",
+        "rawFile": "data/raw/1688/chanpin-C5AEC5AE.html",
+        "rawSha256": "ac03161dc80294ef28c127dd7e89849433aa80f2eee11e6304cc5beadfe13815",
+        "extraction": "JSON-LD/卡片 DOM 交叉结构；价格与起订量为列表展示口径"
+      }
+    },
+    {
+      "platform": "1688",
+      "offerId": "1022633459050",
+      "title": "美式复古洋气拼接长袖T恤女春季新款显瘦修身内搭打底性感上衣潮",
+      "url": "https://detail.1688.com/offer/1022633459050.html",
+      "imageUrl": "https://cbu01.alicdn.com/img/ibank/O1CN01zPTzPU1LhBtKxamde_!!2215637191330-0-cib.jpg",
+      "listPrice": "14.90",
+      "currency": "CNY",
+      "moqText": "2件起订",
+      "moqQuantity": 2,
+      "moqUnit": "件",
+      "supplier": {
+        "name": "普宁市杏瑶服装有限公司",
+        "yearsOnPlatform": 4
+      },
+      "serviceTags": [
+        "48小时发货",
+        "退货包运费"
+      ],
+      "channel": {
+        "keyword": "女女",
+        "url": "https://www.1688.com/chanpin/-C5AEC5AE.html"
+      },
+      "provenance": {
+        "capturedAt": "2026-12-29T18:02:55+08:00",
+        "rawFile": "data/raw/1688/chanpin-C5AEC5AE.html",
+        "rawSha256": "ac03161dc80294ef28c127dd7e89849433aa80f2eee11e6304cc5beadfe13815",
+        "extraction": "JSON-LD/卡片 DOM 交叉结构；价格与起订量为列表展示口径"
+      }
+    },
+    {
+      "platform": "1688",
+      "offerId": "823195794865",
+      "title": "韩国袜子东大门vivid秋新款运动笑脸女士中筒棉袜休闲女袜学生袜",
+      "url": "https://detail.1688.com/offer/823195794865.html",
+      "imageUrl": "https://cbu01.alicdn.com/img/ibank/O1CN01zniYeF1skk8lb308K_!!2208893905805-0-cib.jpg",
+      "listPrice": "6.10",
+      "currency": "CNY",
+      "moqText": "1双起订",
+      "moqQuantity": 1,
+      "moqUnit": "双",
+      "supplier": {
+        "name": "威海市环翠区众信针织品商行",
+        "yearsOnPlatform": 7
+      },
+      "serviceTags": [
+        "7天包换",
+        "退货包运费"
+      ],
+      "channel": {
+        "keyword": "女女",
+        "url": "https://www.1688.com/chanpin/-C5AEC5AE.html"
+      },
+      "provenance": {
+        "capturedAt": "2026-12-29T18:02:55+08:00",
+        "rawFile": "data/raw/1688/chanpin-C5AEC5AE.html",
+        "rawSha256": "ac03161dc80294ef28c127dd7e89849433aa80f2eee11e6304cc5beadfe13815",
+        "extraction": "JSON-LD/卡片 DOM 交叉结构；价格与起订量为列表展示口径"
+      }
+    },
+    {
+      "platform": "1688",
+      "offerId": "674153596821",
+      "title": "春秋新款低胸紧身性感毛衣女士螺纹长袖交叉深V领针织打底衫上衣",
+      "url": "https://detail.1688.com/offer/674153596821.html",
+      "imageUrl": "https://cbu01.alicdn.com/img/ibank/O1CN019U1o5R2346pEAw2lo_!!2696517201-0-cib.jpg",
+      "listPrice": "18.00",
+      "currency": "CNY",
+      "moqText": "2件起订",
+      "moqQuantity": 2,
+      "moqUnit": "件",
+      "supplier": {
+        "name": "东莞市黛媛丽针织服装有限公司",
+        "yearsOnPlatform": null
+      },
+      "serviceTags": [
+        "48小时发货",
+        "退货包运费"
+      ],
+      "channel": {
+        "keyword": "女女",
+        "url": "https://www.1688.com/chanpin/-C5AEC5AE.html"
+      },
+      "provenance": {
+        "capturedAt": "2026-12-29T18:02:55+08:00",
+        "rawFile": "data/raw/1688/chanpin-C5AEC5AE.html",
+        "rawSha256": "ac03161dc80294ef28c127dd7e89849433aa80f2eee11e6304cc5beadfe13815",
+        "extraction": "JSON-LD/卡片 DOM 交叉结构；价格与起订量为列表展示口径"
+      }
+    },
+    {
+      "platform": "1688",
+      "offerId": "958593030062",
+      "title": "跨境女士内裤纯棉纯色大码女内裤棉质外贸中老年妈妈内裤高腰",
+      "url": "https://detail.1688.com/offer/958593030062.html",
+      "imageUrl": "https://cbu01.alicdn.com/img/ibank/O1CN01qqHfYS1kyvasRqFcE_!!2220280994753-0-cib.jpg",
+      "listPrice": "4.79",
+      "currency": "CNY",
+      "moqText": "1条起订",
+      "moqQuantity": 1,
+      "moqUnit": "条",
+      "supplier": {
+        "name": "江门市莲艺服装有限公司",
+        "yearsOnPlatform": null
+      },
+      "serviceTags": [
+        "48小时发货",
+        "退货包运费"
+      ],
+      "channel": {
+        "keyword": "女女",
+        "url": "https://www.1688.com/chanpin/-C5AEC5AE.html"
+      },
+      "provenance": {
+        "capturedAt": "2026-12-29T18:02:55+08:00",
+        "rawFile": "data/raw/1688/chanpin-C5AEC5AE.html",
+        "rawSha256": "ac03161dc80294ef28c127dd7e89849433aa80f2eee11e6304cc5beadfe13815",
+        "extraction": "JSON-LD/卡片 DOM 交叉结构；价格与起订量为列表展示口径"
+      }
+    },
+    {
+      "platform": "1688",
+      "offerId": "1028915361992",
+      "title": "蝴蝶结睡衣女云朵棉套头春秋季长袖长裤卡通碎花可外穿家居服套装",
+      "url": "https://detail.1688.com/offer/1028915361992.html",
+      "imageUrl": "https://cbu01.alicdn.com/img/ibank/O1CN01Ycid5T2LSXOqkSZBU_!!2220138829691-0-cib.jpg",
+      "listPrice": "25.00",
+      "currency": "CNY",
+      "moqText": "1件起订",
+      "moqQuantity": 1,
+      "moqUnit": "件",
+      "supplier": {
+        "name": "普宁市池尾梦之轩服装经营部",
+        "yearsOnPlatform": 2
+      },
+      "serviceTags": [
+        "48小时发货",
+        "退货包运费"
+      ],
+      "channel": {
+        "keyword": "女女",
+        "url": "https://www.1688.com/chanpin/-C5AEC5AE.html"
+      },
+      "provenance": {
+        "capturedAt": "2026-12-29T18:02:55+08:00",
+        "rawFile": "data/raw/1688/chanpin-C5AEC5AE.html",
+        "rawSha256": "ac03161dc80294ef28c127dd7e89849433aa80f2eee11e6304cc5beadfe13815",
+        "extraction": "JSON-LD/卡片 DOM 交叉结构；价格与起订量为列表展示口径"
+      }
+    },
+    {
+      "platform": "1688",
+      "offerId": "787100046761",
+      "title": "金镶玉方牌吊坠金色龙凤男女款首饰仿玉髓翡翠和田玉挂件项链饰品",
+      "url": "https://detail.1688.com/offer/787100046761.html",
+      "imageUrl": "https://cbu01.alicdn.com/img/ibank/O1CN01QmKCRP1jPpU9pRcNH_!!1891484541-0-cib.jpg",
+      "listPrice": "1.20",
+      "currency": "CNY",
+      "moqText": "1个起订",
+      "moqQuantity": 1,
+      "moqUnit": "个",
+      "supplier": {
+        "name": "义乌流星饰品有限公司",
+        "yearsOnPlatform": 14
+      },
+      "serviceTags": [
+        "48小时发货",
+        "退货包运费"
+      ],
+      "channel": {
+        "keyword": "女女",
+        "url": "https://www.1688.com/chanpin/-C5AEC5AE.html"
+      },
+      "provenance": {
+        "capturedAt": "2026-12-29T18:02:55+08:00",
+        "rawFile": "data/raw/1688/chanpin-C5AEC5AE.html",
+        "rawSha256": "ac03161dc80294ef28c127dd7e89849433aa80f2eee11e6304cc5beadfe13815",
+        "extraction": "JSON-LD/卡片 DOM 交叉结构；价格与起订量为列表展示口径"
+      }
+    },
+    {
+      "platform": "1688",
+      "offerId": "834079149092",
+      "title": "黑白条纹裤女裤子春秋新款bf慵懒风高腰直筒裤遛弯垂感毛巾阔腿裤",
+      "url": "https://detail.1688.com/offer/834079149092.html",
+      "imageUrl": "https://cbu01.alicdn.com/img/ibank/O1CN011owK7929FSZ3UB3Uy_!!2841768038-0-cib.jpg",
+      "listPrice": "30.00",
+      "currency": "CNY",
+      "moqText": "1条起订",
+      "moqQuantity": 1,
+      "moqUnit": "条",
+      "supplier": {
+        "name": "义乌市菲喆服装厂",
+        "yearsOnPlatform": 10
+      },
+      "serviceTags": [
+        "48小时发货",
+        "退货包运费"
+      ],
+      "channel": {
+        "keyword": "女女",
+        "url": "https://www.1688.com/chanpin/-C5AEC5AE.html"
+      },
+      "provenance": {
+        "capturedAt": "2026-12-29T18:02:55+08:00",
+        "rawFile": "data/raw/1688/chanpin-C5AEC5AE.html",
+        "rawSha256": "ac03161dc80294ef28c127dd7e89849433aa80f2eee11e6304cc5beadfe13815",
+        "extraction": "JSON-LD/卡片 DOM 交叉结构；价格与起订量为列表展示口径"
+      }
+    },
+    {
+      "platform": "1688",
+      "offerId": "997375394722",
+      "title": "浅蓝色阔腿加绒牛仔裤女秋冬季2026新款高腰美式宽松设计感拖地裤",
+      "url": "https://detail.1688.com/offer/997375394722.html",
+      "imageUrl": "https://cbu01.alicdn.com/img/ibank/O1CN01CxtnT61wmoWN051rE_!!2868136351-0-cib.jpg",
+      "listPrice": "60.00",
+      "currency": "CNY",
+      "moqText": "1条起订",
+      "moqQuantity": 1,
+      "moqUnit": "条",
+      "supplier": {
+        "name": "中山市佳禾女裤服饰有限公司",
+        "yearsOnPlatform": null
+      },
+      "serviceTags": [
+        "48小时发货",
+        "退货包运费"
+      ],
+      "channel": {
+        "keyword": "女女",
+        "url": "https://www.1688.com/chanpin/-C5AEC5AE.html"
+      },
+      "provenance": {
+        "capturedAt": "2026-12-29T18:02:55+08:00",
+        "rawFile": "data/raw/1688/chanpin-C5AEC5AE.html",
+        "rawSha256": "ac03161dc80294ef28c127dd7e89849433aa80f2eee11e6304cc5beadfe13815",
+        "extraction": "JSON-LD/卡片 DOM 交叉结构；价格与起订量为列表展示口径"
+      }
+    },
+    {
+      "platform": "1688",
+      "offerId": "1002841979507",
+      "title": "本命年红内裤女生纯棉抑菌2025蛇年女士中腰三角短裤头裆纯棉裆",
+      "url": "https://detail.1688.com/offer/1002841979507.html",
+      "imageUrl": "https://cbu01.alicdn.com/img/ibank/O1CN01IBbpbS1FVqN3bKo9K_!!2220336740493-0-cib.jpg",
+      "listPrice": "2.80",
+      "currency": "CNY",
+      "moqText": "已售100+件",
+      "moqQuantity": null,
+      "moqUnit": null,
+      "supplier": {
+        "name": "深圳市文易贸易有限公司",
+        "yearsOnPlatform": null
+      },
+      "serviceTags": [
+        "48小时发货",
+        "退货包运费"
+      ],
+      "channel": {
+        "keyword": "女女",
+        "url": "https://www.1688.com/chanpin/-C5AEC5AE.html"
+      },
+      "provenance": {
+        "capturedAt": "2026-12-29T18:02:55+08:00",
+        "rawFile": "data/raw/1688/chanpin-C5AEC5AE.html",
+        "rawSha256": "ac03161dc80294ef28c127dd7e89849433aa80f2eee11e6304cc5beadfe13815",
+        "extraction": "JSON-LD/卡片 DOM 交叉结构；价格与起订量为列表展示口径"
+      }
+    }
+  ]
+}
