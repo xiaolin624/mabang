@@ -43,6 +43,11 @@ public class ApiException extends RuntimeException {
         return new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, ErrorCategory.INPUT, "INVALID_PARAMETER", message, details);
     }
 
+    /** 带可识别错误代码的输入错误（422 / INPUT），用于区分具体字段校验失败。 */
+    public static ApiException input(String code, String message, Map<String, Object> details) {
+        return new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, ErrorCategory.INPUT, code, message, details);
+    }
+
     public static ApiException businessState(String code, String message) {
         return new ApiException(HttpStatus.CONFLICT, ErrorCategory.BUSINESS_STATE, code, message, null);
     }
@@ -53,10 +58,6 @@ public class ApiException extends RuntimeException {
 
     public static ApiException serviceUnavailable(String code, String message) {
         return serviceUnavailable(code, message, null);
-    }
-
-    public static ApiException input(String code, String message, Map<String, Object> details) {
-        return new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, ErrorCategory.INPUT, code, message, details);
     }
 
     public static ApiException input(String code, String message) {

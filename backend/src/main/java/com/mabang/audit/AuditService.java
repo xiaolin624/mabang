@@ -71,6 +71,12 @@ public class AuditService {
                 DataSourceKinds.AI_SUGGESTION);
     }
 
+    /** 记录一条业务审计事件，返回事件 ID；调用方事务与业务写入同提交/回滚。 */
+    public long record(OperatorContext context, String action, String objectType, String objectId,
+                       String summary, Map<String, Object> details, String source) {
+        return auditRepository.insert(context.operator(), action, objectType, objectId, summary, details, source);
+    }
+
     public PageResponse<AuditEventView> page(int page, int size) {
         if (page < 1) {
             throw ApiException.invalidParameter("参数 page 必须是从 1 开始的正整数。");

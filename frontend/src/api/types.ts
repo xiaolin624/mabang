@@ -366,3 +366,164 @@ export interface AiStatus {
     javaVendor: string;
   };
 }
+
+export interface SalesDay {
+  date: string;
+  dayOffset: number;
+  quantity: number;
+  dataSource: string;
+  dataSourceLabel: string;
+}
+
+export interface SalesHistory {
+  windowDays: number;
+  fromDate: string;
+  toDate: string;
+  completeDaysOnly: boolean;
+  timeZone: string;
+  total: number;
+  averageDailySales: string;
+  history: SalesDay[];
+  dataSource: string;
+  dataSourceLabel: string;
+  note: string;
+}
+
+export interface StoreProduct {
+  skuCode: string;
+  skuName: string;
+  isMainSku: boolean;
+  primaryOfferId: string;
+  offerTitle: string;
+  imagePath: string;
+  imageCached: boolean;
+  sourceImageUrl: string;
+  sourceUrl: string;
+  supplierName: string;
+  dataSource: string;
+  dataSourceLabel: string;
+  imageNote: string;
+}
+
+export interface WarehouseStock {
+  warehouseId: string;
+  warehouseName: string;
+  sellableQuantity: number;
+}
+
+export interface StoreInventory {
+  sellableStock: number;
+  status: string;
+  statusLabel: string;
+  outOfStockDays: number;
+  warehouses: WarehouseStock[];
+  dataSource: string;
+  dataSourceLabel: string;
+  statusNote: string;
+  outOfStockNote: string;
+}
+
+export interface StoreEvent {
+  eventId: number;
+  eventType: string;
+  eventLabel: string;
+  occurredAt: string;
+  sellableQuantity: number;
+  source: string;
+  dataSource: string;
+  dataSourceLabel: string;
+  note: string | null;
+}
+
+export interface StoreInfo {
+  storeId: string;
+  name: string;
+  description: string;
+  dataSource: string;
+  dataSourceLabel: string;
+}
+
+export interface StoreOverview {
+  store: StoreInfo;
+  asOfDate: string;
+  timeZone: string;
+  product: StoreProduct;
+  inventory: StoreInventory;
+  sales: SalesHistory;
+  recoveryEvents: StoreEvent[];
+  dataSourceLegend: DataSourceLegendItem[];
+  notes: Record<string, string>;
+}
+
+export interface ReplenishmentInputs {
+  salesTotal: number;
+  salesWindowDays: number;
+  averageDailySales: string;
+  averageDailySalesBasis: string;
+  leadTimeDays: number;
+  coverageDays: number;
+  sellableStock: number;
+  incomingNotAccepted: number;
+  targetInventory: number;
+  targetInventoryBasis: string;
+}
+
+export interface ReplenishmentSalesWindow {
+  windowDays: number;
+  fromDate: string;
+  toDate: string;
+  completeDaysOnly: boolean;
+  timeZone: string;
+}
+
+export interface ReplenishmentOverride {
+  overrideId: number;
+  quantity: number;
+  originalSuggestion: number;
+  reason: string;
+  createdAt: string;
+  operatorId: string;
+  operatorName: string;
+  role: string;
+  roleLabel: string;
+  dataSource: string;
+  dataSourceLabel: string;
+}
+
+export interface ReplenishmentSuggestion {
+  skuCode: string;
+  skuName: string;
+  isMainSku: boolean;
+  monitored: boolean;
+  needsReplenishment: boolean;
+  alertLabel: string;
+  suggestion: number;
+  effectiveQuantity: number;
+  inputs: ReplenishmentInputs;
+  formula: string;
+  formulaExpanded: string;
+  salesWindow: ReplenishmentSalesWindow;
+  salesHistory: SalesDay[];
+  override: ReplenishmentOverride | null;
+  product: StoreProduct;
+  asOfDate: string;
+  dataSource: string;
+  dataSourceLabel: string;
+  notes: Record<string, string>;
+}
+
+export interface ReplenishmentSuggestionList {
+  asOfDate: string;
+  timeZone: string;
+  monitoredCount: number;
+  items: ReplenishmentSuggestion[];
+  dataSourceLegend: DataSourceLegendItem[];
+  notes: Record<string, string>;
+}
+
+export interface ReplenishmentOverrideResult {
+  suggestion: ReplenishmentSuggestion;
+  overrideId: number;
+  auditEventId: number;
+  message: string;
+}

@@ -8,10 +8,14 @@ import com.mabang.common.TimeSupport;
 import com.mabang.identity.DemoOperator;
 import com.mabang.identity.Role;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.support.GeneratedKeyHolder;
+import org.springframework.jdbc.support.KeyHolder;
 import org.springframework.stereotype.Repository;
 
+import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Statement;
 import java.time.OffsetDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.LinkedHashMap;
@@ -32,7 +36,7 @@ public class AuditRepository {
         this.objectMapper = objectMapper;
     }
 
-    public void insert(DemoOperator operator, String action, String objectType, String objectId,
+    public long insert(DemoOperator operator, String action, String objectType, String objectId,
                        String summary, Map<String, Object> details, String source) {
         OffsetDateTime occurredAt = OffsetDateTime.now(TimeSupport.SHANGHAI).truncatedTo(ChronoUnit.MILLIS);
         String detailsJson;
@@ -41,22 +45,31 @@ public class AuditRepository {
         } catch (Exception error) {
             throw new IllegalStateException("无法序列化审计明细", error);
         }
-        jdbc.update("""
-                        INSERT INTO audit_events
-                          (occurred_at, operator_id, operator_name, role_code, action, object_type,
-                           object_id, summary, details_json, source)
-                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                        """,
-                occurredAt,
-                operator.id(),
-                operator.name(),
-                operator.role().name(),
-                action,
-                objectType,
-                objectId,
-                summary,
-                detailsJson,
-                source);
+        KeyHolder keyHolder = new GeneratedKeyHolder();
+        jdbc.update(connection -> {
+            PreparedStatement statement = connection.prepareStatement("""
+                    INSERT INTO audit_events
+                      (occurred_at, operator_id, operator_name, role_code, action, object_type,
+                       object_id, summary, details_json, source)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """, Statement.RETURN_GENERATED_KEYS);
+            statement.setObject(1, occurredAt);
+            statement.setString(2, operator.id());
+            statement.setString(3, operator.name());
+            statement.setString(4, operator.role().name());
+            statement.setString(5, action);
+            statement.setString(6, objectType);
+            statement.setString(7, objectId);
+            statement.setString(8, summary);
+            statement.setString(9, detailsJson);
+            statement.setString(10, source);
+            return statement;
+        }, keyHolder);
+        Number key = keyHolder.getKey();
+        if (key == null) {
+            throw new IllegalStateException("无法读取审计事件主键");
+        }
+        return key.longValue();
     }
 
     public long count() {

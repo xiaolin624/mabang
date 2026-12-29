@@ -49,3 +49,6 @@ mabang:
     max-image-dimension: 8192
     max-image-pixels: 24000000
     phash-near-duplicate-max-distance: 10
+  clock:
+    # 留空时使用 Asia/Shanghai 当前时刻；仅测试/演示可用 ISO 日期固定“最近 7 个完整日”窗口。
+    fixed-date: ${MABANG_DEMO_FIXED_DATE:}
