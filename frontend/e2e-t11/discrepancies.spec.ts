@@ -4,7 +4,7 @@ import { expect, test, type Page } from '@playwright/test';
  * T11 浏览器接缝：驱动后端同源托管的构建前端与重新打包的 jar，使用独立内存库从初始状态出发。
  * 主场景：发货 95、验收 46+2 与 47 后，采购为未发 5 创建 SHORT、把破损 2 与未发 5 都处理为「退款、不补发」；
  * 取消 5 后未发余量 0、可收余量 0，残次 2 仍保留在残次品库存桶，已验收成本 ¥1,283.40、预付款 ¥1,380.00 不变；
- * 财务只读看到供应商待退 ¥96.60 及明细（未发 5、破损 2），采购单仍未关闭且没有确认到账动作；
+ * 财务看到供应商待退 ¥96.60 及明细（未发 5、破损 2）与确认退款到账入口，但未确认到账，采购单仍未关闭；
  * 另覆盖角色/状态/超量错误、已处理不可撤回/重复处理、1920×1080 可用且无横向溢出。
  * 所有业务动作通过界面点击/填写完成，不使用 API 替代用户操作。
  */
@@ -238,7 +238,7 @@ test.describe.serial('T11 未发与破损差异：退款不补发', () => {
     await expect(page.getByLabel('店铺库存状态')).toContainText('0');
     await expect(page.getByLabel('店铺库存恢复事件')).toContainText('暂无恢复事件');
 
-    // 财务只读：待退 ¥96.60 及明细（未发 5、破损 2），采购单未关闭，无确认到账动作。
+    // 财务：待退 ¥96.60 及明细（未发 5、破损 2），采购单未关闭；确认到账按钮可见但本测试不确认（T12 覆盖确认）。
     await switchTo(page, '财务', '周财务');
     await page.getByRole('link', { name: '财务对账' }).click();
     await expect(page.getByRole('heading', { level: 1, name: '财务对账' })).toBeVisible();
@@ -249,11 +249,12 @@ test.describe.serial('T11 未发与破损差异：退款不补发', () => {
     await expect(financeRow).toContainText('未发 5 个：5 × ¥13.80 = ¥69.00');
     await expect(financeRow).toContainText('到货破损 2 个：2 × ¥13.80 = ¥27.60');
     await expect(financeRow).toContainText('采购单未关闭');
-    await expect(financeRow).toContainText('尚未确认退款到账（T12 交付）');
+    await expect(financeRow).toContainText('尚未确认退款到账');
+    await expect(financeRow).toContainText('待退款到账');
     await expect(financeRow).toContainText('¥1380.00');
     await expect(financeRow).toContainText('¥1283.40');
-    await expect(page.getByRole('button', { name: /确认退款到账/ })).toHaveCount(0);
-    await expect(page.getByRole('button', { name: /确认.*到账/ })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: '确认退款到账 PO-0001' })).toBeVisible();
+    await expect(page.getByRole('button', { name: '确认退款到账 PO-0001' })).toBeEnabled();
 
     // 审计：SHORT 创建与两类差异处理都记录采购操作人、角色与来源摘要。
     await switchTo(page, '老板', '王老板');
