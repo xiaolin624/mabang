@@ -3,6 +3,7 @@ package com.mabang.warehouse;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.mabang.identity.OperatorContext;
 import com.mabang.warehouse.WarehouseReceiptDtos.WarehouseContextListView;
+import com.mabang.warehouse.WarehouseReceiptDtos.WarehouseAcceptanceActionResult;
 import com.mabang.warehouse.WarehouseReceiptDtos.WarehouseReceiptActionResult;
 import com.mabang.warehouse.WarehouseReceiptDtos.WarehouseReceiptWorklistView;
 import jakarta.servlet.http.HttpServletRequest;
@@ -21,6 +22,8 @@ import org.springframework.web.bind.annotation.RestController;
  *   <li>GET /api/warehouse/receipt-batches?warehouseId=...：只返回当前仓库上下文的发货批次与本仓实收记录。</li>
  *   <li>POST /api/warehouse/receipt-batches/{shipmentBatchId}/receipts：仅仓库角色确认实收；
  *       请求体 warehouseId 必须与批次目的仓一致，quantity 为本次实收数量。</li>
+ *   <li>POST /api/warehouse/receipt-batches/{shipmentBatchId}/acceptances：仅仓库角色在当前仓库上下文录入验收；
+ *       请求体 warehouseId 必须与批次目的仓一致，qualifiedQuantity 与 defectiveQuantity 之和不得超过未验收量。</li>
  * </ul>
  */
 @RestController
@@ -28,9 +31,12 @@ import org.springframework.web.bind.annotation.RestController;
 public class WarehouseReceiptController {
 
     private final WarehouseReceiptService warehouseReceiptService;
+    private final WarehouseAcceptanceService warehouseAcceptanceService;
 
-    public WarehouseReceiptController(WarehouseReceiptService warehouseReceiptService) {
+    public WarehouseReceiptController(WarehouseReceiptService warehouseReceiptService,
+                                      WarehouseAcceptanceService warehouseAcceptanceService) {
         this.warehouseReceiptService = warehouseReceiptService;
+        this.warehouseAcceptanceService = warehouseAcceptanceService;
     }
 
     @GetMapping("/warehouses")
@@ -49,6 +55,15 @@ public class WarehouseReceiptController {
                                                        HttpServletRequest httpRequest) {
         OperatorContext context = OperatorContext.require(httpRequest);
         return warehouseReceiptService.confirmReceipt(context, shipmentBatchId, body,
+                httpRequest.getRequestURI());
+    }
+
+    @PostMapping("/receipt-batches/{shipmentBatchId}/acceptances")
+    public WarehouseAcceptanceActionResult recordAcceptance(@PathVariable String shipmentBatchId,
+                                                            @RequestBody(required = false) JsonNode body,
+                                                            HttpServletRequest httpRequest) {
+        OperatorContext context = OperatorContext.require(httpRequest);
+        return warehouseAcceptanceService.recordAcceptance(context, shipmentBatchId, body,
                 httpRequest.getRequestURI());
     }
 }

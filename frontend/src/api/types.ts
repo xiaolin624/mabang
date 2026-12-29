@@ -802,6 +802,7 @@ export interface PurchaseOrderQuantityChain {
   warehouseReceivedQuantity: number;
   receivedNotAcceptedQuantity: number;
   acceptedQualifiedQuantity: number;
+  pendingListingQuantity: number;
   listedSellableQuantity: number;
   defectiveQuantity: number;
   cancelledUnshippedQuantity: number;
@@ -888,6 +889,7 @@ export interface PurchaseOrderLine {
   currency: string;
   orderedQuantity: number;
   lineAmount: string;
+  acceptedCost: string;
   moq: PurchaseOrderMoq;
   moqMissingAcknowledged: boolean;
   sourceSnapshot: PurchaseOrderSourceSnapshot;
@@ -921,6 +923,11 @@ export interface PurchaseOrderDetail {
   fulfillmentBoundary: PurchaseOrderFulfillmentBoundary;
   shipmentBatches: PurchaseOrderShipmentBatch[];
   shipmentSummary: PurchaseOrderShipmentSummary;
+  acceptedCost: string;
+  acceptedCostNote: string;
+  acceptedCostLines: PurchaseOrderAcceptedCostLine[];
+  acceptances: WarehouseAcceptance[];
+  discrepancyItems: DiscrepancyItem[];
   lines: PurchaseOrderLine[];
   quantityChain: PurchaseOrderQuantityChain;
   dataSourceLegend: DataSourceLegendItem[];
@@ -1076,6 +1083,9 @@ export interface FinancePurchaseOrder {
   acceptedCostNote: string;
   receivedNotAcceptedQuantity: number;
   acceptedQualifiedQuantity: number;
+  defectiveQuantity: number;
+  pendingListingQuantity: number;
+  acceptedCostLines: PurchaseOrderAcceptedCostLine[];
   prepaymentStatus: string;
   prepaymentStatusLabel: string;
   dataSourceLegend: DataSourceLegendItem[];
@@ -1241,6 +1251,12 @@ export interface WarehouseReceiptBatch {
   lineReceivedQuantity: number;
   lineReceivableRemainingQuantity: number;
   receivedNotAcceptedQuantity: number;
+  acceptedQualifiedQuantity: number;
+  defectiveQuantity: number;
+  acceptedQuantity: number;
+  pendingAcceptanceQuantity: number;
+  acceptanceStatus: string;
+  acceptanceStatusLabel: string;
   receiptStatus: string;
   receiptStatusLabel: string;
   purchaseOrderClosed: boolean;
@@ -1264,12 +1280,19 @@ export interface WarehouseReceiptWorklist {
   pendingReceivableQuantity: number;
   receivedNotAcceptedQuantity: number;
   acceptedQualifiedQuantity: number;
+  pendingListingQuantity: number;
   listedSellableQuantity: number;
   defectiveQuantity: number;
   acceptedCost: string;
   receiptCount: number;
+  acceptanceCount: number;
+  pendingDiscrepancyCount: number;
   batches: WarehouseReceiptBatch[];
   receipts: GoodsReceipt[];
+  acceptances: WarehouseAcceptance[];
+  discrepancies: DiscrepancyItem[];
+  inventoryBuckets: InventoryBucket[];
+  inventoryMovements: InventoryMovement[];
   notes: Record<string, string>;
 }
 
@@ -1277,6 +1300,120 @@ export interface WarehouseReceiptActionResult {
   purchaseOrder: PurchaseOrderDetail;
   shipmentBatch: WarehouseReceiptBatch;
   receipt: GoodsReceipt;
+  worklist: WarehouseReceiptWorklist;
+  auditEventId: number;
+  message: string;
+}
+
+/* ------------------------------ T9 验收、残次与已验收成本 ------------------------------ */
+
+/** 已验收成本明细：只按验收合格量 × 采购行冻结单价计算。 */
+export interface PurchaseOrderAcceptedCostLine {
+  lineId: number;
+  lineNo: number;
+  skuCode: string;
+  skuName: string;
+  unitPrice: string;
+  acceptedQualifiedQuantity: number;
+  acceptedCost: string;
+  formula: string;
+  note: string;
+}
+
+/** 仓库验收记录：一次验收把某批次本次验收数量拆成验收合格量与残次品量。 */
+export interface WarehouseAcceptance {
+  acceptanceId: string;
+  acceptanceNo: string;
+  purchaseOrderId: string;
+  lineId: number;
+  lineNo: number;
+  skuCode: string;
+  skuName: string;
+  shipmentBatchId: string;
+  shipmentBatchNo: string;
+  warehouseId: string;
+  warehouseName: string;
+  acceptedQualifiedQuantity: number;
+  defectiveQuantity: number;
+  acceptedQuantity: number;
+  status: string;
+  statusLabel: string;
+  acceptedAt: string;
+  acceptedBy: PurchaseOrderOperator;
+  dataSource: string;
+  dataSourceLabel: string;
+  note: string;
+}
+
+/** 差异事项：T9 只自动生成验收残次对应的待处理到货破损（DAMAGED）。 */
+export interface DiscrepancyItem {
+  discrepancyId: string;
+  discrepancyNo: string;
+  purchaseOrderId: string;
+  lineId: number;
+  lineNo: number;
+  skuCode: string;
+  skuName: string;
+  shipmentBatchId: string | null;
+  shipmentBatchNo: string | null;
+  warehouseId: string | null;
+  warehouseName: string | null;
+  discrepancyType: string;
+  typeLabel: string;
+  quantity: number;
+  unitPrice: string;
+  amount: string;
+  currency: string;
+  status: string;
+  statusLabel: string;
+  sourceAcceptanceId: string | null;
+  createdAt: string;
+  createdBy: PurchaseOrderOperator;
+  dataSource: string;
+  dataSourceLabel: string;
+  note: string;
+}
+
+/** 仓库 × 内部 SKU 的库存桶余额：验收合格进入待上架，残次进入残次品；可卖只由上架（T10）写入。 */
+export interface InventoryBucket {
+  skuCode: string;
+  skuName: string;
+  warehouseId: string;
+  warehouseName: string;
+  pendingListingQuantity: number;
+  sellableQuantity: number;
+  defectiveQuantity: number;
+  dataSource: string;
+  dataSourceLabel: string;
+  note: string;
+}
+
+/** 不可变库存流水：验收只追加，不覆盖历史。 */
+export interface InventoryMovement {
+  movementId: number;
+  occurredAt: string;
+  skuCode: string;
+  warehouseId: string;
+  bucketCode: string;
+  bucketLabel: string;
+  quantityDelta: number;
+  reasonCode: string;
+  reasonLabel: string;
+  relatedObjectType: string | null;
+  relatedObjectId: string | null;
+  note: string | null;
+  operatorId: string | null;
+  operatorName: string | null;
+  source: string;
+  dataSource: string;
+  dataSourceLabel: string;
+}
+
+export interface WarehouseAcceptanceActionResult {
+  purchaseOrder: PurchaseOrderDetail;
+  shipmentBatch: WarehouseReceiptBatch;
+  acceptance: WarehouseAcceptance;
+  createdDiscrepancy: DiscrepancyItem | null;
   worklist: WarehouseReceiptWorklist;
   auditEventId: number;
   message: string;

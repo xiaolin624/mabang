@@ -15,6 +15,10 @@ import com.mabang.purchase.PurchaseOrderRepository.OrderRow;
 import com.mabang.purchase.PurchaseOrderRepository;
 import com.mabang.purchase.PurchaseOrderService;
 import com.mabang.warehouse.WarehouseReceiptDtos.GoodsReceiptView;
+import com.mabang.warehouse.WarehouseReceiptDtos.InventoryBucketView;
+import com.mabang.warehouse.WarehouseReceiptDtos.InventoryMovementView;
+import com.mabang.warehouse.WarehouseReceiptDtos.DiscrepancyItemView;
+import com.mabang.warehouse.WarehouseReceiptDtos.WarehouseAcceptanceView;
 import com.mabang.warehouse.WarehouseReceiptDtos.WarehouseContextListView;
 import com.mabang.warehouse.WarehouseReceiptDtos.WarehouseContextView;
 import com.mabang.warehouse.WarehouseReceiptDtos.WarehouseReceiptActionResult;
@@ -25,6 +29,7 @@ import com.mabang.warehouse.WarehouseReceiptRepository.BatchRow;
 import com.mabang.warehouse.WarehouseReceiptRepository.GoodsReceiptRow;
 import com.mabang.warehouse.WarehouseReceiptRepository.ReceiptQuantityRow;
 import com.mabang.warehouse.WarehouseReceiptRepository.WarehouseRow;
+import com.mabang.warehouse.WarehouseAcceptanceRepository.AcceptanceQuantityRow;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -61,6 +66,7 @@ public class WarehouseReceiptService {
     public static final String BATCH_STATUS_RECEIVED = "RECEIVED";
 
     private final WarehouseReceiptRepository repository;
+    private final WarehouseAcceptanceRepository acceptanceRepository;
     private final PurchaseOrderRepository purchaseOrderRepository;
     private final PurchaseOrderService purchaseOrderService;
     private final AuditService auditService;
@@ -68,12 +74,14 @@ public class WarehouseReceiptService {
     private final TransactionTemplate transactionTemplate;
 
     public WarehouseReceiptService(WarehouseReceiptRepository repository,
+                                   WarehouseAcceptanceRepository acceptanceRepository,
                                    PurchaseOrderRepository purchaseOrderRepository,
                                    PurchaseOrderService purchaseOrderService,
                                    AuditService auditService,
                                    DemoClock clock,
                                    PlatformTransactionManager transactionManager) {
         this.repository = repository;
+        this.acceptanceRepository = acceptanceRepository;
         this.purchaseOrderRepository = purchaseOrderRepository;
         this.purchaseOrderService = purchaseOrderService;
         this.auditService = auditService;
@@ -115,11 +123,42 @@ public class WarehouseReceiptService {
     private WarehouseReceiptWorklistView buildWorklist(WarehouseRow warehouse) {
         List<BatchListRow> rows = repository.findBatchesByWarehouse(warehouse.warehouseId());
         List<GoodsReceiptRow> receiptRows = repository.findReceiptsByWarehouse(warehouse.warehouseId());
+        List<AcceptanceQuantityRow> acceptanceRows =
+                acceptanceRepository.findAcceptanceQuantitiesByWarehouse(warehouse.warehouseId());
+        Map<String, Integer> qualifiedByBatch = new LinkedHashMap<>();
+        Map<String, Integer> defectiveByBatch = new LinkedHashMap<>();
+        int acceptedQualified = 0;
+        int acceptedDefective = 0;
+        for (AcceptanceQuantityRow row : acceptanceRows) {
+            qualifiedByBatch.merge(row.shipmentBatchId(), row.acceptedQualifiedQuantity(), Integer::sum);
+            defectiveByBatch.merge(row.shipmentBatchId(), row.defectiveQuantity(), Integer::sum);
+            acceptedQualified += row.acceptedQualifiedQuantity();
+            acceptedDefective += row.defectiveQuantity();
+        }
+        int acceptedTotal = acceptedQualified + acceptedDefective;
         List<WarehouseReceiptBatchView> batches = rows.stream()
-                .map(this::toBatchView)
+                .map(row -> toBatchView(row,
+                        qualifiedByBatch.getOrDefault(row.batch().shipmentBatchId(), 0),
+                        defectiveByBatch.getOrDefault(row.batch().shipmentBatchId(), 0)))
                 .toList();
         List<GoodsReceiptView> receipts = receiptRows.stream()
                 .map(this::toReceiptView)
+                .toList();
+        List<WarehouseAcceptanceView> acceptances = acceptanceRepository
+                .findAcceptancesByWarehouse(warehouse.warehouseId()).stream()
+                .map(WarehouseAcceptanceViews::toAcceptanceView)
+                .toList();
+        List<DiscrepancyItemView> discrepancies = acceptanceRepository
+                .findDiscrepancyItemsByWarehouse(warehouse.warehouseId()).stream()
+                .map(WarehouseAcceptanceViews::toDiscrepancyView)
+                .toList();
+        List<InventoryBucketView> inventoryBuckets = acceptanceRepository
+                .findInventoryBucketsByWarehouse(warehouse.warehouseId()).stream()
+                .map(WarehouseAcceptanceViews::toBucketView)
+                .toList();
+        List<InventoryMovementView> inventoryMovements = acceptanceRepository
+                .findAcceptanceMovementsByWarehouse(warehouse.warehouseId()).stream()
+                .map(WarehouseAcceptanceViews::toMovementView)
                 .toList();
 
         int pendingBatchCount = 0;
@@ -132,15 +171,27 @@ public class WarehouseReceiptService {
                 pendingReceivableQuantity += remaining;
             }
         }
-        int receivedNotAccepted = receipts.stream().mapToInt(GoodsReceiptView::receivedQuantity).sum();
+        int receivedTotal = receipts.stream().mapToInt(GoodsReceiptView::receivedQuantity).sum();
+        int receivedNotAccepted = Math.max(0, receivedTotal - acceptedTotal);
+        int pendingListing = acceptanceRepository.pendingListingByWarehouse(warehouse.warehouseId());
+        int defectiveInventory = acceptanceRepository.defectiveInventoryByWarehouse(warehouse.warehouseId());
+        int pendingDiscrepancyCount = (int) discrepancies.stream()
+                .filter(item -> WarehouseAcceptanceViews.DISCREPANCY_STATUS_PENDING.equals(item.status()))
+                .count();
 
         Map<String, String> notes = new LinkedHashMap<>();
         notes.put("context", "当前仓库上下文：" + warehouse.warehouseName() + "（" + warehouse.warehouseId()
                 + "）。本工作台只返回发往该仓库的发货批次与该仓的实收记录；另一仓库的批次与实收不可见。");
         notes.put("pending", "待收批次按批次剩余量（供应商声明发货量 - 该批累计实收）与采购行可收余量"
                 + "（下单数量 - 累计实收 - 已取消未发；T8 无取消事实）双重校验；超收请求由服务端 409 拒绝且无副作用。");
-        notes.put("notAccepted", "仓库实收只记录「已实收未验收」：未验收数量不进入可卖库存，不形成已验收成本，"
-                + "不改变预付款或退款，也不会使店铺从断货恢复；验收由 T9 交付，上架由 T10 交付。");
+        notes.put("notAccepted", "未验收数量 = 本仓累计实收 - 该仓已验收数量（合格 + 残次）。未验收数量只属于实收事实，"
+                + "不进入待上架或可卖库存，不形成已验收成本，也不改变预付款或退款。");
+        notes.put("acceptance", "仓库验收（T9）：仓库在实收批次未验收数量内分次录入验收合格量与残次品量，二者之和不得超过"
+                + "该批次未验收量；验收合格进入本仓验收合格待上架库存桶，残次进入残次品库存桶并自动生成待处理到货破损差异；"
+                + "验收不写可卖库存、不触发店铺恢复、不改变预付款。上架由 T10 交付，差异处理与退款由 T11 交付。");
+        notes.put("listing", "验收合格待上架数量来自本仓 PENDING_LISTING 库存桶；上架可卖仍为 0（T10 尚未交付上架），"
+                + "可卖库存只统计 SELLABLE 桶。");
+        notes.put("cost", "已验收成本只按验收合格数量 × 采购行冻结单价确认；残次品、未验收与未发数量不计入成本。");
         notes.put("roles", "只有仓库角色可以确认实收；老板与店铺为只读角色，采购与财务可以只读查看但必须由仓库在仓库上下文内确认。");
         notes.put("source", "批次与模拟物流信息来自 T7 的模拟供应商发货声明，带「模拟」标识，不代表真实物流；"
                 + "本仓实收是仓库对发往本仓批次的点收事实，数据来源标识为仓库实收动作。");
@@ -152,13 +203,21 @@ public class WarehouseReceiptService {
                 pendingBatchCount,
                 pendingReceivableQuantity,
                 receivedNotAccepted,
+                acceptedQualified,
+                pendingListing,
                 0,
-                0,
-                0,
-                "0.00",
+                defectiveInventory,
+                WarehouseAcceptanceViews.formatMoney(
+                        acceptanceRepository.acceptedCostByWarehouse(warehouse.warehouseId())),
                 receipts.size(),
+                acceptances.size(),
+                pendingDiscrepancyCount,
                 batches,
                 receipts,
+                acceptances,
+                discrepancies,
+                inventoryBuckets,
+                inventoryMovements,
                 notes);
     }
 
@@ -420,13 +479,17 @@ public class WarehouseReceiptService {
 
     // ---------------------------------------------------------------- views
 
-    private WarehouseReceiptBatchView toBatchView(BatchListRow row) {
+    private WarehouseReceiptBatchView toBatchView(BatchListRow row, int acceptedQualified, int defective) {
         BatchRow batch = row.batch();
         int batchReceived = row.batchReceivedQuantity();
         int lineReceived = row.lineReceivedQuantity();
         int batchRemaining = Math.max(0, batch.supplierDeclaredQuantity() - batchReceived);
         int lineReceivableRemaining = Math.max(0,
                 batch.orderedQuantity() - lineReceived - cancelledUnshippedQuantity(batch.lineId()));
+        int acceptedTotal = acceptedQualified + defective;
+        int pendingAcceptance = Math.max(0, batchReceived - acceptedTotal);
+        String acceptanceStatus = batchAcceptanceStatus(batchReceived, acceptedTotal, pendingAcceptance);
+        String acceptanceStatusLabel = batchAcceptanceStatusLabel(acceptanceStatus, pendingAcceptance);
         String receiptStatus = batchReceiptStatus(batchReceived, batch.supplierDeclaredQuantity());
         String receiptStatusLabel = batchReceiptStatusLabel(receiptStatus);
         Map<String, String> notes = new LinkedHashMap<>();
@@ -434,7 +497,9 @@ public class WarehouseReceiptService {
                 + " 个，本批已实收 " + batchReceived + " 个，批次剩余 " + batchRemaining + " 个；采购行下单数量 "
                 + batch.orderedQuantity() + " 个，累计已实收 " + lineReceived + " 个，采购行可收余量 "
                 + lineReceivableRemaining + " 个。");
-        notes.put("notAccepted", "已实收数量全部为未验收数量（T8 尚未发生验收）；未验收不计入可卖库存，不形成已验收成本。");
+        notes.put("notAccepted", "本批已验收 " + acceptedTotal + " 个（验收合格 " + acceptedQualified + " 个、残次 "
+                + defective + " 个），待验收 " + pendingAcceptance + " 个；待验收数量不计入待上架或可卖库存，"
+                + "不形成已验收成本。验收合格进入待上架库存桶，残次进入残次品库存桶并自动生成待处理到货破损差异。");
         return new WarehouseReceiptBatchView(
                 batch.shipmentBatchId(),
                 batch.shipmentBatchNo(),
@@ -451,7 +516,13 @@ public class WarehouseReceiptService {
                 batch.orderedQuantity(),
                 lineReceived,
                 lineReceivableRemaining,
-                batchReceived,
+                pendingAcceptance,
+                acceptedQualified,
+                defective,
+                acceptedTotal,
+                pendingAcceptance,
+                acceptanceStatus,
+                acceptanceStatusLabel,
                 receiptStatus,
                 receiptStatusLabel,
                 batch.closedAt() != null,
@@ -508,6 +579,26 @@ public class WarehouseReceiptService {
             case BATCH_STATUS_PENDING -> "待实收";
             case BATCH_STATUS_PARTIALLY_RECEIVED -> "部分实收（未验收）";
             case BATCH_STATUS_RECEIVED -> "已全部实收（未验收）";
+            default -> status;
+        };
+    }
+
+    private static String batchAcceptanceStatus(int received, int accepted, int pendingAcceptance) {
+        if (received <= 0) {
+            return "PENDING_RECEIPT";
+        }
+        if (pendingAcceptance > 0) {
+            return accepted > 0 ? "PARTIALLY_ACCEPTED" : "PENDING_ACCEPTANCE";
+        }
+        return "ACCEPTED";
+    }
+
+    private static String batchAcceptanceStatusLabel(String status, int pendingAcceptance) {
+        return switch (status) {
+            case "PENDING_RECEIPT" -> "待实收";
+            case "PARTIALLY_ACCEPTED" -> "部分验收（待验收 " + pendingAcceptance + " 个）";
+            case "PENDING_ACCEPTANCE" -> "待验收";
+            case "ACCEPTED" -> "已验收";
             default -> status;
         };
     }

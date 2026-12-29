@@ -10,6 +10,7 @@ const CHAIN_FIELDS: { key: keyof PurchaseOrderQuantityChain; label: string }[] =
   { key: 'warehouseReceivedQuantity', label: '仓库实收' },
   { key: 'receivedNotAcceptedQuantity', label: '未验收' },
   { key: 'acceptedQualifiedQuantity', label: '验收合格' },
+  { key: 'pendingListingQuantity', label: '待上架' },
   { key: 'listedSellableQuantity', label: '上架可卖' },
   { key: 'defectiveQuantity', label: '残次' },
   { key: 'cancelledUnshippedQuantity', label: '已取消未发' },
@@ -17,7 +18,7 @@ const CHAIN_FIELDS: { key: keyof PurchaseOrderQuantityChain; label: string }[] =
 ];
 
 /**
- * 独立数量口径面板：同时展示下单量、平台已付、供应商声明发货、在途、仓库实收、验收合格、
+ * 独立数量口径面板：同时展示下单量、平台已付、供应商声明发货、在途、仓库实收、验收合格、待上架、
  * 上架可卖、残次、已取消未发与已结算；每个值由服务端计算，未发生为 0，互不覆盖。
  */
 export function QuantityChainPanel({
