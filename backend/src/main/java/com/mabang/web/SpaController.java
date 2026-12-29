@@ -10,7 +10,8 @@ import org.springframework.web.bind.annotation.GetMapping;
 @Controller
 public class SpaController {
 
-    @GetMapping({"/catalog", "/catalog/**", "/store", "/store/**", "/replenishment", "/replenishment/**",
+    @GetMapping({"/catalog", "/catalog/**", "/sources", "/sources/**", "/store", "/store/**",
+            "/replenishment", "/replenishment/**",
             "/ai-search", "/ai-search/**", "/sourcing", "/sourcing/**", "/audit", "/audit/**",
             "/purchase-orders", "/purchase-orders/**", "/finance", "/finance/**"})
     public String forwardToIndex() {

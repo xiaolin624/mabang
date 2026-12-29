@@ -14,9 +14,11 @@ import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * 本地图片嵌入索引：首次检索时对 119 张已缓存真实货源图顺序推理并写入 H2 缓存；
@@ -74,9 +76,15 @@ public class AiIndexService {
                     descriptor.unavailableMessage() == null ? "本地 AI 模型不可用。" : descriptor.unavailableMessage());
         }
         List<String> offerIds = catalogRepository.findOfferIds();
+        Set<String> usableImageIds = new HashSet<>(catalogRepository.findOfferIdsWithUsableImage());
         List<ImageAsset> assets = new ArrayList<>();
         List<SkippedOfferView> skipped = new ArrayList<>();
         for (String offerId : offerIds) {
+            if (!usableImageIds.contains(offerId)) {
+                skipped.add(new SkippedOfferView(offerId, "IMAGE_CACHE_STALE",
+                        "快照刷新后源图 URL 已变化，本地缓存仍为旧图；未下载新图、未使用替代图，明确不参与索引。"));
+                continue;
+            }
             if (!imageCache.isCached(offerId)) {
                 skipped.add(new SkippedOfferView(offerId, "IMAGE_NOT_CACHED",
                         "本地图片缓存缺失（真实源图 CDN 404 已记录），未使用替代图，明确不参与索引。"));
@@ -180,8 +188,14 @@ public class AiIndexService {
             return toView(new IndexSnapshot(current, List.of(), parseSkipped(current.skippedOffersJson()), true));
         }
         AiRepository.StateRow latest = aiRepository.findLatestState();
+        Set<String> usableImageIds = new HashSet<>(catalogRepository.findOfferIdsWithUsableImage());
         List<SkippedOfferView> skipped = new ArrayList<>();
         for (String offerId : offerIds) {
+            if (!usableImageIds.contains(offerId)) {
+                skipped.add(new SkippedOfferView(offerId, "IMAGE_CACHE_STALE",
+                        "快照刷新后源图 URL 已变化，本地缓存仍为旧图；未下载新图、未使用替代图，明确不参与索引。"));
+                continue;
+            }
             if (!imageCache.isCached(offerId)) {
                 skipped.add(new SkippedOfferView(offerId, "IMAGE_NOT_CACHED",
                         "本地图片缓存缺失（真实源图 CDN 404 已记录），未使用替代图，明确不参与索引。"));

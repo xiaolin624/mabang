@@ -11,6 +11,7 @@ import PurchaseOrderDetailPage from './pages/PurchaseOrderDetailPage';
 import PurchaseOrdersPage from './pages/PurchaseOrdersPage';
 import ReplenishmentPage from './pages/ReplenishmentPage';
 import SkuDetailPage from './pages/SkuDetailPage';
+import SourceImportsPage from './pages/SourceImportsPage';
 import SourcingPage from './pages/SourcingPage';
 import StorePage from './pages/StorePage';
 
@@ -22,6 +23,7 @@ export default function App() {
         <Route path="/catalog" element={<CatalogPage />} />
         <Route path="/catalog/skus/:skuCode" element={<SkuDetailPage />} />
         <Route path="/catalog/offers/:offerId" element={<OfferDetailPage />} />
+        <Route path="/sources" element={<SourceImportsPage />} />
         <Route path="/sourcing" element={<SourcingPage />} />
         <Route path="/ai-search" element={<AiImageSearchPage />} />
         <Route path="/store" element={<StorePage />} />

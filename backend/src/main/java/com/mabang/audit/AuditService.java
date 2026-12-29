@@ -77,6 +77,36 @@ public class AuditService {
         return auditRepository.insert(context.operator(), action, objectType, objectId, summary, details, source);
     }
 
+    /**
+     * 记录演示/运维导入动作的审计事件。使用独立的非业务身份，不新增第六个业务角色，
+     * 也不复用任何采购/仓库/财务/店铺操作人。
+     */
+    public long recordOperations(String action, String objectType, String objectId, String summary,
+                                 Map<String, Object> details, String source) {
+        return auditRepository.insert(SnapshotOperationsIdentity.OPERATOR_ID, SnapshotOperationsIdentity.OPERATOR_NAME,
+                SnapshotOperationsIdentity.ROLE_CODE, action, objectType, objectId, summary, details, source);
+    }
+
+    /** 记录被拒绝的运维导入尝试（权限问题单独审计，便于追溯）。 */
+    public long recordOperationsDenied(String action, String objectId, String summary,
+                                       Map<String, Object> details, String source) {
+        return auditRepository.insert(SnapshotOperationsIdentity.REJECTED_OPERATOR_ID,
+                SnapshotOperationsIdentity.REJECTED_OPERATOR_NAME, SnapshotOperationsIdentity.ROLE_CODE,
+                action, "OPS_IMPORT_REQUEST", objectId, summary, details, source);
+    }
+
+    /** 运维导入的审计身份常量（不属于 Role 枚举，也不写入 demo_operators）。 */
+    public static final class SnapshotOperationsIdentity {
+        public static final String OPERATOR_ID = "ops-import";
+        public static final String OPERATOR_NAME = "演示运维导入";
+        public static final String REJECTED_OPERATOR_ID = "ops-anonymous";
+        public static final String REJECTED_OPERATOR_NAME = "未知运维调用方";
+        public static final String ROLE_CODE = "DEMO_OPS";
+
+        private SnapshotOperationsIdentity() {
+        }
+    }
+
     public PageResponse<AuditEventView> page(int page, int size) {
         if (page < 1) {
             throw ApiException.invalidParameter("参数 page 必须是从 1 开始的正整数。");
