@@ -344,7 +344,8 @@ class SimulatedPlatformOrderApiTest extends ApiTestSupport {
         assertThat(financeDetail.path("purchaseOrderId").asText()).isEqualTo("PO-0001");
         assertThat(financeDetail.path("prepayment").path("amount").asText()).isEqualTo("1380.00");
         assertThat(financeDetail.path("platformPaidQuantity").asInt()).isEqualTo(100);
-        assertThat(financeDetail.path("notes").path("scope").asText()).contains("已验收成本").contains("后续");
+        assertThat(financeDetail.path("notes").path("scope").asText()).contains("已验收成本")
+                .contains("T11").contains("T12");
         assertThat(get(FINANCE_PATH + "/PO-9999", "op-finance").getStatusCode())
                 .isEqualTo(HttpStatus.NOT_FOUND);
         assertThat(get(FINANCE_PATH, "op-finance", Map.of("page", "0")).getStatusCode())
