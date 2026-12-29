@@ -185,7 +185,9 @@ export default function FinancePage() {
           <strong className="mono po-price">¥{item.acceptedCost}</strong>
           <span className="mini-note">已实收未验收 {item.receivedNotAcceptedQuantity} 个</span>
           <span className="mini-note">验收合格 {item.acceptedQualifiedQuantity} 个</span>
-          <span className="mini-note">待上架 {item.pendingListingQuantity} 个 · 残次 {item.defectiveQuantity} 个</span>
+          <span className="mini-note">
+            待上架 {item.pendingListingQuantity} 个 · 残次 {item.defectiveQuantity} 个 · 上架可卖 {item.listedSellableQuantity} 个
+          </span>
           {item.acceptedCostLines?.map((line) => (
             <span className="mini-note" key={line.lineId}>
               行 #{line.lineNo} 成本：{line.formula}
@@ -236,13 +238,14 @@ export default function FinancePage() {
     <div className="page">
       <div className="page-head">
         <div>
-          <div className="page-eyebrow">财务对账 · 预付款只读视图 · 模拟平台动作 · 已验收成本 · 供应商待退</div>
+          <div className="page-eyebrow">财务对账 · 预付款只读视图 · 模拟平台动作 · 已验收成本 · 上架可卖 · 供应商待退</div>
           <h1 className="page-title">财务对账</h1>
           <p className="page-subtitle">
             财务可只读查看订单拉取后生成的模拟预付款与平台已付数量。模拟下单与订单拉取仅采购可执行，
             财务不能执行模拟下单或订单拉取。已验收成本只按验收合格数量 × 采购行冻结单价确认，
-            残次品、未验收与未发数量不计入成本；预付款仍为整单已付，不因验收变化。供应商待退只来自已处理为
-            「退款、不补发」的未发与到货破损差异，财务可只读查看金额与明细；本票不确认退款到账。
+            残次品、未验收与未发数量不计入成本；预付款仍为整单已付，不因验收变化。上架可卖与待上架由仓库上架事实派生，
+            上架不改变已验收成本或预付款。供应商待退只来自已处理为「退款、不补发」的未发与到货破损差异，
+            财务可只读查看金额与明细；本票不确认退款到账。
           </p>
         </div>
         <div className="page-actions">

@@ -8,10 +8,12 @@ import com.mabang.warehouse.WarehouseAcceptanceRepository.AcceptanceRow;
 import com.mabang.warehouse.WarehouseAcceptanceRepository.DiscrepancyRow;
 import com.mabang.warehouse.WarehouseAcceptanceRepository.InventoryBucketRow;
 import com.mabang.warehouse.WarehouseAcceptanceRepository.InventoryMovementRow;
+import com.mabang.warehouse.WarehouseListingRepository.ListingRow;
 import com.mabang.warehouse.WarehouseReceiptDtos.DiscrepancyItemView;
 import com.mabang.warehouse.WarehouseReceiptDtos.InventoryBucketView;
 import com.mabang.warehouse.WarehouseReceiptDtos.InventoryMovementView;
 import com.mabang.warehouse.WarehouseReceiptDtos.WarehouseAcceptanceView;
+import com.mabang.warehouse.WarehouseReceiptDtos.WarehouseListingView;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -32,8 +34,14 @@ public final class WarehouseAcceptanceViews {
     public static final String PROCESSING_TYPE_REFUND_NO_REPLACEMENT_LABEL = "退款、不补发";
     public static final String REASON_ACCEPTED_QUALIFIED = "GOODS_ACCEPTED_QUALIFIED";
     public static final String REASON_ACCEPTED_DEFECTIVE = "GOODS_ACCEPTED_DEFECTIVE";
+    public static final String REASON_LISTED_OUT_OF_PENDING = "GOODS_LISTED_OUT_OF_PENDING";
+    public static final String REASON_LISTED_SELLABLE = "GOODS_LISTED_SELLABLE";
     public static final String MOVEMENT_SOURCE = "WAREHOUSE_ACCEPTANCE";
     public static final String RELATED_OBJECT_TYPE = "GOODS_ACCEPTANCE";
+    public static final String LISTING_STATUS_LISTED = "LISTED";
+    public static final String LISTING_STATUS_LABEL = "已上架可卖";
+    public static final String LISTING_MOVEMENT_SOURCE = "WAREHOUSE_LISTING";
+    public static final String LISTING_RELATED_OBJECT_TYPE = "GOODS_LISTING";
 
     private WarehouseAcceptanceViews() {
     }
@@ -64,7 +72,7 @@ public final class WarehouseAcceptanceViews {
                 "仓库验收记录：本次验收合格 " + row.acceptedQualifiedQuantity() + " 个、残次 "
                         + row.defectiveQuantity() + " 个（合计 " + acceptedTotal + " 个）；" + row.warehouseName()
                         + "待上架桶增加合格量，残次品桶增加残次量并自动生成到货破损差异；不写可卖库存、"
-                        + "不改变预付款，上架由 T10 交付。");
+                        + "不改变预付款，上架由仓库在本仓把待上架转为可卖库存。");
     }
 
     public static DiscrepancyItemView toDiscrepancyView(DiscrepancyRow row) {
@@ -139,7 +147,34 @@ public final class WarehouseAcceptanceViews {
                 DataSourceKinds.label(row.dataSource()),
                 "库存桶按内部 SKU × 仓库记录：验收合格进入验收合格待上架（" + row.pendingListingQuantity()
                         + " 个），残次进入残次品（" + row.defectiveQuantity() + " 个），可卖库存（"
-                        + row.sellableQuantity() + " 个）只统计已完成上架的 SELLABLE 桶；上架由 T10 交付。");
+                        + row.sellableQuantity() + " 个）只统计已完成上架的 SELLABLE 桶；上架在同一仓库内把"
+                        + "验收合格待上架转为可卖库存，不改变残次品或已验收成本。");
+    }
+
+    public static WarehouseListingView toListingView(ListingRow row) {
+        return new WarehouseListingView(
+                row.listingId(),
+                row.listingNo(),
+                row.purchaseOrderId(),
+                row.lineId(),
+                row.lineNo(),
+                row.skuCode(),
+                row.skuName(),
+                row.shipmentBatchId(),
+                row.shipmentBatchNo(),
+                row.warehouseId(),
+                row.warehouseName(),
+                row.listedQuantity(),
+                row.status(),
+                LISTING_STATUS_LABEL,
+                formatTime(row.listedAt()),
+                operatorView(row.listedByOperatorId(), row.listedByOperatorName(), row.listedByRoleCode()),
+                row.storeRecoveryEventId(),
+                row.dataSource(),
+                DataSourceKinds.label(row.dataSource()),
+                "仓库上架记录：在" + row.warehouseName() + "把验收合格待上架 " + row.listedQuantity()
+                        + " 个转为同仓可卖库存（PENDING_LISTING → SELLABLE）；上架不改变残次品、已验收成本或预付款，"
+                        + "店铺只读展示全仓可卖库存，不占用、不扣减库存。");
     }
 
     public static InventoryMovementView toMovementView(InventoryMovementRow row) {
@@ -176,6 +211,8 @@ public final class WarehouseAcceptanceViews {
         return switch (reasonCode) {
             case REASON_ACCEPTED_QUALIFIED -> "验收合格入待上架";
             case REASON_ACCEPTED_DEFECTIVE -> "验收残次入残次品";
+            case REASON_LISTED_OUT_OF_PENDING -> "上架转出待上架";
+            case REASON_LISTED_SELLABLE -> "上架转入可卖库存";
             default -> reasonCode;
         };
     }

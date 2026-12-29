@@ -14,6 +14,7 @@ import type {
   PurchaseOrderDetail,
   PurchaseOrderPlatformActionResult,
   WarehouseAcceptance,
+  WarehouseListing,
 } from '../api/types';
 import { DataSourceLegend } from '../components/DataSourceLegend';
 import { DataSourceTag } from '../components/DataSourceTag';
@@ -26,10 +27,11 @@ import { useOperator } from '../context/OperatorContext';
 import { formatDateTime } from '../utils/format';
 
 /**
- * T5/T6/T7/T9 采购单详情：采购单头、冻结货源的采购行、仓库分配、补货建议/覆盖依据与独立数量口径；
+ * T5/T6/T7/T9/T10 采购单详情：采购单头、冻结货源的采购行、仓库分配、补货建议/覆盖依据与独立数量口径；
  * T6 增加模拟下单、订单拉取（模拟视为已支付）、预付款与财务只读视图；
  * T7 增加模拟供应商分批发货：采购按采购行创建批次并指定目的仓，展示模拟物流、仓配余量与未发余量。
  * T9 增加验收记录、待上架/残次数量、自动生成的待处理到货破损差异与已验收成本（按合格量 × 冻结单价）。
+ * T10 增加上架记录，待上架随上架减少、上架可卖接真实上架数，并展示店铺恢复情况；上架不改变成本或预付款。
  * T11 增加未发（SHORT）差异创建、两类差异的「退款、不补发」处理、取消未发对数量链的影响与供应商待退只读汇总。
  * 阶段由服务端从事实派生（待模拟下单/待拉取订单/待发货/履约中）；所有数量与金额均由服务端计算。
  */
@@ -104,15 +106,17 @@ export default function PurchaseOrderDetailPage() {
   const pageHead = (
     <div className="page-head">
       <div>
-        <div className="page-eyebrow">采购单详情 · 独立数量链 · 模拟下单/订单拉取/预付款 · 模拟供应商分批发货 · 仓库验收/残次/已验收成本</div>
+        <div className="page-eyebrow">采购单详情 · 独立数量链 · 模拟下单/订单拉取/预付款 · 模拟供应商分批发货 · 仓库验收/残次/已验收成本 · 上架可卖</div>
         <h1 className="page-title">采购单 {purchaseOrderId}</h1>
         <p className="page-subtitle">
           采购单只对应一个供应商；下单量、平台已付量、供应商声明发货量、在途、仓库实收、验收合格、上架可卖、残次、
           已取消未发与已结算各自独立。阶段是从事实派生的显示摘要，不是覆盖数量的唯一状态。
           模拟下单、订单拉取与模拟供应商分批发货是采购执行的模拟平台动作，不代表真实交易、真实付款或真实物流。
-            验收合格由仓库录入后进入待上架库存桶，残次进入残次品库存桶并自动生成待处理破损差异；
-            采购可对未发余量创建未发差异，并把两类差异都处理为「退款、不补发」；已验收成本只按验收合格量 ×
-            采购行冻结单价确认，不产生可卖库存、不改变预付款。
+          验收合格由仓库录入后进入待上架库存桶，残次进入残次品库存桶并自动生成待处理破损差异；
+          仓库在当前仓库上下文内把验收合格且未上架的数量上架后，待上架减少、上架可卖增加，首次使全仓可卖库存由 0 变正
+          时店铺由断货变为在售；已验收成本只按验收合格量 × 采购行冻结单价确认，上架不改变残次品、已验收成本或预付款。
+          采购可对未发余量创建未发差异，并把两类差异都处理为「退款、不补发」；已验收成本只按验收合格量 ×
+          采购行冻结单价确认，上架不改变残次品、已验收成本或预付款。
         </p>
         <div className="page-crumbs">
           <Link to="/purchase-orders">
@@ -225,6 +229,83 @@ export default function PurchaseOrderDetailPage() {
       ),
     },
   ];
+
+  const listingColumns: ColumnsType<WarehouseListing> = [
+    {
+      title: '上架单号',
+      key: 'listing',
+      width: 130,
+      render: (_, item) => (
+        <div className="stack-cell">
+          <span className="mono">{item.listingId}</span>
+          <span className="pill pill-ok">{item.statusLabel}</span>
+        </div>
+      ),
+    },
+    {
+      title: '批次 / 仓库',
+      key: 'batch',
+      width: 170,
+      render: (_, item) => (
+        <div className="stack-cell">
+          <span className="mono">{item.shipmentBatchId}</span>
+          <span className="mini-note">{item.warehouseName}（{item.warehouseId}）</span>
+        </div>
+      ),
+    },
+    {
+      title: '采购行 / 内部 SKU',
+      key: 'line',
+      width: 150,
+      render: (_, item) => (
+        <div className="stack-cell">
+          <span>采购行 #{item.lineNo}</span>
+          <span className="mini-note mono">{item.skuCode}</span>
+        </div>
+      ),
+    },
+    {
+      title: '本次上架（待上架 → 可卖）',
+      key: 'quantity',
+      width: 180,
+      render: (_, item) => (
+        <div className="stack-cell">
+          <strong>{item.listedQuantity} 个转为同仓可卖库存</strong>
+          <span className="mini-note">PENDING_LISTING → SELLABLE</span>
+        </div>
+      ),
+    },
+    {
+      title: '店铺恢复事件',
+      key: 'storeEvent',
+      width: 160,
+      render: (_, item) => (
+        <span className="mini-note">
+          {item.storeRecoveryEventId ? `首次恢复 #${item.storeRecoveryEventId}` : '已恢复，不重复写入'}
+        </span>
+      ),
+    },
+    {
+      title: '操作人 / 时间',
+      key: 'operator',
+      width: 190,
+      render: (_, item) => (
+        <div className="stack-cell">
+          <span>{item.listedBy.operatorName}（{item.listedBy.roleLabel}）</span>
+          <span className="mini-note">{formatDateTime(item.listedAt)}</span>
+        </div>
+      ),
+    },
+    {
+      title: '来源',
+      key: 'source',
+      width: 160,
+      render: (_, item) => (
+        <DataSourceTag kind={item.dataSource} label={item.dataSourceLabel} />
+      ),
+    },
+  ];
+
 
   const costLineColumns: ColumnsType<PurchaseOrderAcceptedCostLine> = [
     {
@@ -528,7 +609,7 @@ export default function PurchaseOrderDetailPage() {
           </h2>
           <span className="panel-hint">
             验收只能由仓库角色在仓库作业页按当前仓库上下文录入；验收合格进入对应仓库待上架库存桶，
-            残次进入残次品库存桶并自动生成待处理到货破损差异；上架由 T10 交付，
+            残次进入残次品库存桶并自动生成待处理到货破损差异；上架由仓库在仓库作业页按当前仓库上下文完成，
             差异处理（退款、不补发）由采购在下方差异区完成（T11），退款到账与采购单关闭由 T12 交付
           </span>
         </div>
@@ -547,7 +628,7 @@ export default function PurchaseOrderDetailPage() {
           <div className="po-meta-item">
             <span className="po-meta-label">待上架</span>
             <strong>{order.quantityChain.pendingListingQuantity} 个</strong>
-            <span className="mini-note">上架是成为可卖库存的唯一入口（T10）</span>
+            <span className="mini-note">上架在同一仓库把待上架转为可卖库存（T10）；验收合格 - 已上架可卖</span>
           </div>
           <div className="po-meta-item">
             <span className="po-meta-label">残次品</span>
@@ -562,7 +643,7 @@ export default function PurchaseOrderDetailPage() {
           <div className="po-meta-item">
             <span className="po-meta-label">上架可卖</span>
             <strong>{order.quantityChain.listedSellableQuantity} 个</strong>
-            <span className="mini-note">验收不产生可卖库存；上架由 T10 交付</span>
+            <span className="mini-note">只由仓库上架产生；首次大于 0 时店铺由断货变为在售，不重复恢复</span>
           </div>
         </div>
 
@@ -625,6 +706,76 @@ export default function PurchaseOrderDetailPage() {
             setActionError(null);
           }}
         />
+      </section>
+
+      <section className="panel po-listings" aria-label="仓库上架记录">
+        <div className="panel-head">
+          <h2 className="panel-title">
+            仓库上架与店铺可卖（T10）
+            <span className="pill pill-amber">上架 = 待上架 → 可卖</span>
+            <DataSourceTag kind="WAREHOUSE_LISTING_ACTION" label="仓库上架动作" />
+          </h2>
+          <span className="panel-hint">
+            只有仓库角色可以在当前仓库上下文内，把验收合格且未上架的数量分批上架；上架只在同一仓库把
+            PENDING_LISTING 转为 SELLABLE。未验收、残次品、跨仓与超过待上架数量的请求由服务端 409 拒绝；
+            上架不改变残次品、已验收成本或预付款，店铺只读展示可卖库存，不占用、不扣减库存。
+          </span>
+        </div>
+        <div className="po-meta-grid">
+          <div className="po-meta-item">
+            <span className="po-meta-label">验收合格</span>
+            <strong>{order.quantityChain.acceptedQualifiedQuantity} 个</strong>
+            <span className="mini-note">来自仓库验收记录（T9）</span>
+          </div>
+          <div className="po-meta-item">
+            <span className="po-meta-label">已上架可卖</span>
+            <strong>{order.quantityChain.listedSellableQuantity} 个</strong>
+            <span className="mini-note">来自本单上架记录；等于深圳仓与义乌仓上架合计</span>
+          </div>
+          <div className="po-meta-item">
+            <span className="po-meta-label">待上架</span>
+            <strong>{order.quantityChain.pendingListingQuantity} 个</strong>
+            <span className="mini-note">验收合格 - 已上架可卖；上架后归零</span>
+          </div>
+          <div className="po-meta-item">
+            <span className="po-meta-label">残次品（不可上架）</span>
+            <strong>{order.quantityChain.defectiveQuantity} 个</strong>
+            <span className="mini-note">保留在残次品库存桶，不进入可卖库存</span>
+          </div>
+        </div>
+
+        {me?.role !== 'WAREHOUSE' && (
+          <div className="readonly-notice po-listing-role-note" role="note" aria-label="上架角色提示">
+            <LockOutlined />
+            <span>
+              当前角色「{me?.roleLabel ?? ''}」只读查看上架记录与可卖数量；只有仓库角色可以在
+              <Link to="/warehouse">仓库上架入口</Link>按当前仓库上下文执行上架。
+            </span>
+          </div>
+        )}
+        {me?.role === 'WAREHOUSE' && (
+          <p className="mini-note" role="note">
+            上架入口在<Link to="/warehouse">仓库上架入口</Link>：选择当前仓库上下文中的待上架批次，
+            填写本次上架数量并确认；上架数量不得超过该批次验收合格且未上架的数量。
+          </p>
+        )}
+
+        <h3 className="po-subtitle">上架记录（仓库、批次、数量、操作人与时间）</h3>
+        {order.listings.length === 0 ? (
+          <p className="mini-note" role="note">
+            本单尚无上架记录；仓库在仓库作业页按当前仓库上下文上架验收合格待上架数量后按时间顺序列出。
+            上架前店铺可卖库存不计入待上架、实收或验收合格数量。
+          </p>
+        ) : (
+          <Table<WarehouseListing>
+            rowKey="listingId"
+            size="small"
+            pagination={false}
+            columns={listingColumns}
+            dataSource={order.listings}
+            scroll={{ x: 1080 }}
+          />
+        )}
       </section>
 
       {replenishmentLines.length > 0 && (

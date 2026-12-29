@@ -129,6 +129,16 @@ public class WarehouseAcceptanceRepository {
         return total == null ? 0 : total;
     }
 
+    public int acceptedQualifiedByBatch(String shipmentBatchId) {
+        Integer total = jdbc.queryForObject("""
+                        SELECT COALESCE(SUM(accepted_qualified_quantity), 0)
+                        FROM goods_acceptances
+                        WHERE shipment_batch_id = ?
+                        """,
+                Integer.class, shipmentBatchId);
+        return total == null ? 0 : total;
+    }
+
     public int acceptedTotalByLine(long lineId) {
         Integer total = jdbc.queryForObject("""
                         SELECT COALESCE(SUM(accepted_qualified_quantity + defective_quantity), 0)
@@ -338,8 +348,11 @@ public class WarehouseAcceptanceRepository {
                 warehouseId, warehouseId);
     }
 
-    /** 验收产生的不可变库存流水（只读；只返回当前仓库由验收写入的流水，不含期初背景库存）。 */
-    public List<InventoryMovementRow> findAcceptanceMovementsByWarehouse(String warehouseId) {
+    /**
+     * 当前仓库由验收与上架产生的不可变库存流水（只读；不含期初背景库存）。
+     * 验收写入待上架/残次入桶流水，上架另写待上架转出与可卖转入两条流水。
+     */
+    public List<InventoryMovementRow> findInventoryMovementsByWarehouse(String warehouseId) {
         return jdbc.query("""
                         SELECT m.movement_id, m.occurred_at, m.sku_code, m.warehouse_id, m.bucket_code,
                                m.quantity_delta, m.reason_code, m.related_object_type, m.related_object_id,
@@ -347,7 +360,8 @@ public class WarehouseAcceptanceRepository {
                         FROM inventory_movements m
                         LEFT JOIN demo_operators d ON d.operator_id = m.operator_id
                         WHERE m.warehouse_id = ?
-                          AND m.reason_code IN ('GOODS_ACCEPTED_QUALIFIED', 'GOODS_ACCEPTED_DEFECTIVE')
+                          AND m.reason_code IN ('GOODS_ACCEPTED_QUALIFIED', 'GOODS_ACCEPTED_DEFECTIVE',
+                                                'GOODS_LISTED_OUT_OF_PENDING', 'GOODS_LISTED_SELLABLE')
                         ORDER BY m.movement_id ASC
                         """,
                 (rs, rowNum) -> new InventoryMovementRow(
