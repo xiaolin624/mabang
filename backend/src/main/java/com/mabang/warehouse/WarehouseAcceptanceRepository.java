@@ -258,6 +258,20 @@ public class WarehouseAcceptanceRepository {
         return total == null ? 0 : total;
     }
 
+    /**
+     * 待处理（PENDING）未发（SHORT）差异预占数量：这些数量仍属于未发余量，尚未取消，不是已取消未发。
+     * 同一采购行多次创建 PENDING SHORT 的累计数量不得超过未发余量；可创建/可继续发货余量 = 未发余量 - 本值。
+     */
+    public int pendingShortQuantityByLine(long lineId) {
+        Integer total = jdbc.queryForObject("""
+                        SELECT COALESCE(SUM(quantity), 0)
+                        FROM discrepancy_items
+                        WHERE line_id = ? AND discrepancy_type = 'SHORT' AND status = 'PENDING'
+                        """,
+                Integer.class, lineId);
+        return total == null ? 0 : total;
+    }
+
     public int processedShortQuantityByOrder(String purchaseOrderId) {
         Integer total = jdbc.queryForObject("""
                         SELECT COALESCE(SUM(quantity), 0)

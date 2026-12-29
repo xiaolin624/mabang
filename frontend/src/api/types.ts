@@ -898,6 +898,7 @@ export interface PurchaseOrderLine {
   replenishment: PurchaseOrderReplenishmentContext | null;
   allocations: PurchaseOrderAllocation[];
   shipmentSummary: PurchaseOrderShipmentSummary;
+  shortReservation: PurchaseOrderShortReservation;
   shipmentBatches: PurchaseOrderShipmentBatch[];
   quantityChain: PurchaseOrderQuantityChain;
   notes: Record<string, string>;
@@ -923,6 +924,7 @@ export interface PurchaseOrderDetail {
   fulfillmentBoundary: PurchaseOrderFulfillmentBoundary;
   shipmentBatches: PurchaseOrderShipmentBatch[];
   shipmentSummary: PurchaseOrderShipmentSummary;
+  shortReservation: PurchaseOrderShortReservation;
   acceptedCost: string;
   acceptedCostNote: string;
   acceptedCostLines: PurchaseOrderAcceptedCostLine[];
@@ -1062,6 +1064,18 @@ export interface PurchaseOrderShipmentSummary {
   receivedNotAcceptedQuantity: number;
   dataSource: string;
   dataSourceLabel: string;
+  note: string;
+}
+
+/**
+ * T11 修复：未发（SHORT）差异待处理预占口径。
+ * pendingShortQuantity 是未发余量中被 PENDING SHORT 预占的数量，尚未取消，不是已取消未发；
+ * 可创建未发差异余量/可继续声明发货余量 = max(0, 未发余量 - 待处理 SHORT 预占)，发货还受各仓仓配余量限制。
+ */
+export interface PurchaseOrderShortReservation {
+  pendingShortQuantity: number;
+  availableToCreateShortQuantity: number;
+  availableToShipQuantity: number;
   note: string;
 }
 

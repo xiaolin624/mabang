@@ -65,12 +65,17 @@ export function ShipmentBatchesPanel({
     }
   }, [selectedLine, warehouseId]);
 
+  const pendingShortOnLine = selectedLine?.shortReservation.pendingShortQuantity ?? 0;
+  const availableToShipOnLine = selectedLine?.shortReservation.availableToShipQuantity ?? 0;
+  const lineBlockedByShortReservation = selectedLine !== null
+    && selectedLine.shipmentSummary.unshippedRemainingQuantity > 0
+    && availableToShipOnLine <= 0;
   const shipmentAllowed = order.fulfillmentBoundary.shipmentAllowed && !order.closed;
-  const canOperate = canCreateShipment && shipmentAllowed;
+  const canOperate = canCreateShipment && shipmentAllowed && selectedLine !== null && availableToShipOnLine > 0;
   const shipLimit = selectedLine && selectedAllocation
     ? Math.min(
       selectedAllocation.shippableRemainingQuantity,
-      selectedLine.shipmentSummary.unshippedRemainingQuantity,
+      availableToShipOnLine,
     )
     : 0;
 
@@ -235,7 +240,18 @@ export function ShipmentBatchesPanel({
                 ? '尚未模拟下单：采购单没有 1688 平台订单，未视为已支付，当前不能创建模拟发货批次。请先执行「模拟下单」与「订单拉取」。'
                 : order.platformOrder.status !== 'PAID'
                   ? '模拟平台订单待拉取，尚未视为已支付，当前不能创建模拟发货批次。请先完成「订单拉取」。'
-                  : `当前未发余量为 ${order.shipmentSummary.unshippedRemainingQuantity} 个，不能继续创建模拟发货批次。`}
+                  : order.shortReservation.pendingShortQuantity > 0
+                    ? `当前未发余量 ${order.shipmentSummary.unshippedRemainingQuantity} 个中，有 ${order.shortReservation.pendingShortQuantity} 个已被待处理（PENDING）未发差异预占（尚未取消，不是已取消未发），可继续发货余量 ${order.shortReservation.availableToShipQuantity} 个，不能继续创建模拟发货批次；请先由采购处理待处理未发差异（退款、不补发）。`
+                    : `当前未发余量为 ${order.shipmentSummary.unshippedRemainingQuantity} 个，不能继续创建模拟发货批次。`}
+          </span>
+        </div>
+      )}
+
+      {canCreateShipment && shipmentAllowed && lineBlockedByShortReservation && selectedLine && (
+        <div className="readonly-notice po-shipment-state-note" role="note" aria-label="发货状态提示">
+          <LockOutlined />
+          <span>
+            该采购行未发余量 {selectedLine.shipmentSummary.unshippedRemainingQuantity} 个已被待处理（PENDING）未发差异预占 {pendingShortOnLine} 个（尚未取消，不是已取消未发），可继续发货余量 0 个，不能创建模拟发货批次；请先由采购处理待处理未发差异（退款、不补发）。
           </span>
         </div>
       )}
@@ -252,6 +268,14 @@ export function ShipmentBatchesPanel({
         <div role="listitem" className="po-shipment-summary-item">
           <span>未发余量</span>
           <strong>{order.shipmentSummary.unshippedRemainingQuantity} 个</strong>
+        </div>
+        <div role="listitem" className="po-shipment-summary-item">
+          <span>待处理 SHORT 预占（PENDING，尚未取消）</span>
+          <strong>{order.shortReservation.pendingShortQuantity} 个</strong>
+        </div>
+        <div role="listitem" className="po-shipment-summary-item">
+          <span>可继续发货余量（扣除待处理 SHORT 预占）</span>
+          <strong>{order.shortReservation.availableToShipQuantity} 个</strong>
         </div>
         <div role="listitem" className="po-shipment-summary-item">
           <span>仓库实收</span>
@@ -344,7 +368,7 @@ export function ShipmentBatchesPanel({
           </Button>
           <span className="mini-note" aria-label="本次发货上限提示">
             {canOperate && selectedLine && selectedAllocation
-              ? `当前可选 ${selectedAllocation.warehouseName}：该仓仓配余量 ${selectedAllocation.shippableRemainingQuantity} 个，本采购行未发余量 ${selectedLine.shipmentSummary.unshippedRemainingQuantity} 个，本次最多可发 ${shipLimit} 个；超量请求由服务端拒绝。`
+              ? `当前可选 ${selectedAllocation.warehouseName}：该仓仓配余量 ${selectedAllocation.shippableRemainingQuantity} 个，本采购行未发余量 ${selectedLine.shipmentSummary.unshippedRemainingQuantity} 个，其中待处理（PENDING）未发差异预占 ${pendingShortOnLine} 个（尚未取消，不是已取消未发），可继续发货余量 ${availableToShipOnLine} 个，本次最多可发 ${shipLimit} 个；超量请求由服务端拒绝。`
               : '只有已完成订单拉取（模拟视为已支付）的采购单可由采购创建模拟发货批次。'}
           </span>
         </div>

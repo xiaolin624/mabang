@@ -171,6 +171,18 @@ public final class PurchaseOrderDtos {
             String note) {
     }
 
+    /**
+     * 未发差异（SHORT）待处理预占口径：pendingShortQuantity 是未发余量中被 PENDING SHORT 预占的数量，
+     * 尚未取消，不是已取消未发；可创建未发差异余量/可继续声明发货余量 = max(0, 未发余量 - 待处理 SHORT 预占)。
+     * 发货还受各仓仓配余量限制。
+     */
+    public record ShortReservationView(
+            int pendingShortQuantity,
+            int availableToCreateShortQuantity,
+            int availableToShipQuantity,
+            String note) {
+    }
+
     /** 模拟发货结果：返回最新采购单详情、本次批次与审计事件。 */
     public record ShipmentActionResult(
             PurchaseOrderDetailView purchaseOrder,
@@ -318,6 +330,7 @@ public final class PurchaseOrderDtos {
             ReplenishmentContextView replenishment,
             List<AllocationView> allocations,
             ShipmentSummaryView shipmentSummary,
+            ShortReservationView shortReservation,
             List<ShipmentBatchView> shipmentBatches,
             QuantityChainView quantityChain,
             Map<String, String> notes) {
@@ -343,6 +356,7 @@ public final class PurchaseOrderDtos {
             FulfillmentBoundaryView fulfillmentBoundary,
             List<ShipmentBatchView> shipmentBatches,
             ShipmentSummaryView shipmentSummary,
+            ShortReservationView shortReservation,
             String acceptedCost,
             String acceptedCostNote,
             List<AcceptedCostLineView> acceptedCostLines,
