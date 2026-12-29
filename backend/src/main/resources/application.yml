@@ -52,3 +52,10 @@ mabang:
   clock:
     # 留空时使用 Asia/Shanghai 当前时刻；仅测试/演示可用 ISO 日期固定“最近 7 个完整日”窗口。
     fixed-date: ${MABANG_DEMO_FIXED_DATE:}
+  sourcing:
+    # T3 供应商推荐权重（0..100，总和必须大于 0）。只影响建议排序，不改变真实 1688 快照字段。
+    weights:
+      price: ${MABANG_SOURCING_WEIGHT_PRICE:40}
+      lead-time: ${MABANG_SOURCING_WEIGHT_LEAD_TIME:25}
+      quality: ${MABANG_SOURCING_WEIGHT_QUALITY:25}
+      platform-years: ${MABANG_SOURCING_WEIGHT_PLATFORM_YEARS:10}

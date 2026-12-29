@@ -9,6 +9,7 @@ import {
   ExperimentOutlined,
   ExportOutlined,
   InfoCircleOutlined,
+  PlusOutlined,
   ReloadOutlined,
   SafetyCertificateOutlined,
   ShopOutlined,
@@ -21,7 +22,10 @@ import type {
   AiSearchResult,
   AiSkuCandidate,
   AiStatus,
+  Offer,
+  SkuCreationResult,
 } from '../api/types';
+import { CreateSkuFromOfferModal } from '../components/CreateSkuFromOfferModal';
 import { DataSourceTag } from '../components/DataSourceTag';
 import { ProductImage } from '../components/ProductImage';
 import { useOperator } from '../context/OperatorContext';
@@ -64,6 +68,8 @@ export default function AiImageSearchPage() {
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [result, setResult] = useState<AiSearchResult | null>(null);
   const [searchError, setSearchError] = useState<ApiRequestError | null>(null);
+  const [createOffer, setCreateOffer] = useState<Offer | null>(null);
+  const [createdSku, setCreatedSku] = useState<SkuCreationResult | null>(null);
   const requestSeq = useRef(0);
 
   useEffect(() => {
@@ -97,6 +103,8 @@ export default function AiImageSearchPage() {
     setPhaseText('等待上传图片');
     setSelectedFileName(null);
     setPreviewFile(null);
+    setCreateOffer(null);
+    setCreatedSku(null);
   }, [me?.operator.id]);
 
   useEffect(() => {
@@ -303,6 +311,23 @@ export default function AiImageSearchPage() {
             </a>
             <span className="offer-id mono">平台商品 ID {offer.offerId}</span>
           </div>
+          {result && !result.reliableMatch && (
+            <div className="ai-offer-create" aria-label={`从真实货源创建内部 SKU 入口 ${offer.offerId}`}>
+              <Button
+                icon={<PlusOutlined />}
+                disabled={!canSearch}
+                onClick={() => {
+                  setCreatedSku(null);
+                  setCreateOffer(offer);
+                }}
+              >
+                从此真实货源创建新的内部 SKU
+              </Button>
+              <span className="mini-note">
+                无可靠内部匹配时，由采购人工核对并建档绑定；不由 AI 自动完成，不创建采购单，不修改库存或财务。
+              </span>
+            </div>
+          )}
         </div>
         <div className="ai-card-score">
           <span className="ai-score-label">余弦相似分</span>
@@ -416,7 +441,7 @@ export default function AiImageSearchPage() {
             <div className="ai-upload-notes">
               <InfoCircleOutlined />
               <span>
-                上传与检索是只读的 AI 建议动作：不会创建内部 SKU、采购单，不会修改库存或财务；候选必须由人工核对，确认与建档留给 T3。
+                上传与检索是只读的 AI 建议动作：不会创建内部 SKU、采购单，不会修改库存或财务；候选必须由人工核对。未可靠匹配时，可在下方候选卡片由采购人工点击从真实货源创建内部 SKU。
               </span>
             </div>
           </div>
@@ -557,6 +582,28 @@ export default function AiImageSearchPage() {
 
       {result && (
         <div className="ai-results">
+          {createdSku && (
+            <Alert
+              className="ai-created-alert"
+              type="success"
+              showIcon
+              message={`已人工创建内部 SKU ${createdSku.skuCode}`}
+              description={
+                <div className="create-sku-links">
+                  <span>{createdSku.message}</span>
+                  <Link to={`/catalog/skus/${encodeURIComponent(createdSku.skuCode)}`} className="text-link">
+                    查看新内部 SKU <ArrowRightOutlined />
+                  </Link>
+                  <Link
+                    to={`/sourcing?sku=${encodeURIComponent(createdSku.skuCode)}`}
+                    className="text-link"
+                  >
+                    查看供应商比较与确认货源 <ArrowRightOutlined />
+                  </Link>
+                </div>
+              }
+            />
+          )}
           <section
             className={`panel ai-banner-panel ${result.reliableMatch ? 'ok' : 'warn'}`}
             aria-label="匹配可靠性"
@@ -639,6 +686,12 @@ export default function AiImageSearchPage() {
                   本次上传与检索未创建内部 SKU、采购单，也未修改库存或财务；确认内部 SKU、绑定货源与建档动作由 T3
                   提供。请人工核对候选的相似分、pHash 辅助证据、真实来源链接、价格与起订量口径。
                 </p>
+                {!result.reliableMatch && (
+                  <p className="ai-create-hint" role="note">
+                    <WarningOutlined /> 未可靠匹配：不可视为确定内部 SKU。可在下方真实 1688 货源候选中，由采购人工点击
+                    「从此真实货源创建新的内部 SKU」建档并绑定，系统不会自动创建或自动确认。
+                  </p>
+                )}
                 <Link to="/catalog" className="text-link">
                   候选不足？到商品与货源人工浏览 <ArrowRightOutlined />
                 </Link>
@@ -701,6 +754,16 @@ export default function AiImageSearchPage() {
           ))}
         </ul>
       </section>
+
+      {createOffer && operatorId && (
+        <CreateSkuFromOfferModal
+          open={createOffer !== null}
+          offer={createOffer}
+          operatorId={operatorId}
+          onCancel={() => setCreateOffer(null)}
+          onCreated={(created) => setCreatedSku(created)}
+        />
+      )}
     </div>
   );
 }

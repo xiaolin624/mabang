@@ -1,16 +1,20 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { Breadcrumb, Button } from 'antd';
+import { Alert, Breadcrumb, Button } from 'antd';
 import {
   ArrowLeftOutlined,
+  ArrowRightOutlined,
   ExportOutlined,
   FileSearchOutlined,
   InfoCircleOutlined,
+  LockOutlined,
+  PlusOutlined,
   ShopOutlined,
   WarningOutlined,
 } from '@ant-design/icons';
 import { apiGet, asApiError, type ApiRequestError } from '../api/client';
-import type { OfferDetail } from '../api/types';
+import type { OfferDetail, SkuCreationResult } from '../api/types';
+import { CreateSkuFromOfferModal } from '../components/CreateSkuFromOfferModal';
 import { DataSourceTag } from '../components/DataSourceTag';
 import { ErrorBlock, LoadingBlock } from '../components/PageStates';
 import { ProductImage } from '../components/ProductImage';
@@ -22,10 +26,12 @@ import { formatDateTime } from '../utils/format';
  */
 export default function OfferDetailPage() {
   const { offerId } = useParams<{ offerId: string }>();
-  const { operatorId } = useOperator();
+  const { me, operatorId } = useOperator();
   const [detail, setDetail] = useState<OfferDetail | null>(null);
   const [error, setError] = useState<ApiRequestError | null>(null);
   const [reloadTick, setReloadTick] = useState(0);
+  const [createOpen, setCreateOpen] = useState(false);
+  const [createdSku, setCreatedSku] = useState<SkuCreationResult | null>(null);
 
   useEffect(() => {
     if (!operatorId || !offerId) {
@@ -83,6 +89,7 @@ export default function OfferDetailPage() {
   }
 
   const { offer, snapshot } = detail;
+  const canCreateSku = me?.permissions.includes('SKU_CREATE_FROM_OFFER') === true;
 
   return (
     <div className="page">
@@ -226,6 +233,54 @@ export default function OfferDetailPage() {
         </section>
       </div>
 
+      <section className="panel create-sku-entry-panel" aria-label="从真实货源创建内部 SKU">
+        <div className="create-sku-entry-main">
+          <div className="create-sku-entry-copy">
+            <h2 className="panel-title"><PlusOutlined /> 从这条真实 1688 货源创建内部 SKU</h2>
+            <p className="panel-hint">
+              没有可靠内部 SKU 匹配时，采购可人工从此真实货源创建新的内部 SKU 并绑定为主货源；
+              原货源的标题、来源链接、图片、价格、起订量与供应商完整保留，不修改原始货源，也不由 AI 自动完成。
+            </p>
+          </div>
+          <Button
+            type="primary"
+            icon={<PlusOutlined />}
+            disabled={!canCreateSku}
+            onClick={() => setCreateOpen(true)}
+          >
+            从此真实货源创建新的内部 SKU
+          </Button>
+        </div>
+        {!canCreateSku && (
+          <div className="readonly-notice" role="note" aria-label="只读或无权提示">
+            <LockOutlined />
+            <span>
+              只有采购可以从此货源创建内部 SKU；当前角色「{me?.roleLabel}」
+              {me?.readOnly ? '为只读角色，' : ''}无权操作。
+            </span>
+          </div>
+        )}
+        {createdSku && (
+          <Alert
+            className="create-sku-created-alert"
+            type="success"
+            showIcon
+            message={`已创建内部 SKU ${createdSku.skuCode}`}
+            description={
+              <div className="create-sku-links">
+                <span>{createdSku.message}</span>
+                <Link to={`/catalog/skus/${encodeURIComponent(createdSku.skuCode)}`} className="text-link">
+                  查看新内部 SKU <ArrowRightOutlined />
+                </Link>
+                <Link to={`/sourcing?sku=${encodeURIComponent(createdSku.skuCode)}`} className="text-link">
+                  查看供应商比较与确认货源 <ArrowRightOutlined />
+                </Link>
+              </div>
+            }
+          />
+        )}
+      </section>
+
       <div className="evidence-grid">
         <section className="panel evidence-card">
           <div className="panel-head">
@@ -289,6 +344,14 @@ export default function OfferDetailPage() {
           </div>
         </section>
       </div>
+
+      <CreateSkuFromOfferModal
+        open={createOpen}
+        offer={offer}
+        operatorId={operatorId}
+        onCancel={() => setCreateOpen(false)}
+        onCreated={(result) => setCreatedSku(result)}
+      />
     </div>
   );
 }

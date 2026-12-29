@@ -14,6 +14,8 @@ public final class DataSourceKinds {
     public static final String INTERNAL_SIMULATION = "INTERNAL_SIMULATION";
     public static final String SIMULATED_PLATFORM_ACTION = "SIMULATED_PLATFORM_ACTION";
     public static final String AI_SUGGESTION = "AI_SUGGESTION";
+    /** 采购人工确认（T3 货源确认/建档审计；不属于五类数据来源图例，单独作为决策来源标识）。 */
+    public static final String PURCHASER_DECISION = "PURCHASER_DECISION";
 
     public static final String LABEL_REAL_1688_SNAPSHOT = "真实 1688 快照";
     public static final String LABEL_INTERNAL_CATALOG = "内部目录主数据";
@@ -28,6 +30,7 @@ public final class DataSourceKinds {
             case INTERNAL_SIMULATION -> "内部模拟数据";
             case SIMULATED_PLATFORM_ACTION -> "模拟平台动作";
             case AI_SUGGESTION -> "AI 建议";
+            case PURCHASER_DECISION -> "采购人工确认";
             default -> key;
         };
     }

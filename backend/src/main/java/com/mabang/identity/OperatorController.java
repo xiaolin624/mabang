@@ -55,10 +55,13 @@ public class OperatorController {
         body.put("roleLabel", operator.role().getLabel());
         body.put("readOnly", operator.readOnly());
         List<String> permissions = new ArrayList<>(List.of(
-                "CATALOG_VIEW", "AUDIT_VIEW", "STORE_VIEW", "REPLENISHMENT_VIEW"));
+                "CATALOG_VIEW", "AUDIT_VIEW", "STORE_VIEW", "REPLENISHMENT_VIEW", "SOURCING_VIEW"));
         if (operator.role() == Role.PURCHASER) {
             permissions.add("REPLENISHMENT_OVERRIDE");
             permissions.add("AI_IMAGE_SEARCH");
+            permissions.add("SOURCE_CONFIRM");
+            permissions.add("OFFER_BIND");
+            permissions.add("SKU_CREATE_FROM_OFFER");
         }
         body.put("permissions", permissions);
         body.put("roleSource", "SERVER_DERIVED_FROM_OPERATOR");

@@ -6,6 +6,7 @@ import {
   CalculatorOutlined,
   LockOutlined,
   ShopOutlined,
+  SwapOutlined,
 } from '@ant-design/icons';
 import { Button, Spin } from 'antd';
 import { useOperator } from '../context/OperatorContext';
@@ -117,6 +118,13 @@ export function AppShell() {
           >
             <CameraOutlined />
             <span>AI 以图找货</span>
+          </NavLink>
+          <NavLink
+            to="/sourcing"
+            className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}
+          >
+            <SwapOutlined />
+            <span>供应商比较</span>
           </NavLink>
           <NavLink
             to="/replenishment"
