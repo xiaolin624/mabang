@@ -252,7 +252,8 @@ export default function CatalogPage() {
           <div className="page-eyebrow">商品与货源 · T1</div>
           <h1 className="page-title">真实货源目录</h1>
           <p className="page-subtitle">
-            由 120 条真实 1688 货源形成的 117 个内部 SKU。价格、起订量与采集证据来自仓库内的本地快照；
+            由 {counts?.offers ?? '—'} 条真实 1688 货源形成的 {counts?.internalSkus ?? '—'} 个内部 SKU。
+            价格、起订量与采集证据来自仓库内的本地快照；
             分类为本系统内部整理字段，不冒充 1688 分类。
           </p>
         </div>
@@ -272,7 +273,9 @@ export default function CatalogPage() {
         <div className="metric">
           <div className="metric-label">真实 1688 货源</div>
           <div className="metric-value ok">{counts?.offers ?? '—'}</div>
-          <div className="metric-sub">2026-12-29 采集 · 列表展示口径</div>
+          <div className="metric-sub">
+            {summary ? `${formatDateTime(summary.snapshot.capturedAt)} 采集 · 列表展示口径` : '列表展示口径'}
+          </div>
         </div>
         <div className="metric">
           <div className="metric-label">内部 SKU</div>
@@ -292,7 +295,7 @@ export default function CatalogPage() {
           </div>
           <div className="metric-sub">
             {counts && counts.missingImages > 0
-              ? `${counts.missingImages} 张源图 CDN 返回 404，页面明确标注未缓存`
+              ? `${counts.missingImages} 张商品图未本地缓存（含刷新后失效），页面明确标注未缓存`
               : '全部真实商品图已缓存到本地'}
           </div>
         </div>

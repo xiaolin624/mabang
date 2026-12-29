@@ -48,7 +48,7 @@ public class CatalogRepository {
             SELECT o.offer_id, o.snapshot_id, o.platform, o.title, o.source_url, o.image_url, o.list_price,
                    o.currency, o.moq_text, o.moq_quantity, o.moq_unit, o.supplier_years_on_platform,
                    o.service_tags_json, o.channel_keyword, o.channel_url, o.captured_at, o.raw_file,
-                   o.raw_sha256, o.extraction, o.data_source,
+                   o.raw_sha256, o.extraction, o.data_source, o.active_for_new_purchase, o.image_cache_stale,
                    sup.name AS supplier_name,
                    b.sku_code, s.name AS sku_name, s.category AS sku_category,
                    s.is_main_sku AS sku_is_main, b.is_primary AS binding_primary
@@ -78,9 +78,10 @@ public class CatalogRepository {
     // ---------------------------------------------------------------- snapshot & sources
 
     public SnapshotView findSnapshot() {
+        String snapshotId = findCurrentSnapshotId();
         return jdbc.queryForObject(
                 "SELECT snapshot_id, platform, source_kind, captured_at, offer_count, caveats_json, data_source "
-                        + "FROM snapshots ORDER BY captured_at DESC LIMIT 1",
+                        + "FROM snapshots WHERE snapshot_id = ?",
                 (rs, rowNum) -> new SnapshotView(
                         rs.getString("snapshot_id"),
                         rs.getString("platform"),
@@ -89,13 +90,29 @@ public class CatalogRepository {
                         rs.getInt("offer_count"),
                         parseStringList(rs.getString("caveats_json")),
                         rs.getString("data_source"),
-                        DataSourceKinds.label(rs.getString("data_source"))));
+                        DataSourceKinds.label(rs.getString("data_source"))),
+                snapshotId);
+    }
+
+    /**
+     * 当前快照：最近一次成功导入的快照版本（基线种子在 V341 中记为第一条导入记录）。
+     * 这样即使导入文件的采集时间早于基线，也不会被 captured_at 排序遮住。
+     */
+    private String findCurrentSnapshotId() {
+        List<String> imported = jdbc.queryForList(
+                "SELECT snapshot_id FROM snapshot_imports ORDER BY import_id DESC LIMIT 1", String.class);
+        if (!imported.isEmpty()) {
+            return imported.get(0);
+        }
+        List<String> baseline = jdbc.queryForList(
+                "SELECT snapshot_id FROM snapshots ORDER BY captured_at DESC LIMIT 1", String.class);
+        return baseline.isEmpty() ? "1688-public-seo-2026-12-29" : baseline.get(0);
     }
 
     public List<SourceView> findSources() {
         return jdbc.query(
                 "SELECT source_file, sha256, channel_keyword, channel_url, captured_at, card_count, parsed_count, "
-                        + "duplicate_count, note FROM snapshot_sources ORDER BY source_file",
+                        + "duplicate_count, note FROM snapshot_sources WHERE snapshot_id = ? ORDER BY source_file",
                 (rs, rowNum) -> new SourceView(
                         rs.getString("source_file"),
                         rs.getString("sha256"),
@@ -106,7 +123,8 @@ public class CatalogRepository {
                         rs.getInt("parsed_count"),
                         rs.getInt("duplicate_count"),
                         rs.getString("note"),
-                        DataSourceKinds.REAL_1688_SNAPSHOT));
+                        DataSourceKinds.REAL_1688_SNAPSHOT),
+                findCurrentSnapshotId());
     }
 
     // ---------------------------------------------------------------- summary counts / facets
@@ -146,8 +164,17 @@ public class CatalogRepository {
         return jdbc.queryForList("SELECT offer_id FROM offers ORDER BY display_order", String.class);
     }
 
+    /**
+     * 可用于 AI 图片索引的货源：排除刷新后图片 URL 变化、本地缓存仍为旧图的货源（image_cache_stale）。
+     * 是否真的已有本地图片文件仍由 ImageCache 判断；新增但未缓存图片的货源不会被伪造或替代。
+     */
+    public List<String> findOfferIdsWithUsableImage() {
+        return jdbc.queryForList(
+                "SELECT offer_id FROM offers WHERE image_cache_stale = FALSE ORDER BY display_order", String.class);
+    }
+
     public int countCachedImages() {
-        return (int) findOfferIds().stream().filter(imageCache::isCached).count();
+        return (int) findOfferIdsWithUsableImage().stream().filter(imageCache::isCached).count();
     }
 
     public List<Map<String, Object>> categoryFacets() {
@@ -322,6 +349,8 @@ public class CatalogRepository {
             String offerId = rs.getString("offer_id");
             BigDecimal price = rs.getBigDecimal("list_price");
             String listPrice = price == null ? null : price.setScale(2, RoundingMode.HALF_UP).toPlainString();
+            boolean imageCacheStale = rs.getBoolean("image_cache_stale");
+            boolean imageCached = imageCache.isCached(offerId) && !imageCacheStale;
 
             Integer moqQuantity = rs.getObject("moq_quantity") == null ? null : rs.getInt("moq_quantity");
             String moqText = rs.getString("moq_text");
@@ -356,7 +385,7 @@ public class CatalogRepository {
                     rs.getString("source_url"),
                     imageCache.imagePath(offerId),
                     rs.getString("image_url"),
-                    imageCache.isCached(offerId),
+                    imageCached,
                     listPrice,
                     rs.getString("currency"),
                     "LIST_PRICE",
@@ -382,7 +411,8 @@ public class CatalogRepository {
                     rs.getString("sku_name"),
                     rs.getString("sku_category"),
                     rs.getBoolean("sku_is_main"),
-                    rs.getBoolean("binding_primary"));
+                    rs.getBoolean("binding_primary"),
+                    rs.getBoolean("active_for_new_purchase"));
         };
     }
 

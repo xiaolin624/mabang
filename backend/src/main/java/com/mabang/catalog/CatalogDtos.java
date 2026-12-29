@@ -53,7 +53,8 @@ public final class CatalogDtos {
             String skuName,
             String skuCategory,
             boolean skuIsMain,
-            boolean bindingPrimary) {
+            boolean bindingPrimary,
+            boolean activeForNewPurchase) {
     }
 
     public record SkuListItem(

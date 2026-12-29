@@ -38,6 +38,17 @@ public class AuditRepository {
 
     public long insert(DemoOperator operator, String action, String objectType, String objectId,
                        String summary, Map<String, Object> details, String source) {
+        return insert(operator.id(), operator.name(), operator.role().name(), action, objectType, objectId,
+                summary, details, source);
+    }
+
+    /**
+     * 以非业务角色身份记录审计事件（如演示/运维导入）。roleCode 不做业务角色推断，原样记录，
+     * 不向 demo_operators 新增第六个业务角色。
+     */
+    public long insert(String operatorId, String operatorName, String roleCode, String action,
+                       String objectType, String objectId, String summary, Map<String, Object> details,
+                       String source) {
         OffsetDateTime occurredAt = OffsetDateTime.now(TimeSupport.SHANGHAI).truncatedTo(ChronoUnit.MILLIS);
         String detailsJson;
         try {
@@ -54,9 +65,9 @@ public class AuditRepository {
                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """, Statement.RETURN_GENERATED_KEYS);
             statement.setObject(1, occurredAt);
-            statement.setString(2, operator.id());
-            statement.setString(3, operator.name());
-            statement.setString(4, operator.role().name());
+            statement.setString(2, operatorId);
+            statement.setString(3, operatorName);
+            statement.setString(4, roleCode);
             statement.setString(5, action);
             statement.setString(6, objectType);
             statement.setString(7, objectId);
@@ -91,10 +102,14 @@ public class AuditRepository {
     private AuditEventView map(ResultSet rs) throws SQLException {
         String roleCode = rs.getString("role_code");
         String roleLabel;
-        try {
-            roleLabel = Role.fromCode(roleCode).getLabel();
-        } catch (RuntimeException error) {
-            roleLabel = roleCode;
+        if ("DEMO_OPS".equals(roleCode)) {
+            roleLabel = "演示运维（非业务角色）";
+        } else {
+            try {
+                roleLabel = Role.fromCode(roleCode).getLabel();
+            } catch (RuntimeException error) {
+                roleLabel = roleCode;
+            }
         }
         OffsetDateTime occurredAt = rs.getObject("occurred_at", OffsetDateTime.class);
         String occurredAtIso = occurredAt == null

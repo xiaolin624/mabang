@@ -115,6 +115,11 @@ public class AiRepository {
                 args);
     }
 
+    /** 使本地 AI 索引失效：下次检索按当前货源集合与图片重新计算；不触碰任何业务表。 */
+    public void deleteAllIndex() {
+        jdbc.update("DELETE FROM ai_index_state");
+    }
+
     private static StateRow mapState(java.sql.ResultSet rs) throws java.sql.SQLException {
         return new StateRow(
                 rs.getString("fingerprint"),
