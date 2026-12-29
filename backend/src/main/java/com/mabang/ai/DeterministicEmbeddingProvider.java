@@ -5,6 +5,7 @@ import org.springframework.core.io.ClassPathResource;
 import java.awt.image.BufferedImage;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * 业务 API 与浏览器测试专用的确定性 AI 替身：不加载任何真实模型，只提供固定图片向量。
@@ -15,6 +16,19 @@ public class DeterministicEmbeddingProvider implements ImageEmbeddingProvider {
     public static final String PROVIDER = "DETERMINISTIC_STANDIN";
     public static final int DIMENSION = 16;
     private static final String PREPROCESS_VERSION = "deterministic-standin-v1";
+
+    /**
+     * 真实主杯图在 data/ai-eval/queries/ 下的四个派生查询图（中心裁剪、压缩、轻微旋转、亮度变化）
+     * 的 SHA-256。它们与主图原图一起构成主 SKU 的正向查询集合；仅测试/浏览器使用的确定性替身
+     * 需要让 T15 浏览器主线能够上传真实杯子的派生照片并得到稳定的主 SKU/主货源候选。
+     * 真实模型质量仍由 scripts/ai-quality-eval.mjs 单独评测，不使用本替身。
+     */
+    private static final Set<String> MAIN_SKU_QUERY_SHA256 = Set.of(
+            "75395f4ce277fb019a94b2db3d9885272b05d68c07d87a4137ed41a6ec762397", // pos-crop
+            "607db17ae9b03f782728b06781bb47670feb135c857a9251f8955dec02cc5370", // pos-compress
+            "2775d1bd915f5eed9b075dd04162472b3e4905b2b5b1189aa4a7590c69908f26", // pos-rotate
+            "11d114a6e2b5e942ece2f303091643c72529abb2969563788887e71ad3226f6d"  // pos-bright
+    );
 
     private static final Map<String, Double> MAIN_OFFER_SCORES = new LinkedHashMap<>();
 
@@ -64,8 +78,10 @@ public class DeterministicEmbeddingProvider implements ImageEmbeddingProvider {
     @Override
     public float[] embedQuery(BufferedImage image, String imageSha256) {
         float[] vector = new float[DIMENSION];
-        if (mainImageSha256 != null && mainImageSha256.equals(imageSha256)) {
-            // 主杯子主图：固定指向 e0，使主 SKU 的主货源为 1.0、其他同 SKU 货源 0.91–0.96。
+        if ((mainImageSha256 != null && mainImageSha256.equals(imageSha256))
+                || MAIN_SKU_QUERY_SHA256.contains(imageSha256)) {
+            // 主杯子主图及其已记录的派生查询图：固定指向 e0，
+            // 使主 SKU 的主货源为 1.0、其他同 SKU 货源 0.91–0.96。
             vector[0] = 1.0f;
         } else {
             // 其他任何有效图片：固定低相似向量，所有候选都低于 0.90 阈值，用于验证“未可靠匹配”。

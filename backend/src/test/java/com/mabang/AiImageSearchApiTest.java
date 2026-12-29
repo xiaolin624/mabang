@@ -10,6 +10,8 @@ import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.nio.ByteBuffer;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.zip.CRC32;
@@ -158,6 +160,45 @@ class AiImageSearchApiTest extends ApiTestSupport {
             assertThat(offer.path("evidence").path("phash").asText()).matches("[0-9a-f]{16}");
             assertThat(offer.path("evidence").path("phashDistance").asInt()).isBetween(0, 64);
         }
+    }
+
+    @Test
+    void derived_real_cup_photo_is_a_stable_positive_query_for_the_deterministic_browser_standin() throws Exception {
+        // T15 浏览器主线上传真实主杯图的派生照片（中心 70% 裁剪，data/ai-eval/queries/pos-crop.jpg）。
+        // 确定性替身只用于测试/浏览器验证，必须让该派生照片稳定命中主内部 SKU 与主货源，
+        // 这样浏览器主线才能继续人工确认与后续采购流程；真实模型质量仍由独立评测报告验证。
+        byte[] derivedBytes = repoFile("data/ai-eval/queries/pos-crop.jpg");
+
+        ResponseEntity<String> response = postMultipart("/api/ai/image-search", "op-purchaser",
+                "image", "pos-crop.jpg", "image/jpeg", derivedBytes);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        JsonNode body = json(response);
+        assertThat(body.path("model").path("provider").asText()).isEqualTo("DETERMINISTIC_STANDIN");
+        assertThat(body.path("reliableMatch").asBoolean()).isTrue();
+        assertThat(body.path("status").asText()).isEqualTo("RELIABLE_MATCH");
+        assertThat(body.path("skus").get(0).path("skuCode").asText()).isEqualTo("SKU-0001");
+        assertThat(body.path("skus").get(0).path("reliable").asBoolean()).isTrue();
+        assertThat(body.path("offers").get(0).path("offer").path("offerId").asText())
+                .isEqualTo("962583634459");
+        assertThat(body.path("offers").get(0).path("reliable").asBoolean()).isTrue();
+        assertThat(body.path("query").path("sha256").asText())
+                .isEqualTo("75395f4ce277fb019a94b2db3d9885272b05d68c07d87a4137ed41a6ec762397");
+        assertThat(body.path("query").path("format").asText()).isEqualTo("JPEG");
+        assertThat(body.path("query").path("width").asInt()).isEqualTo(1344);
+        assertThat(body.path("query").path("height").asInt()).isEqualTo(1344);
+    }
+
+    private static byte[] repoFile(String relativePath) throws Exception {
+        Path current = Path.of(System.getProperty("user.dir")).toAbsolutePath();
+        for (int depth = 0; depth < 5 && current != null; depth += 1) {
+            Path candidate = current.resolve(relativePath);
+            if (Files.isRegularFile(candidate)) {
+                return Files.readAllBytes(candidate);
+            }
+            current = current.getParent();
+        }
+        throw new AssertionError("找不到仓库文件 " + relativePath);
     }
 
     @Test

@@ -104,3 +104,4 @@ $env:MABANG_AI_MODEL_DIR = 'D:\mabang-model-cache\chinese-clip-vit-base-patch16'
 - 真实模型不可用/校验失败/质量门槛不达标时不回退假匹配；应用报错，评测脚本退出码非零并在报告中标注 FAIL。
 - DINOv2 回退在技术探路中已验证可达标（阈值不同，必须单独校准为 0.85；预处理也不同，不能与 CLIP 索引混用）。T2 主模型 Chinese-CLIP 质量达标，因此本仓库**未启用** DINOv2 回退；若未来添加，必须显式配置模型选择、单独校准阈值并重建对应索引，禁止静默混用。
 - 确定性测试替身：`mabang.ai.provider=deterministic` 仅用于业务 API 与浏览器测试；状态/响应中明确标注 `DETERMINISTIC_STANDIN`、`确定性测试替身（固定图片向量，仅测试/浏览器验证）`，不代表真实模型质量。业务测试与 e2e 配置显式设置该 provider，生产/演示默认仍为 `chinese-clip`。
+- T15 浏览器主线需要上传真实主杯图的派生照片：确定性替身除主图外，还识别 `data/ai-eval/queries/` 中四个已记录正向查询（裁剪/压缩/旋转/亮度）的 SHA-256，并返回同一固定高相似向量（`AiImageSearchApiTest` 有 HTTP 回归）。这只扩展测试替身的固定样本集合，不改变真实 Chinese-CLIP 模型、阈值或质量评测结论。
