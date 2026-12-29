@@ -17,3 +17,7 @@ spring:
         cachecontrol:
           max-age: 0
           cache-public: false
+
+mabang:
+  ai:
+    provider: deterministic

@@ -53,7 +53,11 @@ public class OperatorController {
         body.put("role", operator.role().name());
         body.put("roleLabel", operator.role().getLabel());
         body.put("readOnly", operator.readOnly());
-        body.put("permissions", List.of("CATALOG_VIEW", "AUDIT_VIEW"));
+        List<String> permissions = new java.util.ArrayList<>(List.of("CATALOG_VIEW", "AUDIT_VIEW"));
+        if (operator.role() == Role.PURCHASER) {
+            permissions.add("AI_IMAGE_SEARCH");
+        }
+        body.put("permissions", permissions);
         body.put("roleSource", "SERVER_DERIVED_FROM_OPERATOR");
         return body;
     }

@@ -1,5 +1,5 @@
 import { NavLink, Outlet } from 'react-router-dom';
-import { AuditOutlined, AppstoreOutlined, LockOutlined } from '@ant-design/icons';
+import { AuditOutlined, AppstoreOutlined, CameraOutlined, LockOutlined } from '@ant-design/icons';
 import { Button, Spin } from 'antd';
 import { useOperator } from '../context/OperatorContext';
 
@@ -103,6 +103,13 @@ export function AppShell() {
           >
             <AppstoreOutlined />
             <span>商品与货源</span>
+          </NavLink>
+          <NavLink
+            to="/ai-search"
+            className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}
+          >
+            <CameraOutlined />
+            <span>AI 以图找货</span>
           </NavLink>
           <NavLink
             to="/audit"

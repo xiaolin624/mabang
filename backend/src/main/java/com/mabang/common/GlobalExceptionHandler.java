@@ -8,6 +8,9 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.MultipartException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
@@ -67,6 +70,32 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ApiError> handleMissingParameter(MissingServletRequestParameterException exception,
                                                            HttpServletRequest request) {
         ApiException apiException = ApiException.invalidParameter("缺少必填参数：" + exception.getParameterName() + "。");
+        return ResponseEntity.status(HttpStatus.UNPROCESSABLE_ENTITY)
+                .body(ApiError.of(apiException, request.getRequestURI()));
+    }
+
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<ApiError> handleUploadTooLarge(MaxUploadSizeExceededException exception,
+                                                         HttpServletRequest request) {
+        ApiException apiException = ApiException.input("IMAGE_TOO_LARGE",
+                "上传图片超过大小上限 10 MB，请压缩图片后重试；未读取图片，也未返回任何候选。");
+        return ResponseEntity.status(HttpStatus.UNPROCESSABLE_ENTITY)
+                .body(ApiError.of(apiException, request.getRequestURI()));
+    }
+
+    @ExceptionHandler(MissingServletRequestPartException.class)
+    public ResponseEntity<ApiError> handleMissingPart(MissingServletRequestPartException exception,
+                                                      HttpServletRequest request) {
+        ApiException apiException = ApiException.input("IMAGE_REQUIRED",
+                "请上传一张图片（multipart/form-data 字段名 image）。");
+        return ResponseEntity.status(HttpStatus.UNPROCESSABLE_ENTITY)
+                .body(ApiError.of(apiException, request.getRequestURI()));
+    }
+
+    @ExceptionHandler(MultipartException.class)
+    public ResponseEntity<ApiError> handleMultipart(MultipartException exception, HttpServletRequest request) {
+        ApiException apiException = ApiException.input("INVALID_UPLOAD",
+                "请求必须使用 multipart/form-data 上传图片，字段名为 image。");
         return ResponseEntity.status(HttpStatus.UNPROCESSABLE_ENTITY)
                 .body(ApiError.of(apiException, request.getRequestURI()));
     }

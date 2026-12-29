@@ -10,5 +10,6 @@ public enum ErrorCategory {
     METHOD_NOT_ALLOWED,
     INPUT,
     BUSINESS_STATE,
+    UNAVAILABLE,
     INTERNAL
 }

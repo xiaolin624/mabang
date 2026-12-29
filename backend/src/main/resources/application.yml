@@ -1,5 +1,9 @@
 server:
   port: ${SERVER_PORT:8080}
+  tomcat:
+    # 上传超过 multipart 上限时，吞掉剩余请求体（上限 20MB）以便客户端能收到明确的 422 错误，
+    # 而不是被容器提前断连。
+    max-swallow-size: 20MB
   error:
     include-stacktrace: never
     include-message: never
@@ -25,7 +29,23 @@ spring:
         cachecontrol:
           max-age: 3600
           cache-public: true
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 11MB
 
 mabang:
   version: 0.1.0
   time-zone: Asia/Shanghai
+  ai:
+    # 默认使用真实本地模型（Chinese-CLIP ViT-B/16 量化 ONNX，CPU）。
+    # 测试与浏览器验证使用确定性替身：MABANG_AI_PROVIDER=deterministic。
+    provider: ${MABANG_AI_PROVIDER:chinese-clip}
+    model-dir: ${MABANG_AI_MODEL_DIR:./models/chinese-clip-vit-base-patch16}
+    threshold: ${MABANG_AI_THRESHOLD:0.90}
+    top-k: 5
+    threads: ${MABANG_AI_THREADS:4}
+    max-upload-bytes: 10485760
+    max-image-dimension: 8192
+    max-image-pixels: 24000000
+    phash-near-duplicate-max-distance: 10
