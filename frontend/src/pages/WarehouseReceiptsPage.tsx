@@ -17,6 +17,8 @@ import type {
   WarehouseAcceptanceActionResult,
   WarehouseContext,
   WarehouseContextList,
+  WarehouseListing,
+  WarehouseListingActionResult,
   WarehouseReceiptActionResult,
   WarehouseReceiptBatch,
   WarehouseReceiptWorklist,
@@ -29,10 +31,10 @@ import { formatDateTime } from '../utils/format';
 const CONTEXT_STORAGE_KEY = 'mabang.warehouseContextId';
 
 /**
- * T8/T9 仓库作业页：按当前仓库上下文只展示发往该仓的待收货批次、实收记录与验收记录。
- * 只有仓库角色可以确认实收与录入验收；所有数量、库存桶、已验收成本与禁用原因由服务端数据驱动。
+ * T8/T9/T10 仓库作业页：按当前仓库上下文只展示发往该仓的待收货批次、实收记录、验收记录与上架记录。
+ * 只有仓库角色可以确认实收、录入验收与上架；所有数量、库存桶、已验收成本与禁用原因由服务端数据驱动。
  * 实收只记录「已实收未验收」；验收把未验收量拆成验收合格（待上架）与残次品（并生成待处理破损差异）；
- * 验收不产生可卖库存、不触发店铺恢复、不改变预付款；上架由 T10 交付。
+ * 上架在同一仓库把验收合格待上架转为可卖库存，首次恢复写入店铺库存恢复事件；上架不改变残次品、已验收成本或预付款。
  */
 export default function WarehouseReceiptsPage() {
   const { me, operatorId } = useOperator();
@@ -53,9 +55,15 @@ export default function WarehouseReceiptsPage() {
   const [acceptanceBusy, setAcceptanceBusy] = useState(false);
   const [acceptanceMessage, setAcceptanceMessage] = useState<string | null>(null);
   const [acceptanceError, setAcceptanceError] = useState<ApiRequestError | null>(null);
+  const [selectedListingBatchId, setSelectedListingBatchId] = useState<string>('');
+  const [listingQuantity, setListingQuantity] = useState<number | null>(null);
+  const [listingBusy, setListingBusy] = useState(false);
+  const [listingMessage, setListingMessage] = useState<string | null>(null);
+  const [listingError, setListingError] = useState<ApiRequestError | null>(null);
 
   const canConfirm = me?.permissions.includes('CONFIRM_WAREHOUSE_RECEIPT') === true;
   const canAccept = me?.permissions.includes('CONFIRM_WAREHOUSE_ACCEPTANCE') === true;
+  const canList = me?.permissions.includes('CONFIRM_WAREHOUSE_LISTING') === true;
 
   useEffect(() => {
     if (!operatorId) {
@@ -122,10 +130,14 @@ export default function WarehouseReceiptsPage() {
     setActionError(null);
     setAcceptanceMessage(null);
     setAcceptanceError(null);
+    setListingMessage(null);
+    setListingError(null);
     setSelectedBatchId('');
     setSelectedAcceptanceBatchId('');
+    setSelectedListingBatchId('');
     setQualifiedQuantity(null);
     setDefectiveQuantity(null);
+    setListingQuantity(null);
   }, [operatorId]);
 
   const pendingBatches = useMemo(
@@ -171,6 +183,27 @@ export default function WarehouseReceiptsPage() {
     }
   }, [selectedAcceptanceBatch, selectedAcceptanceBatchId]);
 
+  const pendingListingBatches = useMemo(
+    () => (worklist?.batches ?? []).filter(
+      (batch) => batch.pendingListingQuantity > 0 && !batch.purchaseOrderClosed,
+    ),
+    [worklist],
+  );
+
+  const selectedListingBatch = useMemo(
+    () => pendingListingBatches.find((batch) => batch.shipmentBatchId === selectedListingBatchId)
+      ?? pendingListingBatches[0]
+      ?? null,
+    [pendingListingBatches, selectedListingBatchId],
+  );
+
+  useEffect(() => {
+    if (selectedListingBatch
+      && selectedListingBatch.shipmentBatchId !== selectedListingBatchId) {
+      setSelectedListingBatchId(selectedListingBatch.shipmentBatchId);
+    }
+  }, [selectedListingBatch, selectedListingBatchId]);
+
   function selectContext(nextWarehouseId: string) {
     if (nextWarehouseId === warehouseId) {
       return;
@@ -187,6 +220,10 @@ export default function WarehouseReceiptsPage() {
     setDefectiveQuantity(null);
     setAcceptanceMessage(null);
     setAcceptanceError(null);
+    setSelectedListingBatchId('');
+    setListingQuantity(null);
+    setListingMessage(null);
+    setListingError(null);
     try {
       window.localStorage.setItem(CONTEXT_STORAGE_KEY, nextWarehouseId);
     } catch {
@@ -251,6 +288,35 @@ export default function WarehouseReceiptsPage() {
       setAcceptanceError(asApiError(requestError));
     } finally {
       setAcceptanceBusy(false);
+    }
+  }
+
+  async function recordListing() {
+    if (!operatorId || !worklist || !selectedListingBatch || listingQuantity === null || listingBusy) {
+      return;
+    }
+    setListingBusy(true);
+    setListingError(null);
+    setListingMessage(null);
+    try {
+      const result = await apiPost<WarehouseListingActionResult>(
+        `/api/warehouse/receipt-batches/${encodeURIComponent(selectedListingBatch.shipmentBatchId)}/listings`,
+        operatorId,
+        {
+          warehouseId: worklist.warehouseId,
+          quantity: listingQuantity,
+        },
+      );
+      setWorklist(result.worklist);
+      setListingMessage(result.message);
+      setListingQuantity(null);
+      setSelectedListingBatchId(result.shipmentBatch.pendingListingQuantity > 0
+        ? result.shipmentBatch.shipmentBatchId
+        : '');
+    } catch (requestError: unknown) {
+      setListingError(asApiError(requestError));
+    } finally {
+      setListingBusy(false);
     }
   }
 
@@ -406,7 +472,7 @@ export default function WarehouseReceiptsPage() {
             {worklist?.acceptedQualifiedQuantity ?? 0} 个 / {worklist?.listedSellableQuantity ?? 0} 个 /{' '}
             {worklist?.defectiveQuantity ?? 0} 个
           </strong>
-          <span className="mini-note">验收合格进入待上架库存桶；上架由 T10 交付</span>
+          <span className="mini-note">验收合格进入待上架库存桶；上架后待上架转为同仓可卖库存</span>
         </div>
       ),
     },
@@ -817,6 +883,144 @@ export default function WarehouseReceiptsPage() {
     },
   ];
 
+  const listingBatchColumns: ColumnsType<WarehouseReceiptBatch> = [
+    {
+      title: '批次号',
+      key: 'batch',
+      width: 150,
+      render: (_, batch) => (
+        <div className="stack-cell">
+          <span className="mono">{batch.shipmentBatchId}</span>
+          <Link className="mono" to={`/purchase-orders/${encodeURIComponent(batch.purchaseOrderId)}`}>
+            {batch.purchaseOrderId}
+          </Link>
+        </div>
+      ),
+    },
+    {
+      title: '采购行 / 内部 SKU',
+      key: 'line',
+      width: 140,
+      render: (_, batch) => (
+        <div className="stack-cell">
+          <span>采购行 #{batch.lineNo}</span>
+          <span className="mini-note mono">{batch.skuCode}</span>
+        </div>
+      ),
+    },
+    {
+      title: '验收合格',
+      key: 'qualified',
+      width: 110,
+      render: (_, batch) => <strong>{batch.acceptedQualifiedQuantity} 个</strong>,
+    },
+    {
+      title: '已上架可卖',
+      key: 'listed',
+      width: 120,
+      render: (_, batch) => <strong>{batch.listedSellableQuantity} 个</strong>,
+    },
+    {
+      title: '待上架',
+      key: 'pendingListing',
+      width: 110,
+      render: (_, batch) => <strong>{batch.pendingListingQuantity} 个</strong>,
+    },
+    {
+      title: '残次品（不可上架）',
+      key: 'defective',
+      width: 130,
+      render: (_, batch) => <span>{batch.defectiveQuantity} 个</span>,
+    },
+  ];
+
+  const listingColumns: ColumnsType<WarehouseListing> = [
+    {
+      title: '上架单号',
+      key: 'listing',
+      width: 130,
+      render: (_, item) => (
+        <div className="stack-cell">
+          <span className="mono">{item.listingId}</span>
+          <span className="pill pill-ok">{item.statusLabel}</span>
+        </div>
+      ),
+    },
+    {
+      title: '批次 / 采购单',
+      key: 'batch',
+      width: 170,
+      render: (_, item) => (
+        <div className="stack-cell">
+          <span className="mono">{item.shipmentBatchId}</span>
+          <Link className="mono" to={`/purchase-orders/${encodeURIComponent(item.purchaseOrderId)}`}>
+            {item.purchaseOrderId}
+          </Link>
+        </div>
+      ),
+    },
+    {
+      title: '采购行 / 内部 SKU',
+      key: 'line',
+      width: 140,
+      render: (_, item) => (
+        <div className="stack-cell">
+          <span>采购行 #{item.lineNo}</span>
+          <span className="mini-note mono">{item.skuCode}</span>
+        </div>
+      ),
+    },
+    {
+      title: '仓库',
+      key: 'warehouse',
+      width: 110,
+      render: (_, item) => (
+        <div className="stack-cell">
+          <span>{item.warehouseName}</span>
+          <span className="mini-note mono">{item.warehouseId}</span>
+        </div>
+      ),
+    },
+    {
+      title: '上架数量',
+      key: 'quantity',
+      width: 120,
+      render: (_, item) => <strong>{item.listedQuantity} 个</strong>,
+    },
+    {
+      title: '店铺恢复事件',
+      key: 'storeEvent',
+      width: 150,
+      render: (_, item) => (
+        <div className="stack-cell">
+          {item.storeRecoveryEventId ? (
+            <span className="pill pill-ok">首次恢复 #{item.storeRecoveryEventId}</span>
+          ) : (
+            <span className="mini-note">不重复恢复（已恢复）</span>
+          )}
+          <span className="mini-note">店铺只读，不占用库存</span>
+        </div>
+      ),
+    },
+    {
+      title: '操作人 / 时间',
+      key: 'operator',
+      width: 180,
+      render: (_, item) => (
+        <div className="stack-cell">
+          <span>{item.listedBy.operatorName}（{item.listedBy.roleLabel}）</span>
+          <span className="mini-note">{formatDateTime(item.listedAt)}</span>
+        </div>
+      ),
+    },
+    {
+      title: '来源',
+      key: 'source',
+      width: 150,
+      render: (_, item) => <DataSourceTag kind={item.dataSource} label={item.dataSourceLabel} />,
+    },
+  ];
+
   const currentContext = contexts.find((item) => item.warehouseId === warehouseId) ?? null;
   const limit = selectedBatch
     ? Math.min(selectedBatch.remainingReceivableQuantity, selectedBatch.lineReceivableRemainingQuantity)
@@ -826,19 +1030,23 @@ export default function WarehouseReceiptsPage() {
   const acceptanceLimit = selectedAcceptanceBatch?.pendingAcceptanceQuantity ?? 0;
   const acceptanceDisabled = !canAccept || acceptanceBusy || !selectedAcceptanceBatch
     || acceptanceTotal < 1;
+  const listingLimit = selectedListingBatch?.pendingListingQuantity ?? 0;
+  const listingDisabled = !canList || listingBusy || !selectedListingBatch
+    || listingQuantity === null || listingQuantity < 1;
 
   return (
     <div className="page warehouse-page">
       <div className="page-head">
         <div>
-          <div className="page-eyebrow">仓库作业 · 仓库上下文 · 待收货批次 · 实收未验收 · 验收（合格/残次）</div>
+          <div className="page-eyebrow">仓库作业 · 仓库上下文 · 待收货批次 · 实收未验收 · 验收（合格/残次）· 上架可卖</div>
           <h1 className="page-title">仓库作业</h1>
           <p className="page-subtitle">
             当前仓库上下文只展示发往该仓的待收货批次。仓库确认实收受批次剩余量（供应商声明发货减本批已实收）与采购行可收余量
             （下单量减累计实收减已取消未发）双重限制；允许在剩余量内分批实收，剩余未收继续留在在途。
             收货只记录已实收未验收，不增加可卖库存或已验收成本；仓库可在实收未验收数量内分批录入验收合格量与残次品量，
-            验收合格进入本仓待上架库存桶、残次进入残次品库存桶并自动生成待处理到货破损差异；验收不产生可卖库存、不改变预付款，
-            上架由 T10 交付。
+            验收合格进入本仓待上架库存桶、残次进入残次品库存桶并自动生成待处理到货破损差异；验收不产生可卖库存、不改变预付款。
+            仓库可在当前仓库上下文内把验收合格且未上架的数量分批上架，只在同一仓库把待上架转为可卖库存；
+            首次使主推 SKU 全仓可卖库存由 0 变正时写入一条店铺库存恢复事件，不重复写入，店铺不占用、不扣减库存。
           </p>
           <div className="page-crumbs">
             <Link to="/purchase-orders">查看采购单列表</Link>
@@ -913,6 +1121,17 @@ export default function WarehouseReceiptsPage() {
         </div>
       )}
 
+      {!canList && me && (
+        <div className="readonly-notice warehouse-listing-role-note" role="note" aria-label="仓库上架角色提示">
+          <LockOutlined />
+          <span>
+            只有仓库角色可以上架；当前角色「{me.roleLabel}」
+            {me.readOnly ? '为只读角色' : '无权上架'}。
+            老板与店铺只读，采购与财务不能代替仓库上架，只能只读查看待上架、上架可卖与残次品数量。
+          </span>
+        </div>
+      )}
+
       {actionMessage && (
         <div className="po-success" role="status">
           {actionMessage}
@@ -921,6 +1140,11 @@ export default function WarehouseReceiptsPage() {
       {acceptanceMessage && (
         <div className="po-success" role="status" aria-label="验收结果">
           {acceptanceMessage}
+        </div>
+      )}
+      {listingMessage && (
+        <div className="po-success" role="status" aria-label="上架结果">
+          {listingMessage}
         </div>
       )}
 
@@ -1091,7 +1315,7 @@ export default function WarehouseReceiptsPage() {
               </h2>
               <span className="panel-hint">
                 未验收数量 = 本仓累计实收 - 已验收（合格 + 残次）。验收合格进入待上架库存桶、残次进入残次品库存桶；
-                上架可卖仍为 0，上架由 T10 交付；验收不改变预付款
+                上架由仓库在本仓把待上架转为可卖库存；验收与上架不改变预付款
               </span>
             </div>
             {receivedBatches.length === 0 ? (
@@ -1302,6 +1526,156 @@ export default function WarehouseReceiptsPage() {
             )}
           </section>
 
+          <section className="panel warehouse-listing-pending" aria-label="本仓待上架批次">
+            <div className="panel-head">
+              <h2 className="panel-title">
+                本仓待上架批次与上架（{worklist.warehouseName}）
+                <span className="count-chip">{pendingListingBatches.length} 批</span>
+                <DataSourceTag kind="WAREHOUSE_LISTING_ACTION" label="仓库上架动作" />
+              </h2>
+              <span className="panel-hint">
+                只有仓库角色可在当前仓库上下文内，把验收合格且未上架的数量分批上架；上架只在同一仓库把 PENDING_LISTING
+                转为 SELLABLE，未验收、残次品、跨仓与超过待上架数量的请求由服务端 409 拒绝且无副作用
+              </span>
+            </div>
+
+            {!canList && (
+              <div className="readonly-notice warehouse-listing-pending-role-note" role="note"
+                   aria-label="待上架批次只读提示">
+                <LockOutlined />
+                <span>
+                  当前角色「{me?.roleLabel ?? ''}」只读查看待上架批次与上架记录；只有仓库角色可以上架。
+                </span>
+              </div>
+            )}
+
+            {canList && pendingListingBatches.length === 0 && (
+              <div className="readonly-notice warehouse-state-note" role="note"
+                   aria-label="仓库上架状态提示">
+                <LockOutlined />
+                <span>
+                  {worklist.warehouseName}当前没有待上架批次：可能尚无验收合格数量，或验收合格已全部上架。
+                  待上架数量为 0 时服务端拒绝上架。
+                </span>
+              </div>
+            )}
+
+            {pendingListingBatches.length === 0 ? (
+              <p className="mini-note" role="note">
+                当前仓库暂无待上架批次；验收合格数量进入待上架库存桶后在此显示，已完成的上架见下方「本仓上架记录」。
+              </p>
+            ) : (
+              <Table<WarehouseReceiptBatch>
+                rowKey="shipmentBatchId"
+                size="small"
+                pagination={false}
+                columns={listingBatchColumns}
+                dataSource={pendingListingBatches}
+                scroll={{ x: 760 }}
+              />
+            )}
+
+            <div className="po-shipment-form warehouse-receipt-form" role="group" aria-label="确认上架">
+              <div className="po-field">
+                <span className="po-field-label">待上架批次（仅 {worklist.warehouseName}）</span>
+                <select
+                  className="po-select"
+                  aria-label="待上架批次"
+                  value={selectedListingBatch?.shipmentBatchId ?? ''}
+                  disabled={!canList || listingBusy || pendingListingBatches.length === 0}
+                  onChange={(event) => {
+                    setSelectedListingBatchId(event.target.value);
+                    setListingQuantity(null);
+                    setListingError(null);
+                    setListingMessage(null);
+                  }}
+                >
+                  {pendingListingBatches.length === 0 && <option value="">当前仓库暂无待上架批次</option>}
+                  {pendingListingBatches.map((batch) => (
+                    <option key={batch.shipmentBatchId} value={batch.shipmentBatchId}>
+                      {batch.shipmentBatchId} · {batch.purchaseOrderId} 采购行 #{batch.lineNo} · {batch.skuCode} ·
+                      验收合格 {batch.acceptedQualifiedQuantity} 个 · 已上架 {batch.listedSellableQuantity} 个 ·
+                      待上架 {batch.pendingListingQuantity} 个
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="po-field">
+                <span className="po-field-label">本次上架数量（正整数，转为同仓可卖库存）</span>
+                <InputNumber
+                  aria-label="本次上架数量"
+                  min={1}
+                  precision={0}
+                  value={listingQuantity}
+                  disabled={!canList || listingBusy || !selectedListingBatch}
+                  onChange={(value) => {
+                    setListingQuantity(typeof value === 'number' ? value : null);
+                    setListingError(null);
+                  }}
+                  style={{ width: '100%' }}
+                />
+              </div>
+              <div className="po-shipment-submit">
+                <Button
+                  type="primary"
+                  disabled={listingDisabled}
+                  loading={listingBusy}
+                  onClick={() => void recordListing()}
+                >
+                  确认上架
+                </Button>
+                <span className="mini-note" aria-label="本次上架上限提示">
+                  {!canList
+                    ? '只有仓库角色可以上架；老板与店铺只读，采购与财务不能代替仓库上架。'
+                    : !selectedListingBatch
+                      ? '当前仓库没有待上架批次；验收合格且未上架数量大于 0 后才能上架。'
+                      : `当前批次 ${selectedListingBatch.shipmentBatchId} 待上架 ${listingLimit} 个`
+                        + `（验收合格 ${selectedListingBatch.acceptedQualifiedQuantity} 个 - 已上架 `
+                        + `${selectedListingBatch.listedSellableQuantity} 个），残次 `
+                        + `${selectedListingBatch.defectiveQuantity} 个不可上架；本次上架 ${listingQuantity ?? 0} 个`
+                        + (listingQuantity !== null && listingQuantity > listingLimit
+                          ? `，已超过待上架 ${listingLimit} 个，提交后服务端将 409 拒绝且无副作用。`
+                          : '，提交后在同一仓库把 PENDING_LISTING 转为 SELLABLE；不改变残次品、已验收成本或预付款。')}
+                </span>
+              </div>
+            </div>
+
+            {listingError && (
+              <div className="po-action-error warehouse-action-error" role="alert">
+                <strong>仓库上架被拒绝（{listingError.code} · HTTP {listingError.status}）</strong>
+                <span>{listingError.message}</span>
+              </div>
+            )}
+          </section>
+
+          <section className="panel warehouse-listing-records" aria-label="本仓上架记录">
+            <div className="panel-head">
+              <h2 className="panel-title">
+                本仓上架记录
+                <span className="count-chip">{worklist.listingCount} 条</span>
+                <DataSourceTag kind="WAREHOUSE_LISTING_ACTION" label="仓库上架动作" />
+              </h2>
+              <span className="panel-hint">
+                每次上架记录仓库、批次、数量、操作人与时间；同一仓库 PENDING_LISTING 转出、SELLABLE 转入各写一条不可变库存流水；
+                首次上架使主推 SKU 全仓可卖库存由 0 变正时写入一条店铺库存恢复事件
+              </span>
+            </div>
+            {worklist.listings.length === 0 ? (
+              <p className="mini-note" role="note">
+                当前仓库暂无上架记录；仓库确认上架后按时间顺序列出。
+              </p>
+            ) : (
+              <Table<WarehouseListing>
+                rowKey="listingId"
+                size="small"
+                pagination={false}
+                columns={listingColumns}
+                dataSource={worklist.listings}
+                scroll={{ x: 1120 }}
+              />
+            )}
+          </section>
+
           <section className="panel warehouse-inventory-buckets" aria-label="本仓库存桶（待上架 / 可卖 / 残次）">
             <div className="panel-head">
               <h2 className="panel-title">
@@ -1309,8 +1683,8 @@ export default function WarehouseReceiptsPage() {
                 <span className="pill pill-ghost">待上架 / 可卖 / 残次品</span>
               </h2>
               <span className="panel-hint">
-                验收合格进入验收合格待上架（PENDING_LISTING）库存桶，残次进入残次品（DEFECTIVE）库存桶；
-                未验收数量不进入任何库存桶；可卖库存（SELLABLE）只由上架（T10）写入，当前仍为 0
+                验收合格进入验收合格待上架（PENDING_LISTING）库存桶，上架在同一仓库把待上架转为可卖库存（SELLABLE），
+                残次进入残次品（DEFECTIVE）库存桶；未验收数量不进入任何库存桶
               </span>
             </div>
             {worklist.inventoryBuckets.length === 0 ? (
@@ -1336,8 +1710,8 @@ export default function WarehouseReceiptsPage() {
                 <span className="pill pill-ghost">不可变 · 只追加</span>
               </h2>
               <span className="panel-hint">
-                每次验收合格入待上架、残次入残次品各写一条不可变库存流水，记录数量变化、关联验收、操作人与时间；
-                不写可卖库存，不改预付款
+                每次验收合格入待上架、残次入残次品各写一条不可变库存流水；每次上架另写待上架转出与可卖转入两条流水，
+                记录数量变化、关联单号、操作人与时间；不改变残次品、已验收成本或预付款
               </span>
             </div>
             {worklist.inventoryMovements.length === 0 ? (

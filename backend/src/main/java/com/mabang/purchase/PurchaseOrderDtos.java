@@ -4,6 +4,7 @@ import com.mabang.catalog.CatalogDtos.DataSourceLegendItem;
 import com.mabang.replenishment.ReplenishmentDtos.InputsView;
 import com.mabang.warehouse.WarehouseReceiptDtos.DiscrepancyItemView;
 import com.mabang.warehouse.WarehouseReceiptDtos.WarehouseAcceptanceView;
+import com.mabang.warehouse.WarehouseReceiptDtos.WarehouseListingView;
 
 import java.util.List;
 import java.util.Map;
@@ -234,6 +235,7 @@ public final class PurchaseOrderDtos {
             int acceptedQualifiedQuantity,
             int defectiveQuantity,
             int pendingListingQuantity,
+            int listedSellableQuantity,
             List<AcceptedCostLineView> acceptedCostLines,
             String prepaymentStatus,
             String prepaymentStatusLabel,
@@ -306,6 +308,7 @@ public final class PurchaseOrderDtos {
             List<AcceptedCostLineView> acceptedCostLines,
             List<WarehouseAcceptanceView> acceptances,
             List<DiscrepancyItemView> discrepancyItems,
+            List<WarehouseListingView> listings,
             List<PurchaseOrderLineView> lines,
             QuantityChainView quantityChain,
             List<DataSourceLegendItem> dataSourceLegend,

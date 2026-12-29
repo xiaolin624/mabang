@@ -283,7 +283,7 @@ public class WarehouseAcceptanceService {
                     WarehouseAcceptanceViews.REASON_ACCEPTED_QUALIFIED,
                     WarehouseAcceptanceViews.RELATED_OBJECT_TYPE, acceptanceId,
                     "验收合格 " + request.qualifiedQuantity() + " 个进入" + batch.warehouseName()
-                            + "验收合格待上架库存桶（上架由 T10 交付）",
+                            + "验收合格待上架库存桶（上架由仓库在本仓转为可卖库存）",
                     context.operator().id(), WarehouseAcceptanceViews.MOVEMENT_SOURCE,
                     DataSourceKinds.WAREHOUSE_ACCEPTANCE_ACTION);
         }
@@ -383,7 +383,8 @@ public class WarehouseAcceptanceService {
                 + "；已验收成本按合格 " + request.qualifiedQuantity() + " × ¥"
                 + WarehouseAcceptanceViews.formatMoney(unitPrice) + " 增加 ¥"
                 + WarehouseAcceptanceViews.formatMoney(acceptedCostDelta)
-                + "；不写可卖库存、不触发店铺恢复、不改变预付款；上架由 T10 交付，差异处理由 T11 交付。";
+                + "；不写可卖库存、不触发店铺恢复、不改变预付款；上架由仓库在本仓按待上架数量另行完成，"
+                + "差异处理由 T11 交付。";
         return new WarehouseAcceptanceActionResult(purchaseOrder, batchView, acceptanceView, createdDiscrepancy,
                 worklist, auditEventId, message);
     }

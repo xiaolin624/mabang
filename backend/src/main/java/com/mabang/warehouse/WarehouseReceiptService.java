@@ -19,6 +19,7 @@ import com.mabang.warehouse.WarehouseReceiptDtos.InventoryBucketView;
 import com.mabang.warehouse.WarehouseReceiptDtos.InventoryMovementView;
 import com.mabang.warehouse.WarehouseReceiptDtos.DiscrepancyItemView;
 import com.mabang.warehouse.WarehouseReceiptDtos.WarehouseAcceptanceView;
+import com.mabang.warehouse.WarehouseReceiptDtos.WarehouseListingView;
 import com.mabang.warehouse.WarehouseReceiptDtos.WarehouseContextListView;
 import com.mabang.warehouse.WarehouseReceiptDtos.WarehouseContextView;
 import com.mabang.warehouse.WarehouseReceiptDtos.WarehouseReceiptActionResult;
@@ -30,6 +31,7 @@ import com.mabang.warehouse.WarehouseReceiptRepository.GoodsReceiptRow;
 import com.mabang.warehouse.WarehouseReceiptRepository.ReceiptQuantityRow;
 import com.mabang.warehouse.WarehouseReceiptRepository.WarehouseRow;
 import com.mabang.warehouse.WarehouseAcceptanceRepository.AcceptanceQuantityRow;
+import com.mabang.warehouse.WarehouseListingRepository.ListingRow;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -67,6 +69,7 @@ public class WarehouseReceiptService {
 
     private final WarehouseReceiptRepository repository;
     private final WarehouseAcceptanceRepository acceptanceRepository;
+    private final WarehouseListingRepository listingRepository;
     private final PurchaseOrderRepository purchaseOrderRepository;
     private final PurchaseOrderService purchaseOrderService;
     private final AuditService auditService;
@@ -75,6 +78,7 @@ public class WarehouseReceiptService {
 
     public WarehouseReceiptService(WarehouseReceiptRepository repository,
                                    WarehouseAcceptanceRepository acceptanceRepository,
+                                   WarehouseListingRepository listingRepository,
                                    PurchaseOrderRepository purchaseOrderRepository,
                                    PurchaseOrderService purchaseOrderService,
                                    AuditService auditService,
@@ -82,6 +86,7 @@ public class WarehouseReceiptService {
                                    PlatformTransactionManager transactionManager) {
         this.repository = repository;
         this.acceptanceRepository = acceptanceRepository;
+        this.listingRepository = listingRepository;
         this.purchaseOrderRepository = purchaseOrderRepository;
         this.purchaseOrderService = purchaseOrderService;
         this.auditService = auditService;
@@ -125,8 +130,11 @@ public class WarehouseReceiptService {
         List<GoodsReceiptRow> receiptRows = repository.findReceiptsByWarehouse(warehouse.warehouseId());
         List<AcceptanceQuantityRow> acceptanceRows =
                 acceptanceRepository.findAcceptanceQuantitiesByWarehouse(warehouse.warehouseId());
+        List<ListingRow> listingRows = listingRepository.findListingsByWarehouse(warehouse.warehouseId());
         Map<String, Integer> qualifiedByBatch = new LinkedHashMap<>();
         Map<String, Integer> defectiveByBatch = new LinkedHashMap<>();
+        Map<String, Integer> listedByBatch = new LinkedHashMap<>();
+        int listedSellable = 0;
         int acceptedQualified = 0;
         int acceptedDefective = 0;
         for (AcceptanceQuantityRow row : acceptanceRows) {
@@ -135,11 +143,16 @@ public class WarehouseReceiptService {
             acceptedQualified += row.acceptedQualifiedQuantity();
             acceptedDefective += row.defectiveQuantity();
         }
+        for (ListingRow row : listingRows) {
+            listedByBatch.merge(row.shipmentBatchId(), row.listedQuantity(), Integer::sum);
+            listedSellable += row.listedQuantity();
+        }
         int acceptedTotal = acceptedQualified + acceptedDefective;
         List<WarehouseReceiptBatchView> batches = rows.stream()
                 .map(row -> toBatchView(row,
                         qualifiedByBatch.getOrDefault(row.batch().shipmentBatchId(), 0),
-                        defectiveByBatch.getOrDefault(row.batch().shipmentBatchId(), 0)))
+                        defectiveByBatch.getOrDefault(row.batch().shipmentBatchId(), 0),
+                        listedByBatch.getOrDefault(row.batch().shipmentBatchId(), 0)))
                 .toList();
         List<GoodsReceiptView> receipts = receiptRows.stream()
                 .map(this::toReceiptView)
@@ -147,6 +160,9 @@ public class WarehouseReceiptService {
         List<WarehouseAcceptanceView> acceptances = acceptanceRepository
                 .findAcceptancesByWarehouse(warehouse.warehouseId()).stream()
                 .map(WarehouseAcceptanceViews::toAcceptanceView)
+                .toList();
+        List<WarehouseListingView> listings = listingRows.stream()
+                .map(WarehouseAcceptanceViews::toListingView)
                 .toList();
         List<DiscrepancyItemView> discrepancies = acceptanceRepository
                 .findDiscrepancyItemsByWarehouse(warehouse.warehouseId()).stream()
@@ -157,7 +173,7 @@ public class WarehouseReceiptService {
                 .map(WarehouseAcceptanceViews::toBucketView)
                 .toList();
         List<InventoryMovementView> inventoryMovements = acceptanceRepository
-                .findAcceptanceMovementsByWarehouse(warehouse.warehouseId()).stream()
+                .findInventoryMovementsByWarehouse(warehouse.warehouseId()).stream()
                 .map(WarehouseAcceptanceViews::toMovementView)
                 .toList();
 
@@ -188,9 +204,12 @@ public class WarehouseReceiptService {
                 + "不进入待上架或可卖库存，不形成已验收成本，也不改变预付款或退款。");
         notes.put("acceptance", "仓库验收（T9）：仓库在实收批次未验收数量内分次录入验收合格量与残次品量，二者之和不得超过"
                 + "该批次未验收量；验收合格进入本仓验收合格待上架库存桶，残次进入残次品库存桶并自动生成待处理到货破损差异；"
-                + "验收不写可卖库存、不触发店铺恢复、不改变预付款。上架由 T10 交付，差异处理与退款由 T11 交付。");
-        notes.put("listing", "验收合格待上架数量来自本仓 PENDING_LISTING 库存桶；上架可卖仍为 0（T10 尚未交付上架），"
-                + "可卖库存只统计 SELLABLE 桶。");
+                + "验收不写可卖库存、不触发店铺恢复、不改变预付款。差异处理与退款由 T11 交付。");
+        notes.put("listing", "仓库上架（T10）：只有仓库角色可以在当前仓库上下文内，把本仓已验收合格且未上架的数量分批上架；"
+                + "上架在同一仓库把 PENDING_LISTING 转为 SELLABLE，未验收、残次品、跨仓与超过待上架数量的请求被 409 拒绝。"
+                + "待上架数量来自本仓 PENDING_LISTING 库存桶，已上架可卖来自本仓上架记录合计，可卖库存只统计 SELLABLE 桶；"
+                + "首次上架使主推 SKU 全仓可卖库存由 0 变正时，写入一条店铺库存恢复事件，不重复写入。"
+                + "上架不改变已验收成本或预付款，店铺不占用、不扣减库存。");
         notes.put("cost", "已验收成本只按验收合格数量 × 采购行冻结单价确认；残次品、未验收与未发数量不计入成本。");
         notes.put("roles", "只有仓库角色可以确认实收；老板与店铺为只读角色，采购与财务可以只读查看但必须由仓库在仓库上下文内确认。");
         notes.put("source", "批次与模拟物流信息来自 T7 的模拟供应商发货声明，带「模拟」标识，不代表真实物流；"
@@ -205,16 +224,18 @@ public class WarehouseReceiptService {
                 receivedNotAccepted,
                 acceptedQualified,
                 pendingListing,
-                0,
+                listedSellable,
                 defectiveInventory,
                 WarehouseAcceptanceViews.formatMoney(
                         acceptanceRepository.acceptedCostByWarehouse(warehouse.warehouseId())),
                 receipts.size(),
                 acceptances.size(),
+                listings.size(),
                 pendingDiscrepancyCount,
                 batches,
                 receipts,
                 acceptances,
+                listings,
                 discrepancies,
                 inventoryBuckets,
                 inventoryMovements,
@@ -479,7 +500,8 @@ public class WarehouseReceiptService {
 
     // ---------------------------------------------------------------- views
 
-    private WarehouseReceiptBatchView toBatchView(BatchListRow row, int acceptedQualified, int defective) {
+    private WarehouseReceiptBatchView toBatchView(BatchListRow row, int acceptedQualified, int defective,
+                                                   int listedQuantity) {
         BatchRow batch = row.batch();
         int batchReceived = row.batchReceivedQuantity();
         int lineReceived = row.lineReceivedQuantity();
@@ -488,6 +510,7 @@ public class WarehouseReceiptService {
                 batch.orderedQuantity() - lineReceived - cancelledUnshippedQuantity(batch.lineId()));
         int acceptedTotal = acceptedQualified + defective;
         int pendingAcceptance = Math.max(0, batchReceived - acceptedTotal);
+        int pendingListing = Math.max(0, acceptedQualified - listedQuantity);
         String acceptanceStatus = batchAcceptanceStatus(batchReceived, acceptedTotal, pendingAcceptance);
         String acceptanceStatusLabel = batchAcceptanceStatusLabel(acceptanceStatus, pendingAcceptance);
         String receiptStatus = batchReceiptStatus(batchReceived, batch.supplierDeclaredQuantity());
@@ -500,6 +523,9 @@ public class WarehouseReceiptService {
         notes.put("notAccepted", "本批已验收 " + acceptedTotal + " 个（验收合格 " + acceptedQualified + " 个、残次 "
                 + defective + " 个），待验收 " + pendingAcceptance + " 个；待验收数量不计入待上架或可卖库存，"
                 + "不形成已验收成本。验收合格进入待上架库存桶，残次进入残次品库存桶并自动生成待处理到货破损差异。");
+        notes.put("listing", "本批验收合格 " + acceptedQualified + " 个，已上架可卖 " + listedQuantity
+                + " 个，待上架 " + pendingListing + " 个；上架只能在当前仓库把验收合格待上架转为可卖库存，"
+                + "残次品与未验收数量不能上架。");
         return new WarehouseReceiptBatchView(
                 batch.shipmentBatchId(),
                 batch.shipmentBatchNo(),
@@ -521,6 +547,8 @@ public class WarehouseReceiptService {
                 defective,
                 acceptedTotal,
                 pendingAcceptance,
+                listedQuantity,
+                pendingListing,
                 acceptanceStatus,
                 acceptanceStatusLabel,
                 receiptStatus,

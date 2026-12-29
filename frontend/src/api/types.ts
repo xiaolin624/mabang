@@ -928,6 +928,7 @@ export interface PurchaseOrderDetail {
   acceptedCostLines: PurchaseOrderAcceptedCostLine[];
   acceptances: WarehouseAcceptance[];
   discrepancyItems: DiscrepancyItem[];
+  listings: WarehouseListing[];
   lines: PurchaseOrderLine[];
   quantityChain: PurchaseOrderQuantityChain;
   dataSourceLegend: DataSourceLegendItem[];
@@ -1085,6 +1086,7 @@ export interface FinancePurchaseOrder {
   acceptedQualifiedQuantity: number;
   defectiveQuantity: number;
   pendingListingQuantity: number;
+  listedSellableQuantity: number;
   acceptedCostLines: PurchaseOrderAcceptedCostLine[];
   prepaymentStatus: string;
   prepaymentStatusLabel: string;
@@ -1255,6 +1257,8 @@ export interface WarehouseReceiptBatch {
   defectiveQuantity: number;
   acceptedQuantity: number;
   pendingAcceptanceQuantity: number;
+  listedSellableQuantity: number;
+  pendingListingQuantity: number;
   acceptanceStatus: string;
   acceptanceStatusLabel: string;
   receiptStatus: string;
@@ -1286,10 +1290,12 @@ export interface WarehouseReceiptWorklist {
   acceptedCost: string;
   receiptCount: number;
   acceptanceCount: number;
+  listingCount: number;
   pendingDiscrepancyCount: number;
   batches: WarehouseReceiptBatch[];
   receipts: GoodsReceipt[];
   acceptances: WarehouseAcceptance[];
+  listings: WarehouseListing[];
   discrepancies: DiscrepancyItem[];
   inventoryBuckets: InventoryBucket[];
   inventoryMovements: InventoryMovement[];
@@ -1414,6 +1420,42 @@ export interface WarehouseAcceptanceActionResult {
   shipmentBatch: WarehouseReceiptBatch;
   acceptance: WarehouseAcceptance;
   createdDiscrepancy: DiscrepancyItem | null;
+  worklist: WarehouseReceiptWorklist;
+  auditEventId: number;
+  message: string;
+}
+
+/* ------------------------------ T10 上架可卖与店铺恢复 ------------------------------ */
+
+/** 上架记录：把某仓库某批次已验收合格且未上架的数量在同一仓库转为可卖库存。 */
+export interface WarehouseListing {
+  listingId: string;
+  listingNo: string;
+  purchaseOrderId: string;
+  lineId: number;
+  lineNo: number;
+  skuCode: string;
+  skuName: string;
+  shipmentBatchId: string;
+  shipmentBatchNo: string;
+  warehouseId: string;
+  warehouseName: string;
+  listedQuantity: number;
+  status: string;
+  statusLabel: string;
+  listedAt: string;
+  listedBy: PurchaseOrderOperator;
+  storeRecoveryEventId: number | null;
+  dataSource: string;
+  dataSourceLabel: string;
+  note: string;
+}
+
+export interface WarehouseListingActionResult {
+  purchaseOrder: PurchaseOrderDetail;
+  shipmentBatch: WarehouseReceiptBatch;
+  listing: WarehouseListing;
+  storeRecoveryEvent: StoreEvent | null;
   worklist: WarehouseReceiptWorklist;
   auditEventId: number;
   message: string;
