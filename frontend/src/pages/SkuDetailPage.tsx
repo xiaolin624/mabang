@@ -98,6 +98,7 @@ export default function SkuDetailPage() {
       <div className="offer-main">
         <div className="offer-tags">
           {offer.bindingPrimary && <span className="pill pill-amber">主货源</span>}
+          {!offer.activeForNewPurchase && <span className="pill pill-amber">已停用 · 不可用于新采购</span>}
           <DataSourceTag kind={offer.dataSource} label={offer.dataSourceLabel} />
           <span className="pill pill-ghost">1688 SEO 频道「{offer.channel.keyword}」</span>
         </div>

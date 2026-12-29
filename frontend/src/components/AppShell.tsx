@@ -5,6 +5,7 @@ import {
   CameraOutlined,
   CalculatorOutlined,
   FileTextOutlined,
+  HistoryOutlined,
   LockOutlined,
   ShopOutlined,
   SwapOutlined,
@@ -114,6 +115,13 @@ export function AppShell() {
             <span>商品与货源</span>
           </NavLink>
           <NavLink
+            to="/sources"
+            className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}
+          >
+            <HistoryOutlined />
+            <span>来源与导入</span>
+          </NavLink>
+          <NavLink
             to="/ai-search"
             className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}
           >
@@ -158,7 +166,7 @@ export function AppShell() {
 
           <div className="nav-footer">
             <strong>本地真实快照 + 内部模拟</strong>
-            <span>1688-public-seo-2026-12-29</span>
+            <span>快照版本与导入记录见「来源与导入」</span>
             <span>不访问 1688 · 数据来源明确标识</span>
           </div>
         </nav>

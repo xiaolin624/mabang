@@ -142,10 +142,17 @@ export default function OfferDetailPage() {
           <div className="hero-tags">
             <DataSourceTag kind={offer.dataSource} label={offer.dataSourceLabel} />
             {offer.bindingPrimary && <span className="pill pill-amber">主货源</span>}
+            {!offer.activeForNewPurchase && <span className="pill pill-amber">已停用 · 不可用于新采购</span>}
             <span className="pill pill-ghost">平台商品 ID · <span className="mono">{offer.offerId}</span></span>
           </div>
 
           <h1 className="offer-detail-title">{offer.title}</h1>
+          {!offer.activeForNewPurchase && (
+            <div className="inline-warning" role="status">
+              <WarningOutlined /> 该货源不在最近一次导入的快照中，已标记为不可用于新采购（仅停用，不删除）；
+              历史采购单冻结值、绑定关系与基线来源证据保留。
+            </div>
+          )}
 
           <div className="detail-facts">
             <div className="fact-tile fact-tile-price">

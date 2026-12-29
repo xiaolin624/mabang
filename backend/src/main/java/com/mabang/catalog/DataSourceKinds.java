@@ -18,6 +18,8 @@ public final class DataSourceKinds {
     public static final String PURCHASER_DECISION = "PURCHASER_DECISION";
     /** 服务端按业务事实派生的展示结果（如采购单阶段与独立数量链）；不接受客户端提交。 */
     public static final String SERVER_DERIVED = "SERVER_DERIVED";
+    /** 演示/运维导入动作的来源标识（快照刷新审计；不是五个业务角色的流程动作）。 */
+    public static final String DEMO_OPERATIONS = "DEMO_OPERATIONS";
 
     public static final String LABEL_REAL_1688_SNAPSHOT = "真实 1688 快照";
     public static final String LABEL_INTERNAL_CATALOG = "内部目录主数据";
@@ -34,6 +36,7 @@ public final class DataSourceKinds {
             case AI_SUGGESTION -> "AI 建议";
             case PURCHASER_DECISION -> "采购人工确认";
             case SERVER_DERIVED -> "服务端派生";
+            case DEMO_OPERATIONS -> "演示/运维导入";
             default -> key;
         };
     }

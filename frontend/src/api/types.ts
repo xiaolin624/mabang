@@ -72,6 +72,7 @@ export interface Offer {
   skuCategory: string | null;
   skuIsMain: boolean;
   bindingPrimary: boolean;
+  activeForNewPurchase: boolean;
 }
 
 export interface SkuListItem {
@@ -989,4 +990,49 @@ export interface PurchaseOrderCreationOptions {
   confirmedSources: PurchaseOrderConfirmedSourceOption[];
   dataSourceLegend: DataSourceLegendItem[];
   notes: Record<string, string>;
+}
+
+/* ------------------------------ T14 真实快照刷新与只读导入记录 ------------------------------ */
+
+export interface SnapshotImportFieldChange {
+  before: unknown;
+  after: unknown;
+}
+
+export interface SnapshotImportChange {
+  offerId: string;
+  changeType: 'ADDED' | 'UPDATED' | 'DEACTIVATED' | string;
+  title?: string | null;
+  supplierName?: string | null;
+  listPrice?: string | null;
+  changedFields?: Record<string, SnapshotImportFieldChange>;
+  summary?: string;
+  imageCachedAfter?: boolean;
+  [key: string]: unknown;
+}
+
+export interface SnapshotImportRecord {
+  importId: number;
+  snapshotId: string;
+  contentSha256: string;
+  importedAt: string;
+  importedById: string;
+  importedByName: string;
+  sourceName: string;
+  snapshotCapturedAt: string;
+  offersInSnapshot: number;
+  totalOffersAfter: number;
+  addedCount: number;
+  updatedCount: number;
+  deactivatedCount: number;
+  unchangedCount: number;
+  changes: SnapshotImportChange[];
+  note: string | null;
+}
+
+export interface SnapshotImportList {
+  items: SnapshotImportRecord[];
+  total: number;
+  currentSnapshotId: string;
+  note: string;
 }
