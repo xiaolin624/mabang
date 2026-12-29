@@ -1,0 +1,56 @@
+package com.mabang.audit;
+
+import com.mabang.audit.AuditDtos.AuditEventView;
+import com.mabang.common.ApiException;
+import com.mabang.common.PageResponse;
+import com.mabang.identity.OperatorContext;
+import org.springframework.stereotype.Service;
+
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+/**
+ * 审计事件基础能力：记录被拒绝的写操作，分页查询审计事件。
+ */
+@Service
+public class AuditService {
+
+    public static final int MAX_PAGE_SIZE = 100;
+
+    private final AuditRepository auditRepository;
+
+    public AuditService(AuditRepository auditRepository) {
+        this.auditRepository = auditRepository;
+    }
+
+    public void recordPermissionDeniedWrite(OperatorContext context, String method, String path) {
+        Map<String, Object> details = new LinkedHashMap<>();
+        details.put("method", method);
+        details.put("path", path);
+        details.put("reason", "READ_ONLY_ROLE");
+        details.put("role", context.role().name());
+        auditRepository.insert(
+                context.operator(),
+                "PERMISSION_DENIED_WRITE",
+                "API_REQUEST",
+                method + " " + path,
+                "只读角色尝试写操作被拒绝：" + method + " " + path,
+                details,
+                "SERVER_POLICY");
+    }
+
+    public PageResponse<AuditEventView> page(int page, int size) {
+        if (page < 1) {
+            throw ApiException.invalidParameter("参数 page 必须是从 1 开始的正整数。");
+        }
+        if (size < 1 || size > MAX_PAGE_SIZE) {
+            throw ApiException.invalidParameter("参数 size 必须在 1 到 " + MAX_PAGE_SIZE + " 之间。");
+        }
+        long total = auditRepository.count();
+        int offset = (page - 1) * size;
+        java.util.List<AuditEventView> items = total == 0 || offset >= total
+                ? java.util.List.of()
+                : auditRepository.findPage(size, offset);
+        return PageResponse.of(items, page, size, total);
+    }
+}
