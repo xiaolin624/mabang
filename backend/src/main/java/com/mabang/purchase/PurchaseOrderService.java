@@ -35,6 +35,7 @@ import com.mabang.purchase.PurchaseOrderDtos.ReplenishmentOptionView;
 import com.mabang.purchase.PurchaseOrderDtos.ShipmentActionResult;
 import com.mabang.purchase.PurchaseOrderDtos.ShipmentBatchView;
 import com.mabang.purchase.PurchaseOrderDtos.ShipmentSummaryView;
+import com.mabang.purchase.PurchaseOrderDtos.ShortReservationView;
 import com.mabang.purchase.PurchaseOrderDtos.SourceSnapshotView;
 import com.mabang.purchase.PurchaseOrderDtos.StageView;
 import com.mabang.purchase.PurchaseOrderDtos.SupplierRefundLineView;
@@ -841,7 +842,9 @@ public class PurchaseOrderService {
         int warehouseRemainingBefore = allocation.quantity() - declaredByWarehouse;
         int declaredByLine = repository.declaredQuantityByLine(line.lineId());
         int cancelledUnshipped = cancelledUnshippedQuantity(line.lineId());
+        int pendingShort = warehouseAcceptanceRepository.pendingShortQuantityByLine(line.lineId());
         int unshippedRemainingBefore = line.orderedQuantity() - declaredByLine - cancelledUnshipped;
+        int availableToShipBefore = Math.max(0, unshippedRemainingBefore - pendingShort);
 
         if (request.quantity() > warehouseRemainingBefore) {
             throw ApiException.businessState("WAREHOUSE_ALLOCATION_EXCEEDED",
@@ -857,11 +860,21 @@ public class PurchaseOrderService {
                             + " - 已取消未发 " + cancelledUnshipped + "）；本次请求 " + request.quantity()
                             + " 个超过未发余量。未创建发货批次，未改变任何数量。");
         }
+        if (request.quantity() > availableToShipBefore) {
+            throw ApiException.businessState("UNSHIPPED_QUANTITY_RESERVED_BY_PENDING_SHORT",
+                    "模拟发货被拒绝：采购行 #" + line.lineNo() + " 未发余量 " + unshippedRemainingBefore
+                            + " 个，其中待处理（PENDING）未发差异预占 " + pendingShort
+                            + " 个（尚未取消，不是已取消未发），可继续发货余量 " + availableToShipBefore
+                            + " 个；本次请求 " + request.quantity()
+                            + " 个超过可继续发货余量。待处理 SHORT 预占的数量不得再次声明发货；"
+                            + "请先由采购处理待处理未发差异（退款、不补发）。未创建发货批次，未改变任何数量。");
+        }
 
         int newDeclaredByLine = declaredByLine + request.quantity();
         int newDeclaredByWarehouse = declaredByWarehouse + request.quantity();
         int warehouseRemainingAfter = allocation.quantity() - newDeclaredByWarehouse;
         int unshippedRemainingAfter = line.orderedQuantity() - newDeclaredByLine - cancelledUnshipped;
+        int availableToShipAfter = Math.max(0, unshippedRemainingAfter - pendingShort);
         long sequence = repository.nextShipmentBatchSequence();
         String batchId = String.format("SHIP-%04d", sequence);
         String trackingNo = "SIM-TRACK-" + batchId;
@@ -885,6 +898,9 @@ public class PurchaseOrderService {
         details.put("unshippedRemainingQuantity", unshippedRemainingAfter);
         details.put("unshippedRemainingBeforeQuantity", unshippedRemainingBefore);
         details.put("cancelledUnshippedQuantity", cancelledUnshipped);
+        details.put("pendingShortReservedQuantity", pendingShort);
+        details.put("availableToShipBeforeQuantity", availableToShipBefore);
+        details.put("availableToShipAfterQuantity", availableToShipAfter);
         details.put("simulated", true);
         details.put("simulationLabel", SIMULATION_LABEL);
         details.put("realLogistics", false);
@@ -906,7 +922,9 @@ public class PurchaseOrderService {
                 + request.quantity() + " 个，模拟物流 " + SIMULATED_CARRIER + " / " + trackingNo
                 + "；累计声明发货 " + newDeclaredByLine + " 个、在途 " + newDeclaredByLine + " 个、未发余量 "
                 + unshippedRemainingAfter + " 个，" + allocation.warehouseName() + "仓配余量 " + warehouseRemainingAfter
-                + " 个；仅产生模拟声明发货与在途，不增加库存、已验收成本或预付款，不自动生成未发差异；不代表真实物流。";
+                + " 个；待处理（PENDING）未发差异预占 " + pendingShort + " 个（尚未取消，不是已取消未发），"
+                + "可继续发货余量 " + availableToShipAfter + " 个；"
+                + "仅产生模拟声明发货与在途，不增加库存、已验收成本或预付款，不自动生成未发差异；不代表真实物流。";
         long auditEventId = auditService.record(context, ACTION_SIMULATED_SHIPMENT_DECLARED, "PURCHASE_ORDER",
                 purchaseOrderId, summary, details, DataSourceKinds.SIMULATED_PLATFORM_ACTION);
 
@@ -944,7 +962,9 @@ public class PurchaseOrderService {
                 + line.lineNo() + "，目的仓 " + allocation.warehouseName() + "，供应商声明发货量 "
                 + request.quantity() + " 个；累计声明发货 " + newDeclaredByLine + " 个、在途 " + newDeclaredByLine
                 + " 个、未发余量 " + unshippedRemainingAfter + " 个，" + allocation.warehouseName() + "仓配余量 "
-                + warehouseRemainingAfter + " 个。这是模拟发货声明（模拟物流 " + trackingNo
+                + warehouseRemainingAfter + " 个；待处理（PENDING）未发差异预占 " + pendingShort
+                + " 个（尚未取消，不是已取消未发），可继续发货余量 " + availableToShipAfter + " 个。"
+                + "这是模拟发货声明（模拟物流 " + trackingNo
                 + "），不代表真实物流，也未发生仓库实收；不增加库存、已验收成本或预付款，不自动生成未发差异。";
         return new ShipmentActionResult(detail, batchView, auditEventId, message);
     }
@@ -1128,7 +1148,9 @@ public class PurchaseOrderService {
                             + "未发差异只能在供应商声明发货后就未发余量创建（发货前创建被拒绝）。"
                             + "未创建差异，未改变任何数量。");
         }
+        int pendingShortBefore = warehouseAcceptanceRepository.pendingShortQuantityByLine(line.lineId());
         int unshippedRemainingBefore = line.orderedQuantity() - declaredByLine - cancelledUnshipped;
+        int availableToCreateBefore = Math.max(0, unshippedRemainingBefore - pendingShortBefore);
         if (request.quantity() > unshippedRemainingBefore) {
             Map<String, Object> details = new LinkedHashMap<>();
             details.put("purchaseOrderId", purchaseOrderId);
@@ -1146,6 +1168,31 @@ public class PurchaseOrderService {
                             + " 个，未发余量 " + unshippedRemainingBefore + " 个；本次请求 " + request.quantity()
                             + " 个超过未发余量。未创建差异，未改变任何数量。", details);
         }
+        if (request.quantity() > availableToCreateBefore) {
+            Map<String, Object> details = new LinkedHashMap<>();
+            details.put("purchaseOrderId", purchaseOrderId);
+            details.put("lineId", line.lineId());
+            details.put("lineNo", line.lineNo());
+            details.put("orderedQuantity", line.orderedQuantity());
+            details.put("declaredShippedQuantity", declaredByLine);
+            details.put("cancelledUnshippedQuantity", cancelledUnshipped);
+            details.put("unshippedRemainingQuantity", unshippedRemainingBefore);
+            details.put("pendingShortReservedQuantity", pendingShortBefore);
+            details.put("availableToCreateShortQuantity", availableToCreateBefore);
+            details.put("requestedQuantity", request.quantity());
+            throw new ApiException(org.springframework.http.HttpStatus.CONFLICT,
+                    com.mabang.common.ErrorCategory.BUSINESS_STATE,
+                    "UNSHIPPED_QUANTITY_RESERVED_BY_PENDING_SHORT",
+                    "未发差异创建被拒绝：采购行 #" + line.lineNo() + " 下单数量 " + line.orderedQuantity()
+                            + " 个，累计已声明发货 " + declaredByLine + " 个，已取消未发 " + cancelledUnshipped
+                            + " 个，未发余量 " + unshippedRemainingBefore + " 个；其中待处理（PENDING）未发差异预占 "
+                            + pendingShortBefore + " 个（尚未取消，不是已取消未发），可创建未发差异余量 "
+                            + availableToCreateBefore + " 个；本次请求 " + request.quantity()
+                            + " 个超过可创建未发差异余量。待处理 SHORT 预占不得重复创建；"
+                            + "未创建差异，未改变任何数量，未写入审计。", details);
+        }
+        int pendingShortAfter = pendingShortBefore + request.quantity();
+        int availableToCreateAfter = Math.max(0, unshippedRemainingBefore - pendingShortAfter);
         OffsetDateTime now = clock.now();
         long sequence = warehouseAcceptanceRepository.nextDiscrepancySequence();
         String discrepancyId = String.format("DIFF-%04d", sequence);
@@ -1170,6 +1217,10 @@ public class PurchaseOrderService {
         details.put("cancelledUnshippedQuantity", cancelledUnshipped);
         details.put("unshippedRemainingBeforeQuantity", unshippedRemainingBefore);
         details.put("unshippedRemainingAfterQuantity", unshippedRemainingBefore);
+        details.put("pendingShortReservedBeforeQuantity", pendingShortBefore);
+        details.put("pendingShortReservedAfterQuantity", pendingShortAfter);
+        details.put("availableToCreateShortBeforeQuantity", availableToCreateBefore);
+        details.put("availableToCreateShortAfterQuantity", availableToCreateAfter);
         details.put("processingConstraint", WarehouseAcceptanceViews.PROCESSING_TYPE_REFUND_NO_REPLACEMENT);
         details.put("processingConstraintLabel",
                 WarehouseAcceptanceViews.PROCESSING_TYPE_REFUND_NO_REPLACEMENT_LABEL);
@@ -1187,7 +1238,8 @@ public class PurchaseOrderService {
                 + "）为采购单 " + purchaseOrderId + " 采购行 #" + line.lineNo() + " 创建未发差异 " + discrepancyId
                 + "：数量 " + request.quantity() + " 个，冻结单价 ¥" + formatMoney(unitPrice) + "，差异金额 ¥"
                 + formatMoney(amount) + "；未发余量 " + unshippedRemainingBefore + " 个，当前待处理（不立即取消、不形成待退）；"
-                + "只能处理为退款、不补发。";
+                + "待处理（PENDING）未发差异预占 " + pendingShortAfter + " 个（尚未取消，不是已取消未发），"
+                + "可创建未发差异余量 " + availableToCreateAfter + " 个；只能处理为退款、不补发。";
         long auditEventId = auditService.record(context, ACTION_SHORT_DISCREPANCY_CREATED, "DISCREPANCY_ITEM",
                 discrepancyId, summary, details, DataSourceKinds.PURCHASER_DISCREPANCY_ACTION);
         DiscrepancyRow discrepancy = new DiscrepancyRow(
@@ -1278,6 +1330,9 @@ public class PurchaseOrderService {
         int cancelledBefore = cancelledUnshippedQuantity(line.lineId());
         int unshippedBefore = line.orderedQuantity() - declaredByLine - cancelledBefore;
         boolean shortType = WarehouseAcceptanceViews.DISCREPANCY_TYPE_SHORT.equals(discrepancy.discrepancyType());
+        int pendingShortBefore = warehouseAcceptanceRepository.pendingShortQuantityByLine(line.lineId());
+        int pendingShortAfter = shortType
+                ? Math.max(0, pendingShortBefore - discrepancy.quantity()) : pendingShortBefore;
         int cancelledAfter = cancelledBefore;
         int unshippedAfter = unshippedBefore;
         if (shortType) {
@@ -1349,6 +1404,8 @@ public class PurchaseOrderService {
         details.put("cancelledUnshippedAfterQuantity", cancelledAfter);
         details.put("unshippedRemainingBeforeQuantity", unshippedBefore);
         details.put("unshippedRemainingAfterQuantity", unshippedAfter);
+        details.put("pendingShortReservedBeforeQuantity", pendingShortBefore);
+        details.put("pendingShortReservedAfterQuantity", pendingShortAfter);
         details.put("supplierPendingRefundBeforeAmount", formatMoney(refundBefore));
         details.put("supplierPendingRefundAfterAmount", formatMoney(refundAfter));
         details.put("supplierPendingRefundQuantityAfter", refundQuantityAfter);
@@ -1765,12 +1822,19 @@ public class PurchaseOrderService {
         List<DiscrepancyRow> discrepancyRows = warehouseAcceptanceRepository
                 .findDiscrepancyItemsByOrder(order.purchaseOrderId());
         Map<Long, Integer> cancelledByLine = new LinkedHashMap<>();
+        Map<Long, Integer> pendingShortByLine = new LinkedHashMap<>();
         int cancelledUnshipped = 0;
+        int pendingShortQuantity = 0;
         for (DiscrepancyRow discrepancy : discrepancyRows) {
             if (WarehouseAcceptanceViews.DISCREPANCY_STATUS_PROCESSED.equals(discrepancy.status())
                     && WarehouseAcceptanceViews.DISCREPANCY_TYPE_SHORT.equals(discrepancy.discrepancyType())) {
                 cancelledByLine.merge(discrepancy.lineId(), discrepancy.quantity(), Integer::sum);
                 cancelledUnshipped += discrepancy.quantity();
+            }
+            if (WarehouseAcceptanceViews.DISCREPANCY_STATUS_PENDING.equals(discrepancy.status())
+                    && WarehouseAcceptanceViews.DISCREPANCY_TYPE_SHORT.equals(discrepancy.discrepancyType())) {
+                pendingShortByLine.merge(discrepancy.lineId(), discrepancy.quantity(), Integer::sum);
+                pendingShortQuantity += discrepancy.quantity();
             }
         }
         List<ReceiptQuantityRow> receiptRows = warehouseReceiptRepository
@@ -1813,9 +1877,26 @@ public class PurchaseOrderService {
             lineById.put(line.lineId(), line);
         }
         Map<Long, List<ShipmentBatchRow>> batchesByLine = new LinkedHashMap<>();
+        Map<Long, Integer> declaredByLine = new LinkedHashMap<>();
         for (ShipmentBatchRow batch : shipmentBatches) {
             batchesByLine.computeIfAbsent(batch.lineId(), key -> new ArrayList<>()).add(batch);
+            declaredByLine.merge(batch.lineId(), batch.supplierDeclaredQuantity(), Integer::sum);
         }
+        int availableAfterShortReservation = 0;
+        for (LineRow line : lines) {
+            int unshippedOnLine = line.orderedQuantity() - declaredByLine.getOrDefault(line.lineId(), 0)
+                    - cancelledByLine.getOrDefault(line.lineId(), 0);
+            availableAfterShortReservation += Math.max(0,
+                    unshippedOnLine - pendingShortByLine.getOrDefault(line.lineId(), 0));
+        }
+        ShortReservationView shortReservation = new ShortReservationView(
+                pendingShortQuantity,
+                availableAfterShortReservation,
+                availableAfterShortReservation,
+                "待处理（PENDING）未发差异预占 " + pendingShortQuantity + " 个（这些数量仍在未发余量中、尚未取消，"
+                        + "不是已取消未发）；可创建未发差异余量 / 可继续声明发货余量 = Σ max(0, 各采购行未发余量 - "
+                        + "该行待处理 SHORT 预占) = " + availableAfterShortReservation
+                        + " 个；声明发货还受各仓仓配余量限制，处理 PENDING SHORT 后预占转为已取消未发。");
         PendingReceipt pendingReceipt = pendingReceipt(shipmentBatches, receivedByBatch, lineById,
                 receivedByLine, cancelledByLine);
         List<AcceptedCostLineView> acceptedCostLines = new ArrayList<>();
@@ -1846,6 +1927,7 @@ public class PurchaseOrderService {
                 .map(line -> toLineView(line, allocationsByLine.getOrDefault(line.lineId(), List.of()),
                         platformOrder, batchesByLine.getOrDefault(line.lineId(), List.of()),
                         cancelledByLine.getOrDefault(line.lineId(), 0),
+                        pendingShortByLine.getOrDefault(line.lineId(), 0),
                         receivedByLine.getOrDefault(line.lineId(), 0), receivedByBatch,
                         acceptedQualifiedByLine.getOrDefault(line.lineId(), 0),
                         defectiveByLine.getOrDefault(line.lineId(), 0),
@@ -1876,6 +1958,13 @@ public class PurchaseOrderService {
                 + "残次进入残次品库存桶并自动生成待处理到货破损差异；已取消未发来自已处理为「退款、不补发」的 SHORT 差异"
                 + "（待处理 SHORT 不计入），已结算为 0（T12 交付）。"
                 + "已验收成本只按验收合格量 × 采购行冻结单价确认，不计入残次或未验收数量。");
+        notes.put("shortReservation", "待处理（PENDING）未发差异预占是尚未取消的未发数量，不是已取消未发；"
+                + "未发余量仍按「下单数量 - 已声明发货量 - 已取消未发数量」计算。"
+                + "同一采购行创建 SHORT 的累计待处理数量不得超过未发余量；"
+                + "可创建未发差异余量与可继续声明发货余量 = max(0, 未发余量 - 该行待处理 SHORT 预占)，"
+                + "新增发货声明也不得占用已预留给 PENDING SHORT 的数量。"
+                + "处理 PENDING SHORT 为「退款、不补发」成功后，对应数量从待处理预占转为已取消未发；"
+                + "PENDING SHORT 处理前不计入已取消未发、不形成供应商待退，也不从已采购未验收入库数量中扣除。");
         notes.put("stage", "阶段由服务端从采购单与模拟平台订单、后续发货、收货、验收、上架、差异、退款事实派生；当前阶段为「"
                 + stage.label() + "」。");
         notes.put("boundary", "创建采购单只写采购单、采购行、仓库分配与审计事件；模拟下单只生成待拉取的模拟平台订单，不生成预付款、库存或财务记录；"
@@ -1888,7 +1977,7 @@ public class PurchaseOrderService {
         notes.put("simulatedPlatform", "1688 平台订单与预付款均为系统内的模拟平台动作，不代表真实交易、真实付款或真实物流；"
                 + "订单拉取仅将模拟平台订单视为已支付并只生成一笔预付款，金额等于整单总额。");
         notes.put("shipment", "模拟供应商分批发货（T7）：仅采购可创建发货批次；每批属于一个采购行并指定一个已分配给该行的目的仓库，"
-                + "记录供应商声明发货量、模拟物流承运商与模拟物流单号（均标注「模拟」）。每批累计声明发货量不得超过该仓分配量，也不得超过该行未发余量；"
+                + "记录供应商声明发货量、模拟物流承运商与模拟物流单号（均标注「模拟」）。每批累计声明发货量不得超过该仓分配量，也不得超过该行未发余量扣除待处理（PENDING）未发差异预占后的可继续发货余量；"
                 + "发货只产生平台/物流声明与在途，不增加库存、已验收成本或预付款，不自动生成未发差异；仓库实收由仓库在后续流程按批次确认（T8）。"
                 + "模拟物流信息不代表真实物流；未支付（尚未模拟下单或尚未完成订单拉取）或已关闭的采购单拒绝发货。");
         notes.put("replenishment", "从补货建议创建的采购行保留创建时的 T4 建议数量与最新采购覆盖原因；覆盖数量只用于本次采购，不修改销量、库存或既有采购单。");
@@ -1906,6 +1995,7 @@ public class PurchaseOrderService {
                 + "本单已上架可卖 " + listedSellableQuantity + " 个，待上架 " + Math.max(0, acceptedQualifiedQuantity
                 - listedSellableQuantity) + " 个；上架不改变残次品、已验收成本或预付款，店铺只读展示不占用、不扣减库存。");
         notes.put("discrepancy", "差异事项只有未发（SHORT）与到货破损（DAMAGED）两类；采购只能对未发余量创建 SHORT，"
+                + "同一采购行待处理（PENDING）SHORT 的累计数量不得超过未发余量（即每次创建不得超过未发余量扣除该行其他待处理 SHORT 预占后的余量）；"
                 + "DAMAGED 由验收残次自动生成。两类差异都只能由采购处理为「退款、不补发」：SHORT 确认后对应数量记为已取消未发，"
                 + "DAMAGED 确认后数量仍保留在残次品库存桶；金额 = 差异数量 × 采购行冻结单价，确认后不能撤回或重复处理；"
                 + "本版没有补发、退货物流、换货或人工改金额，也不确认退款到账（T12）。");
@@ -1930,10 +2020,12 @@ public class PurchaseOrderService {
                 platformOrderView(platformOrder),
                 prepaymentView(prepayment, platformOrder),
                 fulfillmentBoundary(order, platformOrder, order.totalQuantity(), declaredShipped, cancelledUnshipped,
+                        pendingShortQuantity, availableAfterShortReservation,
                         pendingReceipt.batchCount(), pendingReceipt.quantity()),
                 batchViews,
                 shipmentSummary(order.totalQuantity(), declaredShipped, cancelledUnshipped, shipmentBatches.size(),
                         receivedQuantity, acceptedQualifiedQuantity, defectiveQuantity),
+                shortReservation,
                 formatMoney(acceptedCostTotal),
                 "已验收成本 = Σ(验收合格量 × 采购行冻结单价)；残次品、未验收与未发数量不计入成本。"
                         + "预付款是整单已付，不因验收变化。",
@@ -1998,7 +2090,8 @@ public class PurchaseOrderService {
 
     private PurchaseOrderLineView toLineView(LineRow line, List<AllocationRow> allocations,
                                              PlatformOrderRow platformOrder, List<ShipmentBatchRow> lineBatches,
-                                             int cancelledUnshipped, int receivedQuantity,
+                                             int cancelledUnshipped, int pendingShortQuantity,
+                                             int receivedQuantity,
                                              Map<String, Integer> receivedByBatch,
                                              int acceptedQualifiedQuantity, int defectiveQuantity,
                                              Map<String, Integer> acceptedQualifiedByBatch,
@@ -2055,6 +2148,15 @@ public class PurchaseOrderService {
         boolean orderPaid = platformOrder != null && PLATFORM_ORDER_STATUS_PAID.equals(platformOrder.status());
         int platformPaidQuantity = orderPaid ? line.orderedQuantity() : 0;
         int unshippedRemaining = line.orderedQuantity() - declaredShipped - cancelledUnshipped;
+        int availableAfterShortReservation = Math.max(0, unshippedRemaining - pendingShortQuantity);
+        ShortReservationView shortReservation = new ShortReservationView(
+                pendingShortQuantity,
+                availableAfterShortReservation,
+                availableAfterShortReservation,
+                "本行待处理（PENDING）未发差异预占 " + pendingShortQuantity + " 个（这些数量仍在未发余量中、尚未取消，"
+                        + "不是已取消未发）；可创建未发差异余量 / 可继续声明发货余量 = max(0, 未发余量 "
+                        + unshippedRemaining + " - 待处理 SHORT 预占 " + pendingShortQuantity + ") = "
+                        + availableAfterShortReservation + " 个；声明发货还受本行各仓仓配余量限制。");
         int inTransitRemaining = Math.max(0, declaredShipped - receivedQuantity);
         int lineReceivableRemaining = Math.max(0,
                 line.orderedQuantity() - receivedQuantity - cancelledUnshipped);
@@ -2073,6 +2175,8 @@ public class PurchaseOrderService {
                 + "（验收合格 - 已上架可卖），上架可卖 " + listedSellableQuantity
                 + "（仓库上下文内上架事实），已取消未发 " + cancelledUnshipped
                 + "（来自已处理为退款、不补发的 SHORT 差异），已结算为 0（T12 交付）；"
+                + "待处理 SHORT 预占 " + pendingShortQuantity + " 个（尚未取消，不是已取消未发），"
+                + "可创建未发差异/可继续声明发货余量 " + availableAfterShortReservation + " 个；"
                 + "本行已验收成本 = 验收合格 " + acceptedQualifiedQuantity + " × ¥"
                 + formatMoney(line.unitPrice()) + " = ¥" + formatMoney(lineCost(line, acceptedQualifiedQuantity))
                 + "，残次与未验收不计入成本。");
@@ -2108,6 +2212,7 @@ public class PurchaseOrderService {
                 allocationViews,
                 shipmentSummary(line.orderedQuantity(), declaredShipped, cancelledUnshipped, lineBatches.size(),
                         receivedQuantity, acceptedQualifiedQuantity, defectiveQuantity),
+                shortReservation,
                 lineBatches.stream()
                         .map(batch -> shipmentBatchView(batch,
                                 receivedByBatch.getOrDefault(batch.shipmentBatchId(), 0),
@@ -2415,7 +2520,8 @@ public class PurchaseOrderService {
 
     private FulfillmentBoundaryView fulfillmentBoundary(OrderRow order, PlatformOrderRow platformOrder,
                                                         int orderedQuantity, int declaredShipped,
-                                                        int cancelledUnshipped, int pendingReceiptBatchCount,
+                                                        int cancelledUnshipped, int pendingShortQuantity,
+                                                        int availableToShipQuantity, int pendingReceiptBatchCount,
                                                         int pendingReceiptQuantity) {
         boolean orderPulled = platformOrder != null
                 && PLATFORM_ORDER_STATUS_PAID.equals(platformOrder.status());
@@ -2433,12 +2539,23 @@ public class PurchaseOrderService {
         }
         if (PLATFORM_ORDER_STATUS_PAID.equals(platformOrder.status())) {
             int unshippedRemaining = orderedQuantity - declaredShipped - cancelledUnshipped;
-            boolean shipmentAllowed = unshippedRemaining > 0;
+            boolean shipmentAllowed = availableToShipQuantity > 0;
             boolean receiptAllowed = pendingReceiptBatchCount > 0;
             String reason;
             if (shipmentAllowed) {
                 reason = "模拟平台订单已拉取并视为已支付（模拟）：允许后续发货，由采购创建模拟供应商发货批次（T7）；当前未发余量 "
-                        + unshippedRemaining + " 个。";
+                        + unshippedRemaining + " 个"
+                        + (pendingShortQuantity > 0
+                                ? "，其中待处理（PENDING）未发差异预占 " + pendingShortQuantity
+                                + " 个（尚未取消，不是已取消未发），可继续发货余量 " + availableToShipQuantity + " 个"
+                                : "")
+                        + "。";
+            } else if (unshippedRemaining > 0 && pendingShortQuantity > 0) {
+                reason = "模拟平台订单已拉取并视为已支付（模拟）：当前未发余量 " + unshippedRemaining
+                        + " 个，其中待处理（PENDING）未发差异预占 " + pendingShortQuantity
+                        + " 个（尚未取消，不是已取消未发），可继续发货余量 " + availableToShipQuantity
+                        + " 个；已预留给 PENDING SHORT 的数量不得再次声明发货，不能再创建模拟供应商发货批次（T7）；"
+                        + "请先由采购处理待处理未发差异（退款、不补发）；";
             } else {
                 reason = "模拟平台订单已拉取并视为已支付（模拟）：未发余量为 0，不能再创建模拟供应商发货批次（T7）；";
             }
@@ -2450,6 +2567,9 @@ public class PurchaseOrderService {
             }
             String note = "模拟供应商发货是采购执行的演示平台动作（T7），只产生供应商声明发货与在途，不代表仓库实收；"
                     + "收货由仓库在仓库作业页按当前仓库上下文对发往本仓的批次确认（T8），受批次剩余量与采购行可收余量双重限制；"
+                    + "待处理（PENDING）未发差异预占的数量尚未取消、不是已取消未发，但已预留给 PENDING SHORT，"
+                    + "不得再次声明发货；可继续发货余量 = max(0, 未发余量 - 待处理 SHORT 预占)，"
+                    + "且仍受各仓仓配余量限制；"
                     + "receiptAllowed 仅在订单已拉取（视为已支付）、未关闭且存在尚未收完的批次时为 true；"
                     + "全部实收后为 false（未支付或采购单关闭时同样为 false）；发货与收货都不等于验收合格、可卖或已验收成本，"
                     + "预付款不代表已收货或已验收。";

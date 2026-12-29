@@ -52,6 +52,9 @@ export function DiscrepancyPanel({
   const orderPaid = order.platformOrder?.status === 'PAID';
   const declaredOnLine = selectedLine?.shipmentSummary.declaredShippedQuantity ?? 0;
   const unshippedOnLine = selectedLine?.shipmentSummary.unshippedRemainingQuantity ?? 0;
+  const pendingShortOnLine = selectedLine?.shortReservation.pendingShortQuantity ?? 0;
+  const availableToCreateShortOnLine =
+    selectedLine?.shortReservation.availableToCreateShortQuantity ?? 0;
   const stateReason = !selectedLine
     ? '当前采购单没有采购行，不能创建未发差异。'
     : order.closed
@@ -64,7 +67,9 @@ export function DiscrepancyPanel({
             ? '该采购行尚无供应商声明发货，发货前不能创建未发差异；请先创建模拟供应商发货批次。'
             : unshippedOnLine <= 0
               ? '该采购行未发余量为 0，不能创建未发差异。'
-              : null;
+              : availableToCreateShortOnLine <= 0
+                ? `该采购行未发余量 ${unshippedOnLine} 个已被待处理（PENDING）未发差异预占 ${pendingShortOnLine} 个（尚未取消，不是已取消未发），当前可创建未发差异余量 0 个；请先由采购处理待处理未发差异（退款、不补发），不能重复创建。`
+                : null;
   const canOperateCreate = canCreateShort && !order.closed && stateReason === null && busy === null;
 
   async function createShort() {
@@ -256,6 +261,14 @@ export function DiscrepancyPanel({
           <strong>{order.quantityChain.cancelledUnshippedQuantity} 个</strong>
         </div>
         <div role="listitem" className="po-shipment-summary-item">
+          <span>待处理预占（PENDING SHORT）</span>
+          <strong>{order.shortReservation.pendingShortQuantity} 个</strong>
+        </div>
+        <div role="listitem" className="po-shipment-summary-item">
+          <span>可创建未发差异余量（扣除预占）</span>
+          <strong>{order.shortReservation.availableToCreateShortQuantity} 个</strong>
+        </div>
+        <div role="listitem" className="po-shipment-summary-item">
           <span>待处理差异</span>
           <strong>{order.pendingDiscrepancyCount} 条</strong>
         </div>
@@ -319,7 +332,7 @@ export function DiscrepancyPanel({
           </Button>
           <span className="mini-note" aria-label="未发差异上限提示">
             {selectedLine
-              ? `采购行 #${selectedLine.lineNo} 下单数量 ${selectedLine.orderedQuantity} 个，已声明发货 ${declaredOnLine} 个，已取消未发 ${selectedLine.quantityChain.cancelledUnshippedQuantity} 个，未发余量 ${unshippedOnLine} 个；本次最多可创建 ${unshippedOnLine} 个，超量由服务端拒绝。`
+              ? `采购行 #${selectedLine.lineNo} 下单数量 ${selectedLine.orderedQuantity} 个，已声明发货 ${declaredOnLine} 个，已取消未发 ${selectedLine.quantityChain.cancelledUnshippedQuantity} 个，未发余量 ${unshippedOnLine} 个；其中待处理（PENDING）未发差异预占 ${pendingShortOnLine} 个（尚未取消，不是已取消未发），可创建未发差异余量 ${availableToCreateShortOnLine} 个；本次最多可创建 ${availableToCreateShortOnLine} 个，超量由服务端拒绝。`
               : '当前采购单没有采购行。'}
           </span>
           {stateReason && (
@@ -346,6 +359,8 @@ export function DiscrepancyPanel({
       <p className="mini-note" aria-label="差异处理规则说明">
         未发（SHORT）差异只能对未发余量创建，确认后对应数量记为已取消未发；到货破损（DAMAGED）差异由验收残次自动生成，
         确认后数量仍保留在残次品库存桶。两类差异都只能处理为「退款、不补发」，金额 = 差异数量 × 采购行冻结单价；
+        同一采购行待处理（PENDING）SHORT 的累计数量不能超过未发余量：可创建未发差异余量 = max(0, 未发余量 − 待处理 SHORT 预占)，
+        待处理预占尚未取消、不是已取消未发，也不能再被声明发货；处理成功后预占转为已取消未发。
         确认后不能撤回或重复处理；不补发、不退货、不换货、不人工改金额，也不确认退款到账（T12 交付）。
       </p>
 

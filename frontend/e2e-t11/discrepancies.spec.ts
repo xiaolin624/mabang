@@ -336,6 +336,29 @@ test.describe.serial('T11 未发与破损差异：退款不补发', () => {
     const shortRow = panel.getByRole('row').filter({ hasText: '未发 1 个' });
     await expect(shortRow).toContainText('待处理');
 
+    // 待处理 SHORT 预占 1：未发余量仍为 1（不是已取消），可创建未发差异余量 0，重复创建被界面禁用。
+    await expect(diffSummary.getByRole('listitem').filter({ hasText: '待处理预占（PENDING SHORT）' }))
+      .toContainText('1 个');
+    await expect(diffSummary.getByRole('listitem').filter({ hasText: '可创建未发差异余量（扣除预占）' }))
+      .toContainText('0 个');
+    await expect(diffSummary.getByRole('listitem').filter({ hasText: '未发余量' })).toContainText('1 个');
+    await expect(diffSummary.getByRole('listitem').filter({ hasText: '已取消未发' })).toContainText('0 个');
+    await expect(panel.getByRole('button', { name: '创建未发差异' })).toBeDisabled();
+    await expect(panel.getByLabel('未发差异状态提示')).toContainText('待处理（PENDING）未发差异预占');
+    await expect(panel.getByLabel('未发差异状态提示')).toContainText('不是已取消未发');
+    await expect(panel.getByLabel('未发差异上限提示')).toContainText('可创建未发差异余量 0 个');
+    const shipmentPanelAfterShort = page.getByLabel('模拟供应商分批发货');
+    await expect(shipmentPanelAfterShort.getByLabel('模拟发货汇总')
+      .getByRole('listitem').filter({ hasText: '待处理 SHORT 预占（PENDING，尚未取消）' })).toContainText('1 个');
+    await expect(shipmentPanelAfterShort.getByLabel('模拟发货汇总')
+      .getByRole('listitem').filter({ hasText: '可继续发货余量' })).toContainText('0 个');
+    await expect(shipmentPanelAfterShort.getByLabel('发货状态提示'))
+      .toContainText('待处理（PENDING）未发差异预占');
+    await expect(shipmentPanelAfterShort.getByLabel('发货状态提示')).toContainText('不是已取消未发');
+    await expect(shipmentPanelAfterShort.getByRole('button', { name: '创建模拟发货批次' })).toBeDisabled();
+    await expect(page.getByLabel('采购单独立数量口径').getByLabel('未发余量 1', { exact: true })).toBeVisible();
+    await expect(page.getByLabel('采购单独立数量口径').getByLabel('已取消未发 0', { exact: true })).toBeVisible();
+
     // 仓库角色下处理按钮禁用（即使能看到该行）。
     await switchTo(page, '仓库', '吴仓管');
     await page.goto('/purchase-orders/PO-0002');
@@ -360,6 +383,16 @@ test.describe.serial('T11 未发与破损差异：退款不补发', () => {
     await expect(diffSummary.getByRole('listitem').filter({ hasText: '未发余量' })).toContainText('0 个');
     await expect(diffSummary.getByRole('listitem').filter({ hasText: '已取消未发' })).toContainText('1 个');
     await expect(diffSummary.getByRole('listitem').filter({ hasText: '待处理差异' })).toContainText('0 条');
+    await expect(diffSummary.getByRole('listitem').filter({ hasText: '待处理预占（PENDING SHORT）' }))
+      .toContainText('0 个');
+    await expect(diffSummary.getByRole('listitem').filter({ hasText: '可创建未发差异余量（扣除预占）' }))
+      .toContainText('0 个');
+    await expect(purchaserPanel.getByLabel('未发差异状态提示')).toContainText('未发余量为 0');
+    const shipmentPanelAfterProcess = page.getByLabel('模拟供应商分批发货');
+    await expect(shipmentPanelAfterProcess.getByLabel('模拟发货汇总')
+      .getByRole('listitem').filter({ hasText: '待处理 SHORT 预占（PENDING，尚未取消）' })).toContainText('0 个');
+    await expect(shipmentPanelAfterProcess.getByLabel('发货状态提示')).toContainText('未发余量为 0');
+    await expect(shipmentPanelAfterProcess.getByRole('button', { name: '创建模拟发货批次' })).toBeDisabled();
 
     // 取消后未发余量为 0：界面阻止再次创建 SHORT，不产生重复待退/差异。
     const supplierPendingBefore = await diffSummary
