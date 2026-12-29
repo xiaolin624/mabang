@@ -1,6 +1,6 @@
 # mabang — 马帮跨境采供协同工作台
 
-面向跨境电商的采购、收货、入库与结算演示系统。当前交付 **T1：可运行的真实货源目录**、**T2：本地 AI 以图找货**、**T3：供应商比较、选择与内部 SKU 建档**、**T4：店铺断货与补货建议**、**T5：创建采购单与独立数量链**、**T6：模拟下单、订单拉取与预付款**、**T7：模拟供应商分批发货** 与 **T14：真实快照刷新与历史价格保留**：
+面向跨境电商的采购、收货、入库与结算演示系统。当前交付 **T1：可运行的真实货源目录**、**T2：本地 AI 以图找货**、**T3：供应商比较、选择与内部 SKU 建档**、**T4：店铺断货与补货建议**、**T5：创建采购单与独立数量链**、**T6：模拟下单、订单拉取与预付款**、**T7：模拟供应商分批发货**、**T8：仓库实收与收货边界** 与 **T14：真实快照刷新与历史价格保留**：
 可切换老板、采购、仓库、财务、店铺五个演示身份，浏览由 120 条真实 1688 货源形成的 117 个内部 SKU，
 查看真实来源链接、采集时间、列表价格口径、起订量与原始采集证据；店铺只读页展示主杯子的真实商品图、
 最近 7 个完整日模拟销量、已断货 2 天与可卖库存 0；采购可查看补货建议 100 的完整公式与输入，并覆盖数量
@@ -20,7 +20,9 @@ Top-5 真实 1688 货源候选及可追溯证据；在“供应商比较”页�
 但不能执行模拟下单或订单拉取。界面、接口与审计均明确标注“模拟”，不代表真实交易或真实付款。
 已支付采购单可由采购按采购行创建模拟供应商发货批次并指定一个已分配仓库（主场景深圳仓 48 / 义乌仓 47，累计声明发货 95、在途 95、未发 5），
 每批带模拟物流单号与“模拟”标识；各仓累计声明发货量不得超过仓配分配量，也不得超过采购行未发余量；发货只产生声明发货与在途，
-不增加库存、已验收成本或预付款，不自动生成未发差异。收货、验收、上架、差异、退款与关闭等后续流程不在当前交付范围内。
+不增加库存、已验收成本或预付款，不自动生成未发差异。仓库操作人可在“仓库作业”页显式切换深圳仓 / 义乌仓上下文，每个上下文只看到发往本仓的待收货批次；
+主场景深圳仓实收 48、义乌仓实收 47 后，供应商声明发货 95、在途 0、仓库实收 95、未验收 95，验收合格 / 可卖 / 残次 / 已验收成本仍为 0，预付款仍 ¥1,380.00，店铺仍断货；
+允许在批次剩余量内分批实收，超批次或超采购行可收余量被拒绝且不产生库存、成本、预付款或退款。验收、上架、差异、退款与关闭等后续流程不在当前交付范围内。
 
 术语以 [GLOSSARY.md](GLOSSARY.md) 为准，数据与 AI 边界见 [docs/adr](docs/adr/)。
 
@@ -85,6 +87,7 @@ npm run dev:frontend    # http://localhost:5173
    - `V161__t5_purchase_orders_schema.sql`（T5）：`purchase_orders`、`purchase_order_lines`（冻结货源标识/标题/供应商/单价/来源快照与 T4 补货快照）、`purchase_order_allocations`（采购行 × 仓库分配）与采购单编号序列；只新增采购单相关表，不创建平台订单、预付款、发货、收货、验收、上架、差异、退款或财务表
     - `V181__t6_simulated_platform_order_prepayment.sql`（T6）：1688 模拟平台订单表 `platform_orders`（一张采购单最多一个平台订单；状态 `PENDING_PULL` 待拉取 / `PAID` 订单拉取后视为已支付）与预付款表 `prepayments`（一张采购单/一个平台订单最多一笔唯一预付款）；只新增模拟平台订单与预付款事实，不创建发货、收货、验收、上架、差异、退款或关闭表
     - `V201__t7_supplier_shipment_batches.sql`（T7）：发货批次表 `shipment_batches`（采购行 × 目的仓、供应商声明发货量、状态 `DECLARED`、模拟物流承运商/模拟物流单号、操作人与审计事件）；只新增模拟发货声明事实，不创建收货、验收、上架、差异、退款或关闭表
+    - `V221__t8_warehouse_receipts.sql`（T8）：仓库实收表 `goods_receipts`（发货批次 × 目的仓、本次实收数量、状态 `RECEIVED_NOT_ACCEPTED`、操作人与审计事件）；只新增仓库点收事实，只记录已实收未验收，不写库存余额/流水、验收、上架、差异、退款或关闭表
     - `V341__t14_snapshot_imports.sql`（T14）：`snapshot_imports` 导入记录（含 V3 基线种子导入记录：120 条真实货源）与 `offers.image_cache_stale` 图片缓存失效标记；不改写既有采购单、库存、财务表、基线快照或原始采集证据
 - 迁移只应用一次；再次启动同一数据库不会重复播种。删除数据库文件后重启会得到完全相同的数据（种子固定编码与排序）。
 - 重置演示数据：**先停止后端**，执行 `npm run reset:demo`（只删除 `data/mabang-demo*.db`），再启动即可。
@@ -262,6 +265,41 @@ npm run dev:frontend    # http://localhost:5173
   采购行仓库分配展示各仓已声明发货与仓配余量，数量链新增“未发余量”，批次与审计均标注“模拟”。1366×768 与 1920×1080 可用。
 - **迁移**：`V201__t7_supplier_shipment_batches.sql`（ticket 独占 `V201`–`V219` 范围）；不修改 `V181` 及更早迁移，不提前实现收货/验收/上架/差异/退款/关闭。
 
+## T8 交付内容
+
+- **仓库上下文与待收批次**：新增“仓库作业”页（`/warehouse`）与仓库实收接口：
+  `GET /api/warehouse/warehouses`（仓库上下文列表，五个角色均可读）、
+  `GET /api/warehouse/receipt-batches?warehouseId=WH-SZ`（当前仓库上下文工作台）。仓库操作人可显式切换深圳仓 / 义乌仓；
+  每个上下文页面与接口只返回发往所选仓库的发货批次与该仓实收记录，服务端对查询和动作都校验当前仓库上下文。不新增第六个角色。
+- **确认仓库实收**（`POST /api/warehouse/receipt-batches/{shipmentBatchId}/receipts`，仅仓库）：
+  请求体 `{"warehouseId": "WH-SZ", "quantity": 20}`。缺少/非法上下文返回 422 `WAREHOUSE_CONTEXT_REQUIRED` / `INVALID_WAREHOUSE_CONTEXT`，
+  未知仓库返回 422 `UNKNOWN_WAREHOUSE`；仓库上下文与批次目的仓不一致返回 403 `WAREHOUSE_CONTEXT_MISMATCH` 并写越权审计；
+  老板/店铺只读（授权守卫 403 `PERMISSION_DENIED` 并写 `PERMISSION_DENIED_WRITE`），
+  采购/财务不能代替收货（403 `PERMISSION_DENIED` 并写 `PERMISSION_DENIED_ACTION`）。
+- **双重数量限制与分批实收**：某批次累计实收不得超过供应商声明发货量（超出 409 `BATCH_RECEIPT_EXCEEDED`），
+  采购行累计实收不得超过采购行可收余量（下单数量 - 累计实收 - 已取消未发；T8 无取消事实，超出 409 `PURCHASE_LINE_RECEIVABLE_EXCEEDED`）；
+  非法数量/字段返回 422 `INVALID_RECEIPT_QUANTITY` / `INVALID_REQUEST_BODY`，客户端提交累计实收、未验收数量、库存、成本、预付款、退款、状态或单据结果返回 422 `CLIENT_RESULT_NOT_ACCEPTED`。
+  允许在批次剩余量内分批实收，剩余未收数量继续保留为在途；所有失败请求无副作用。采购单行锁保证并发的实收请求不会超出批次剩余量或重复记账。
+- **数量链与“未验收”**：数量链新增 `receivedNotAcceptedQuantity`（未验收）；`inTransitQuantity = 供应商声明发货量 - 仓库实收量`，
+  `warehouseReceivedQuantity` 来自仓库实收事实。主场景深圳仓实收 48、义乌仓实收 47 后：
+  供应商声明发货量 95、在途 0、采购单/采购行仓库实收 95、未验收 95、验收合格 0、上架可卖 0、残次 0、已取消未发 0、已结算 0；
+  已验收成本 `acceptedCost=0.00`，预付款仍 `PREPAY-PO-0001` ¥1,380.00，店铺可卖库存仍 0、状态仍“断货”、无恢复事件。
+  采购单详情批次与仓库分配补充已实收、批次剩余、采购行可收余量、实收状态与未验收数量；财务只读视图补充已验收成本（T8 为 0.00）与已实收未验收数量。
+- **实收事实与边界**：`goods_receipts` 只记录某批次在某仓的点收数量（状态 `RECEIVED_NOT_ACCEPTED`，数据来源 `WAREHOUSE_ACTION`）。
+  实收只写实收事实、审计与数量链派生；不写 `inventory_balances` / `inventory_movements`，不产生验收合格、上架可卖、残次、已验收成本、预付款或退款，
+  不使店铺恢复。验收（T9）、上架（T10）、差异（T11）、退款到账与关闭（T12）仍由后续 ticket 交付。
+- **审计**：每次实收写 `WAREHOUSE_RECEIPT_CONFIRMED`（对象 `SHIPMENT_BATCH`、对象 ID 为批次号），记录经办仓库、批次、采购单、采购行、
+  操作人、角色、时间、本次实收量与累计数量，明细含 `warehouseId/warehouseName`、`shipmentBatchId`、`receivedQuantity`、
+  `cumulativeBatchReceivedQuantity`、`remainingReceivableQuantity`、`lineReceivedQuantity`、`lineReceivableRemainingQuantity` 以及
+  `doesNotWrite`（库存/库存流水/已验收成本/预付款/退款/店铺恢复）边界。
+- **前端**：主导航新增“仓库作业”页：当前仓库上下文切换（深圳仓/义乌仓，带当前上下文提示）、本仓实收汇总、本仓待收货批次表、
+  “确认实收”表单（待收批次、本次实收数量、本次最多可收提示与超量错误提示）、本仓实收未验收批次表与本仓实收记录表；
+  角色无权时禁用并说明原因（老板/店铺只读，采购/财务不能代替收货），模拟物流/批次信息沿用 T7 的“模拟”标识，不声称真实物流。
+  采购单详情批次表与财务对账页同步展示实收/未验收与已验收成本 0；1366×768 与 1920×1080 可用。
+- **迁移**：`V221__t8_warehouse_receipts.sql`（ticket 独占 `V221`–`V239` 范围）；不修改 `V201` 及更早迁移，不提前实现验收/上架/差异/退款/关闭。
+- **测试**：`WarehouseReceiptApiTest`（主场景 48/47、分批实收、超批次/超可收余量 409、错误仓库上下文/角色 403、数量/字段 422、客户端结果拒绝、并发、审计与无库存/成本/店铺副作用）；
+  Playwright `frontend/e2e-t8/warehouse-receipt.spec.ts`（独立端口 18084、独立 JVM/内存库：界面走通两仓分批实收、超收拒绝、未验收、店铺未恢复、角色禁用、审计与 1920×1080）。
+
 ## 数据与来源
 
 - 真实快照：`data/snapshots/1688-offers.json`（2026-12-29 从 1688 两个公开 SEO 频道页采集，共 120 条；不含任何合成 1688 货源）。
@@ -299,7 +337,7 @@ npm run dev:frontend    # http://localhost:5173
 | --- | --- |
 | `GET /api/health` | 公开。服务状态、服务名、版本、+08:00 时间 |
 | `GET /api/operators` | 公开。五个固定演示操作人及其角色、只读标记 |
-| `GET /api/me` | 当前操作人、服务端推导的角色、只读标记与服务端权限（所有角色含 `STORE_VIEW`、`REPLENISHMENT_VIEW`、`SOURCING_VIEW`、`PURCHASE_ORDER_VIEW`、`FINANCE_VIEW`；采购另有 `REPLENISHMENT_OVERRIDE`、`AI_IMAGE_SEARCH`、`SOURCE_CONFIRM`、`OFFER_BIND`、`SKU_CREATE_FROM_OFFER`、`PURCHASE_ORDER_CREATE`、`SIMULATE_PLATFORM_ORDER`、`PULL_PLATFORM_ORDER`） |
+| `GET /api/me` | 当前操作人、服务端推导的角色、只读标记与服务端权限（所有角色含 `STORE_VIEW`、`REPLENISHMENT_VIEW`、`SOURCING_VIEW`、`PURCHASE_ORDER_VIEW`、`FINANCE_VIEW`、`WAREHOUSE_RECEIPT_VIEW`；采购另有 `REPLENISHMENT_OVERRIDE`、`AI_IMAGE_SEARCH`、`SOURCE_CONFIRM`、`OFFER_BIND`、`SKU_CREATE_FROM_OFFER`、`PURCHASE_ORDER_CREATE`、`SIMULATE_PLATFORM_ORDER`、`PULL_PLATFORM_ORDER`、`CREATE_SHIPMENT_BATCH`；仓库另有 `CONFIRM_WAREHOUSE_RECEIPT`） |
 | `GET /api/catalog/summary` | 统计（120/117/4/10/52/0/119 cached/1 missing/117）、快照、来源证据、分面、数据来源图例 |
 | `GET /api/catalog/skus` | 参数 `keyword`、`category`、`source`、`page`（默认 1）、`size`（默认 20，1–100）；按主 SKU 优先、SKU 编码稳定排序 |
 | `GET /api/catalog/skus/{skuCode}` | 内部 SKU 详情、全部关联货源与口径说明 |
@@ -327,6 +365,9 @@ npm run dev:frontend    # http://localhost:5173
 | `POST /api/purchase-orders/{purchaseOrderId}/pull-order` | T6。仅采购。订单拉取：同一事务把模拟平台订单标记为已支付（`PAID`，仅模拟）并只生成一笔预付款（金额=整单总额，平台已付数量=整单数量）；重复/并发拉取幂等 200 `idempotent=true`，不生成第二笔预付款；未模拟下单 409 `PLATFORM_ORDER_NOT_PLACED`；写 `SIMULATED_PLATFORM_ORDER_PULLED` 审计 |
 | `GET /api/finance/purchase-orders` | T6。财务只读视图分页列表（`page`、`size`）：采购单、阶段、模拟平台订单、平台已付数量、预付款与金额；五个角色均可只读查看，无任何写入口 |
 | `GET /api/finance/purchase-orders/{purchaseOrderId}` | T6。单张采购单的财务只读视图（同上）；未知采购单 404 |
+| `GET /api/warehouse/warehouses` | T8。仓库上下文列表（深圳仓 `WH-SZ`、义乌仓 `WH-YW`）；五个角色均可读，不新增业务角色 |
+| `GET /api/warehouse/receipt-batches?warehouseId=WH-SZ` | T8。当前仓库上下文工作台：只返回发往所选仓库的发货批次与该仓实收记录，含待收数量、已实收未验收、批次剩余与采购行可收余量；缺少/未知 `warehouseId` 返回 422 |
+| `POST /api/warehouse/receipt-batches/{shipmentBatchId}/receipts` | T8。仅仓库。body `{"warehouseId":"WH-SZ","quantity":20}`；仓库上下文须与批次目的仓一致；受批次剩余量与采购行可收余量双重限制（超量 409），只写实收事实与审计，不写库存/成本/预付款/退款 |
 错误响应统一结构（HTTP 状态 + 错误代码 + 大类 + 中文说明 + 路径 + +08:00 时间戳）：
 
 ```json
@@ -363,6 +404,9 @@ npm run dev:frontend    # http://localhost:5173
 | 409 | `PLATFORM_ORDER_ALREADY_EXISTS` / `PLATFORM_ORDER_NOT_PLACED` | `BUSINESS_STATE` | T6 重复模拟下单被拒绝；尚未模拟下单时尝试订单拉取 |
 | 422 | `CLIENT_RESULT_NOT_ACCEPTED` / `INVALID_REQUEST_BODY` | `INPUT` | T6 模拟平台动作请求体提交金额/状态等客户端结果字段，或请求体不是 JSON 对象 |
 | 403 | `PERMISSION_DENIED` | `PERMISSION` | T6 非采购角色（老板/店铺由授权守卫，仓库/财务由服务端角色校验）执行模拟下单或订单拉取，并写审计 |
+| 403 | `WAREHOUSE_CONTEXT_MISMATCH` | `PERMISSION` | T8 仓库在错误仓库上下文确认发往其他仓库的批次实收；不产生实收，并写 `PERMISSION_DENIED_ACTION` 审计 |
+| 409 | `BATCH_RECEIPT_EXCEEDED` / `PURCHASE_LINE_RECEIVABLE_EXCEEDED` / `PURCHASE_ORDER_CLOSED` | `BUSINESS_STATE` | T8 某批累计实收超过供应商声明发货量、采购行累计实收超过可收余量，或采购单已关闭；不写入实收、库存、成本、预付款或退款 |
+| 422 | `INVALID_RECEIPT_QUANTITY` / `WAREHOUSE_CONTEXT_REQUIRED` / `INVALID_WAREHOUSE_CONTEXT` / `UNKNOWN_WAREHOUSE` / `CLIENT_RESULT_NOT_ACCEPTED` | `INPUT` | T8 实收数量非正整数、缺少/非法/未知仓库上下文，或客户端提交累计实收、未验收数量、库存、成本、预付款、退款、状态与单据结果字段 |
 | 503 | `AI_MODEL_UNAVAILABLE` / `AI_MODEL_INTEGRITY_FAILED` / `AI_INDEX_BUILD_FAILED` / `AI_INFERENCE_FAILED` / `AI_BUSY` | `UNAVAILABLE` | T2 模型缺失/加载失败、文件校验失败、索引/推理失败或并发繁忙；不返回假候选 |
 | 500 | `INTERNAL_ERROR` | `INTERNAL` | 未预期异常；不暴露堆栈或底层文本 |
 

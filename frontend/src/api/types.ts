@@ -800,6 +800,7 @@ export interface PurchaseOrderQuantityChain {
   inTransitQuantity: number;
   unshippedQuantity: number;
   warehouseReceivedQuantity: number;
+  receivedNotAcceptedQuantity: number;
   acceptedQualifiedQuantity: number;
   listedSellableQuantity: number;
   defectiveQuantity: number;
@@ -1022,6 +1023,12 @@ export interface PurchaseOrderShipmentBatch {
   supplierDeclaredQuantity: number;
   status: string;
   statusLabel: string;
+  warehouseReceivedQuantity: number;
+  remainingReceivableQuantity: number;
+  lineReceivableRemainingQuantity: number;
+  receivedNotAcceptedQuantity: number;
+  receiptStatus: string;
+  receiptStatusLabel: string;
   simulated: boolean;
   simulationLabel: string;
   simulatedCarrier: string;
@@ -1039,6 +1046,8 @@ export interface PurchaseOrderShipmentSummary {
   inTransitQuantity: number;
   unshippedRemainingQuantity: number;
   batchCount: number;
+  warehouseReceivedQuantity: number;
+  receivedNotAcceptedQuantity: number;
   dataSource: string;
   dataSourceLabel: string;
   note: string;
@@ -1063,6 +1072,10 @@ export interface FinancePurchaseOrder {
   platformOrder: PurchaseOrderPlatformOrder | null;
   prepayment: PurchaseOrderPrepayment | null;
   platformPaidQuantity: number;
+  acceptedCost: string;
+  acceptedCostNote: string;
+  receivedNotAcceptedQuantity: number;
+  acceptedQualifiedQuantity: number;
   prepaymentStatus: string;
   prepaymentStatusLabel: string;
   dataSourceLegend: DataSourceLegendItem[];
@@ -1171,4 +1184,100 @@ export interface SnapshotImportList {
   total: number;
   currentSnapshotId: string;
   note: string;
+}
+
+/* ------------------------------ T8 仓库实收与收货边界 ------------------------------ */
+
+/** 仓库上下文：当前所选仓库决定仓库作业页与接口可见的批次范围。 */
+export interface WarehouseContext {
+  warehouseId: string;
+  warehouseName: string;
+}
+
+export interface WarehouseContextList {
+  generatedAt: string;
+  items: WarehouseContext[];
+  notes: Record<string, string>;
+}
+
+/** 仓库实收记录：只表示某批次在本仓的点收数量，状态为已实收未验收。 */
+export interface GoodsReceipt {
+  receiptId: string;
+  receiptNo: string;
+  purchaseOrderId: string;
+  lineId: number;
+  lineNo: number;
+  skuCode: string;
+  skuName: string;
+  shipmentBatchId: string;
+  shipmentBatchNo: string;
+  warehouseId: string;
+  warehouseName: string;
+  receivedQuantity: number;
+  status: string;
+  statusLabel: string;
+  receivedAt: string;
+  receivedBy: PurchaseOrderOperator;
+  dataSource: string;
+  dataSourceLabel: string;
+  note: string;
+}
+
+/** 当前仓库上下文中的发货批次：声明发货量、本批已实收、批次剩余与采购行可收余量分别展示。 */
+export interface WarehouseReceiptBatch {
+  shipmentBatchId: string;
+  shipmentBatchNo: string;
+  purchaseOrderId: string;
+  lineId: number;
+  lineNo: number;
+  skuCode: string;
+  skuName: string;
+  warehouseId: string;
+  warehouseName: string;
+  supplierDeclaredQuantity: number;
+  warehouseReceivedQuantity: number;
+  remainingReceivableQuantity: number;
+  orderedQuantity: number;
+  lineReceivedQuantity: number;
+  lineReceivableRemainingQuantity: number;
+  receivedNotAcceptedQuantity: number;
+  receiptStatus: string;
+  receiptStatusLabel: string;
+  purchaseOrderClosed: boolean;
+  simulated: boolean;
+  simulationLabel: string;
+  simulatedCarrier: string;
+  simulatedTrackingNo: string;
+  logisticsNote: string | null;
+  declaredAt: string;
+  declaredBy: PurchaseOrderOperator;
+  dataSource: string;
+  dataSourceLabel: string;
+  note: string;
+}
+
+export interface WarehouseReceiptWorklist {
+  warehouseId: string;
+  warehouseName: string;
+  generatedAt: string;
+  pendingBatchCount: number;
+  pendingReceivableQuantity: number;
+  receivedNotAcceptedQuantity: number;
+  acceptedQualifiedQuantity: number;
+  listedSellableQuantity: number;
+  defectiveQuantity: number;
+  acceptedCost: string;
+  receiptCount: number;
+  batches: WarehouseReceiptBatch[];
+  receipts: GoodsReceipt[];
+  notes: Record<string, string>;
+}
+
+export interface WarehouseReceiptActionResult {
+  purchaseOrder: PurchaseOrderDetail;
+  shipmentBatch: WarehouseReceiptBatch;
+  receipt: GoodsReceipt;
+  worklist: WarehouseReceiptWorklist;
+  auditEventId: number;
+  message: string;
 }

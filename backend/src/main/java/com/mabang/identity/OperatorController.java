@@ -56,7 +56,7 @@ public class OperatorController {
         body.put("readOnly", operator.readOnly());
         List<String> permissions = new ArrayList<>(List.of(
                 "CATALOG_VIEW", "AUDIT_VIEW", "STORE_VIEW", "REPLENISHMENT_VIEW", "SOURCING_VIEW",
-                "PURCHASE_ORDER_VIEW", "FINANCE_VIEW"));
+                "PURCHASE_ORDER_VIEW", "FINANCE_VIEW", "WAREHOUSE_RECEIPT_VIEW"));
         if (operator.role() == Role.PURCHASER) {
             permissions.add("REPLENISHMENT_OVERRIDE");
             permissions.add("AI_IMAGE_SEARCH");
@@ -67,6 +67,9 @@ public class OperatorController {
             permissions.add("SIMULATE_PLATFORM_ORDER");
             permissions.add("PULL_PLATFORM_ORDER");
             permissions.add("CREATE_SHIPMENT_BATCH");
+        }
+        if (operator.role() == Role.WAREHOUSE) {
+            permissions.add("CONFIRM_WAREHOUSE_RECEIPT");
         }
         body.put("permissions", permissions);
         body.put("roleSource", "SERVER_DERIVED_FROM_OPERATOR");

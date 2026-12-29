@@ -149,6 +149,20 @@ export function ShipmentBatchesPanel({
       ),
     },
     {
+      title: '仓库实收 / 未验收',
+      key: 'received',
+      width: 170,
+      render: (_, batch) => (
+        <div className="stack-cell">
+          <strong>{batch.warehouseReceivedQuantity} 个</strong>
+          <span className="mini-note">
+            批次剩余 {batch.remainingReceivableQuantity} 个 · 未验收 {batch.receivedNotAcceptedQuantity} 个
+          </span>
+          <span className="pill pill-ghost">{batch.receiptStatusLabel}</span>
+        </div>
+      ),
+    },
+    {
       title: '模拟物流信息',
       key: 'logistics',
       width: 220,
@@ -242,6 +256,10 @@ export function ShipmentBatchesPanel({
         <div role="listitem" className="po-shipment-summary-item">
           <span>仓库实收</span>
           <strong>{order.quantityChain.warehouseReceivedQuantity} 个</strong>
+        </div>
+        <div role="listitem" className="po-shipment-summary-item">
+          <span>未验收（已实收未验收）</span>
+          <strong>{order.quantityChain.receivedNotAcceptedQuantity} 个</strong>
         </div>
         <div role="listitem" className="po-shipment-summary-item">
           <span>发货批次</span>
@@ -351,7 +369,7 @@ export function ShipmentBatchesPanel({
             pagination={false}
             columns={columns}
             dataSource={order.shipmentBatches}
-            scroll={{ x: 960 }}
+            scroll={{ x: 1120 }}
           />
         )}
       </div>
