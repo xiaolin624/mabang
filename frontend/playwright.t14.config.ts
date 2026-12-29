@@ -1,6 +1,6 @@
 import { defineConfig } from '@playwright/test';
 
-const port = Number(process.env.E2E_T14_PORT ?? 18082);
+const port = Number(process.env.E2E_T14_PORT ?? 18083);
 
 /**
  * T14 浏览器只读记录测试：使用独立的 Java 进程与内存 H2，避免一次真实快照刷新写入

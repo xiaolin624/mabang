@@ -3,6 +3,7 @@ import { AppShell } from './components/AppShell';
 import AuditPage from './pages/AuditPage';
 import AiImageSearchPage from './pages/AiImageSearchPage';
 import CatalogPage from './pages/CatalogPage';
+import FinancePage from './pages/FinancePage';
 import NotFoundPage from './pages/NotFoundPage';
 import OfferDetailPage from './pages/OfferDetailPage';
 import PurchaseOrderCreatePage from './pages/PurchaseOrderCreatePage';
@@ -30,6 +31,7 @@ export default function App() {
         <Route path="/purchase-orders" element={<PurchaseOrdersPage />} />
         <Route path="/purchase-orders/new" element={<PurchaseOrderCreatePage />} />
         <Route path="/purchase-orders/:purchaseOrderId" element={<PurchaseOrderDetailPage />} />
+        <Route path="/finance" element={<FinancePage />} />
         <Route path="/audit" element={<AuditPage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>

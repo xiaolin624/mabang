@@ -910,6 +910,9 @@ export interface PurchaseOrderDetail {
   creationDataSourceLabel: string;
   closed: boolean;
   closedAt: string | null;
+  platformOrder: PurchaseOrderPlatformOrder | null;
+  prepayment: PurchaseOrderPrepayment | null;
+  fulfillmentBoundary: PurchaseOrderFulfillmentBoundary;
   lines: PurchaseOrderLine[];
   quantityChain: PurchaseOrderQuantityChain;
   dataSourceLegend: DataSourceLegendItem[];
@@ -926,11 +929,92 @@ export interface PurchaseOrderListItem {
   totalQuantity: number;
   lineCount: number;
   quantityChain: PurchaseOrderQuantityChain;
+  platformOrder: PurchaseOrderPlatformOrder | null;
+  prepayment: PurchaseOrderPrepayment | null;
   skuCodes: string[];
   createdAt: string;
   createdBy: PurchaseOrderOperator;
   creationDataSource: string;
   creationDataSourceLabel: string;
+}
+
+/* ------------------------------ T6 模拟下单、订单拉取与预付款 ------------------------------ */
+
+/** 模拟 1688 平台订单：待拉取时未视为已支付；订单拉取后视为已支付（模拟）。 */
+export interface PurchaseOrderPlatformOrder {
+  platformOrderId: string;
+  platformOrderNo: string;
+  purchaseOrderId: string;
+  status: string;
+  statusLabel: string;
+  simulated: boolean;
+  simulationLabel: string;
+  paid: boolean;
+  platformPaidQuantity: number;
+  currency: string;
+  totalQuantity: number;
+  totalAmount: string;
+  placedAt: string;
+  placedBy: PurchaseOrderOperator;
+  pulledAt: string | null;
+  pulledBy: PurchaseOrderOperator | null;
+  dataSource: string;
+  dataSourceLabel: string;
+  notes: Record<string, string>;
+}
+
+/** 模拟预付款：订单拉取后生成且只生成一笔，金额等于平台订单整单金额。 */
+export interface PurchaseOrderPrepayment {
+  prepaymentId: string;
+  purchaseOrderId: string;
+  platformOrderId: string;
+  platformOrderNo: string;
+  amount: string;
+  currency: string;
+  paidQuantity: number;
+  status: string;
+  statusLabel: string;
+  simulated: boolean;
+  simulationLabel: string;
+  dataSource: string;
+  dataSourceLabel: string;
+  recordedAt: string;
+  recordedBy: PurchaseOrderOperator;
+  note: string;
+}
+
+/** 发货/收货状态边界：只有完成订单拉取（视为已支付）后才允许后续发货（T7 交付）。 */
+export interface PurchaseOrderFulfillmentBoundary {
+  orderPulled: boolean;
+  shipmentAllowed: boolean;
+  receiptAllowed: boolean;
+  reason: string;
+  note: string;
+}
+
+export interface PurchaseOrderPlatformActionResult {
+  purchaseOrder: PurchaseOrderDetail;
+  auditEventId: number;
+  idempotent: boolean;
+  message: string;
+}
+
+/** 财务只读视图：当前仅展示预付款与平台已付数量。 */
+export interface FinancePurchaseOrder {
+  purchaseOrderId: string;
+  supplierId: string;
+  supplierName: string;
+  currency: string;
+  totalAmount: string;
+  totalQuantity: number;
+  stage: PurchaseOrderStage;
+  platformOrder: PurchaseOrderPlatformOrder | null;
+  prepayment: PurchaseOrderPrepayment | null;
+  platformPaidQuantity: number;
+  prepaymentStatus: string;
+  prepaymentStatusLabel: string;
+  dataSourceLegend: DataSourceLegendItem[];
+  notes: Record<string, string>;
 }
 
 export interface PurchaseOrderCreationResult {
