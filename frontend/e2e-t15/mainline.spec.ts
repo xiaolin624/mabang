@@ -18,7 +18,7 @@ const WRITE_ACTION_BUTTONS =
 
 async function switchTo(page: Page, roleLabel: string, name: string) {
   await page.getByRole('button', { name: `切换到${roleLabel}视角` }).click();
-  await expect(page.locator('.identity-name').filter({ hasText: name }).first()).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: name }).first()).toBeVisible();
 }
 
 async function expectNoHorizontalOverflow(page: Page, context: string) {
@@ -121,7 +121,7 @@ test.describe.serial('T15 离线演示整线验收', () => {
     await expect(initialStatus).toContainText('已断货 2 天');
     await expect(initialStatus).toContainText('可卖库存（全仓合计）0 个');
     await expect(page.getByLabel('店铺库存恢复事件')).toContainText('暂无恢复事件');
-    await expect(page.locator('.identity-name').filter({ hasText: '王老板' }).first()).toBeVisible();
+    await expect(page.getByRole('status').filter({ hasText: '王老板' }).first()).toBeVisible();
     await expectNoHorizontalOverflow(page, '初始店铺页 1366×768');
 
     // 切换采购，上传真实杯子派生照片（中心 70% 裁剪），AI 只给候选，必须人工确认。

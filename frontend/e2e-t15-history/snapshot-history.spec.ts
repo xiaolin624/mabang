@@ -19,7 +19,7 @@ const DEACTIVATED_OFFER = '1055156460227';
 
 async function switchTo(page: Page, roleLabel: string, name: string) {
   await page.getByRole('button', { name: `切换到${roleLabel}视角` }).click();
-  await expect(page.locator('.identity-name').filter({ hasText: name }).first()).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: name }).first()).toBeVisible();
 }
 
 function buildRefreshedSnapshot() {
@@ -149,11 +149,11 @@ test.describe.serial('T15 快照刷新后的历史采购单与停用货源', () 
     await page.goto('/purchase-orders/new');
     await expect(page.getByRole('heading', { level: 1, name: '创建采购单' })).toBeVisible();
     await expect(page.getByText('暂无可创建采购单的已确认货源')).toBeVisible();
-    const unavailable = page.getByText('已确认但暂不可用于新采购的货源');
+    const unavailable = page.getByRole('region', { name: '已确认但暂不可用于新采购的货源' });
     await expect(unavailable).toBeVisible();
-    await expect(page.locator('.po-ineligible-list')).toContainText('SKU-0001');
-    await expect(page.locator('.po-ineligible-list')).toContainText(DEACTIVATED_OFFER);
-    await expect(page.locator('.po-ineligible-list')).toContainText('货源已不可用于新采购');
+    await expect(unavailable).toContainText('SKU-0001');
+    await expect(unavailable).toContainText(DEACTIVATED_OFFER);
+    await expect(unavailable).toContainText('货源已不可用于新采购');
     await expect(page.getByRole('button', { name: '创建采购单' })).toHaveCount(0);
     await expect(page.getByLabel('第 1 行货源')).toHaveCount(0);
 

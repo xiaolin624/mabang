@@ -16,6 +16,7 @@ import org.springframework.test.context.TestPropertySource;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -67,6 +68,28 @@ class SnapshotImportPurchaseHistoryApiTest extends ApiTestSupport {
         } catch (Exception error) {
             throw new AssertionError("序列化快照失败", error);
         }
+    }
+
+    /** 递归反转 JSON 对象字段顺序（业务语义不变，文件字节与字段顺序变化）。 */
+    private JsonNode reverseFields(JsonNode node) {
+        if (node.isObject()) {
+            ObjectNode reversed = objectMapper.createObjectNode();
+            List<String> names = new ArrayList<>();
+            node.fieldNames().forEachRemaining(names::add);
+            for (int index = names.size() - 1; index >= 0; index -= 1) {
+                String name = names.get(index);
+                reversed.set(name, reverseFields(node.get(name)));
+            }
+            return reversed;
+        }
+        if (node.isArray()) {
+            ArrayNode reversed = objectMapper.createArrayNode();
+            for (JsonNode item : node) {
+                reversed.add(reverseFields(item));
+            }
+            return reversed;
+        }
+        return node;
     }
 
     private ObjectNode findOffer(ObjectNode snapshot, String offerId) {
@@ -321,5 +344,94 @@ class SnapshotImportPurchaseHistoryApiTest extends ApiTestSupport {
         assertThat(json(deactivatedMainRejected).path("code").asText())
                 .isEqualTo("OFFER_INACTIVE_FOR_NEW_PURCHASE");
         assertThat(json(get("/api/purchase-orders", "op-owner")).path("total").asInt()).isEqualTo(2);
+    }
+
+    @Test
+    @Order(2)
+    void replaying_an_older_semantically_equivalent_snapshot_after_a_newer_version_is_idempotent_and_does_not_pollute_history() {
+        // 当前状态（Order 1 之后）：主货源已由 2026-12-31 快照更新为 15.80；历史 PO-0001/PO-0002 冻结各自值。
+        JsonNode frozenPo1 = orderDetail("PO-0001");
+        JsonNode frozenPo2 = orderDetail("PO-0002");
+        assertThat(frozenPo1).isEqualTo(detailBeforeRefresh);
+        assertThat(frozenPo2.path("lines").get(0).path("unitPrice").asText()).isEqualTo("15.80");
+
+        String snapshotA = "1688-public-seo-2027-02-01";
+        ObjectNode treeA = baselineTree();
+        treeA.put("snapshotId", snapshotA);
+        treeA.put("capturedAt", "2027-02-01T08:00:00+08:00");
+        for (JsonNode offer : treeA.withArray("offers")) {
+            ((ObjectNode) offer.get("provenance")).put("capturedAt", "2027-02-01T08:00:00+08:00");
+        }
+        ObjectNode mainA = findOffer(treeA, MAIN_OFFER);
+        mainA.put("title", "A 版本主杯标题 定制款 316 不锈钢吸管保温杯");
+        mainA.put("listPrice", "16.20");
+        ((ObjectNode) mainA.get("supplier")).put("name", "A 版本供应商有限公司");
+        String bodyA = write(treeA);
+        ResponseEntity<String> importedA = postOps(bodyA);
+        assertThat(importedA.getStatusCode()).as("导入 A：%s", importedA.getBody()).isEqualTo(HttpStatus.OK);
+        JsonNode recordA = json(importedA).path("importRecord");
+        assertThat(recordA.path("snapshotId").asText()).isEqualTo(snapshotA);
+        long importIdA = recordA.path("importId").asLong();
+        JsonNode offerA = json(get("/api/catalog/offers/" + MAIN_OFFER, "op-owner")).path("offer");
+        assertThat(offerA.path("listPrice").asText()).isEqualTo("16.20");
+        assertThat(offerA.path("provenance").path("snapshotId").asText()).isEqualTo(snapshotA);
+
+        // 后续更高版本 B 更新同一批货源（offers.snapshot_id 全部移动到 B）。
+        String snapshotB = "1688-public-seo-2027-03-01";
+        ObjectNode treeB = baselineTree();
+        treeB.put("snapshotId", snapshotB);
+        treeB.put("capturedAt", "2027-03-01T08:00:00+08:00");
+        for (JsonNode offer : treeB.withArray("offers")) {
+            ((ObjectNode) offer.get("provenance")).put("capturedAt", "2027-03-01T08:00:00+08:00");
+        }
+        ObjectNode mainB = findOffer(treeB, MAIN_OFFER);
+        mainB.put("title", "B 版本主杯标题 定制款 316 不锈钢吸管保温杯");
+        mainB.put("listPrice", "17.30");
+        ((ObjectNode) mainB.get("supplier")).put("name", "B 版本供应商有限公司");
+        ResponseEntity<String> importedB = postOps(write(treeB));
+        assertThat(importedB.getStatusCode()).as("导入 B：%s", importedB.getBody()).isEqualTo(HttpStatus.OK);
+        JsonNode offerB = json(get("/api/catalog/offers/" + MAIN_OFFER, "op-owner")).path("offer");
+        assertThat(offerB.path("listPrice").asText()).isEqualTo("17.30");
+        assertThat(offerB.path("provenance").path("snapshotId").asText()).isEqualTo(snapshotB);
+
+        int importsBeforeReplay = json(get("/api/catalog/snapshot-imports", "op-owner")).path("total").asInt();
+
+        // 再次提交旧版本 A：仅 JSON 字段顺序与排版变化（语义等价）→ 仍幂等返回原 A 导入记录，而不是 409。
+        String reorderedA = write((ObjectNode) reverseFields(treeA));
+        assertThat(reorderedA).isNotEqualTo(bodyA);
+        ResponseEntity<String> replayA = postOps(reorderedA);
+        assertThat(replayA.getStatusCode()).as("重放旧版本 A：%s", replayA.getBody()).isEqualTo(HttpStatus.OK);
+        JsonNode replayBody = json(replayA);
+        assertThat(replayBody.path("status").asText()).isEqualTo("IDEMPOTENT_REPLAY");
+        assertThat(replayBody.path("idempotentReplay").asBoolean()).isTrue();
+        assertThat(replayBody.path("changed").asBoolean()).isFalse();
+        assertThat(replayBody.path("importRecord").path("snapshotId").asText()).isEqualTo(snapshotA);
+        assertThat(replayBody.path("importRecord").path("importId").asLong()).isEqualTo(importIdA);
+        assertThat(json(get("/api/catalog/snapshot-imports", "op-owner")).path("total").asInt())
+                .isEqualTo(importsBeforeReplay);
+
+        // 旧版本重放不得污染当前目录（仍是 B 的值），也不得改写历史采购单冻结值。
+        JsonNode offerAfterReplay = json(get("/api/catalog/offers/" + MAIN_OFFER, "op-owner")).path("offer");
+        assertThat(offerAfterReplay.path("title").asText()).contains("B 版本主杯标题");
+        assertThat(offerAfterReplay.path("listPrice").asText()).isEqualTo("17.30");
+        assertThat(offerAfterReplay.path("supplier").path("name").asText()).isEqualTo("B 版本供应商有限公司");
+        assertThat(offerAfterReplay.path("provenance").path("snapshotId").asText()).isEqualTo(snapshotB);
+        assertThat(orderDetail("PO-0001")).isEqualTo(frozenPo1);
+        assertThat(orderDetail("PO-0002")).isEqualTo(frozenPo2);
+        assertThat(json(get("/api/purchase-orders", "op-owner")).path("total").asInt()).isEqualTo(2);
+
+        // 相同 snapshotId A 但业务内容不同（价格变化）：仍必须 409，且不覆盖目录、不新增导入记录。
+        ObjectNode differentA = treeA.deepCopy();
+        findOffer(differentA, MAIN_OFFER).put("listPrice", "99.99");
+        ResponseEntity<String> conflict = postOps(write(differentA));
+        assertThat(conflict.getStatusCode()).as("同版本不同内容：%s", conflict.getBody())
+                .isEqualTo(HttpStatus.CONFLICT);
+        assertThat(json(conflict).path("code").asText()).isEqualTo("SNAPSHOT_VERSION_CONFLICT");
+        assertThat(json(get("/api/catalog/offers/" + MAIN_OFFER, "op-owner")).path("offer").path("listPrice").asText())
+                .isEqualTo("17.30");
+        assertThat(json(get("/api/catalog/snapshot-imports", "op-owner")).path("total").asInt())
+                .isEqualTo(importsBeforeReplay);
+        assertThat(orderDetail("PO-0001")).isEqualTo(frozenPo1);
+        assertThat(orderDetail("PO-0002")).isEqualTo(frozenPo2);
     }
 }

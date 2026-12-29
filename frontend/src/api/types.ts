@@ -188,6 +188,9 @@ export interface AuditEvent {
   occurredAt: string;
   operator: { id: string; name: string; role: string; roleLabel: string };
   action: string;
+  actionLabel: string;
+  category: string;
+  categoryLabel: string;
   objectType: string;
   objectId: string;
   summary: string;

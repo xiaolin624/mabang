@@ -332,6 +332,22 @@ class ReplenishmentApiTest extends ApiTestSupport {
                 .findFirst().orElse(null);
         assertThat(audit).as("覆盖成功后应写入审计事件").isNotNull();
         assertThat(audit.path("action").asText()).isEqualTo("REPLENISHMENT_OVERRIDE");
+        // 审计 API 直接返回服务端统一标签/分类（此前前端本地映射与 TimelinePresenter 已漂移）。
+        assertThat(audit.path("actionLabel").asText()).isEqualTo("采购覆盖补货数量");
+        assertThat(audit.path("category").asText()).isEqualTo("REPLENISHMENT");
+        assertThat(audit.path("categoryLabel").asText()).isEqualTo("补货建议");
+        JsonNode timeline = json(get("/api/timeline", "op-owner",
+                Map.of("action", "REPLENISHMENT_OVERRIDE", "size", "100")));
+        JsonNode timelineEvent = null;
+        for (JsonNode item : timeline.path("items")) {
+            if (item.path("id").asLong() == audit.path("id").asLong()) {
+                timelineEvent = item;
+            }
+        }
+        assertThat(timelineEvent).as("审计事件应出现在统一时间线中").isNotNull();
+        assertThat(timelineEvent.path("actionLabel").asText()).isEqualTo(audit.path("actionLabel").asText());
+        assertThat(timelineEvent.path("category").asText()).isEqualTo(audit.path("category").asText());
+        assertThat(timelineEvent.path("categoryLabel").asText()).isEqualTo(audit.path("categoryLabel").asText());
         assertThat(audit.path("objectType").asText()).isEqualTo("REPLENISHMENT_SUGGESTION");
         assertThat(audit.path("objectId").asText()).isEqualTo("SKU-0001");
         assertThat(audit.path("operator").path("id").asText()).isEqualTo("op-purchaser");

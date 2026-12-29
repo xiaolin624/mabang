@@ -215,7 +215,7 @@ function startServer() {
   const jar = path.join(ROOT, 'backend', 'target', 'mabang-backend.jar');
   const port = process.env.SERVER_PORT || '8080';
   log(`启动后端：http://localhost:${port} （同源提供 API、页面与本地商品图）`);
-  log('首次启动会自动执行 Flyway 迁移与演示种子；服务运行中按 Ctrl+C 停止。');
+  log('首次启动会自动执行 Flyway 迁移与演示种子，并在启动完成时预热 AI 索引（首个以图找货查询前已缓存）；服务运行中按 Ctrl+C 停止。');
   const child = spawn('java', ['-jar', jar], {
     cwd: ROOT,
     stdio: 'inherit',

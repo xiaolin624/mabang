@@ -16,3 +16,5 @@ mabang:
   ai:
     # 浏览器测试使用确定性 AI 替身：固定向量，不加载真实模型。
     provider: deterministic
+    # 浏览器测试套件显式关闭启动预热，避免在每个独立 JVM 中重复构建索引。
+    warm-index-on-startup: false

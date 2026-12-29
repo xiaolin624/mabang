@@ -12,7 +12,7 @@ const MAIN_OFFER = '962583634459';
 
 async function switchTo(page: Page, roleLabel: string, name: string) {
   await page.getByRole('button', { name: `切换到${roleLabel}视角` }).click();
-  await expect(page.locator('.identity-name').filter({ hasText: name }).first()).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: name }).first()).toBeVisible();
 }
 
 async function confirmSourceInSourcing(page: Page, skuCode: string, offerId: string, rank = 1) {
@@ -229,7 +229,7 @@ test.describe('T6 模拟下单、订单拉取与预付款', () => {
 
     // 采购执行模拟下单与订单拉取：财务仍被拒绝写入（按钮禁用）。
     await page.getByRole('button', { name: '切换到采购视角' }).click();
-    await expect(page.locator('.identity-name').filter({ hasText: '林采购' }).first()).toBeVisible();
+    await expect(page.getByRole('status').filter({ hasText: '林采购' }).first()).toBeVisible();
     await page.goto('/purchase-orders/PO-0002');
     await page.getByRole('button', { name: '模拟下单' }).click();
     await expect(page.getByRole('status').filter({ hasText: '已在模拟 1688 平台为采购单 PO-0002 模拟下单' }))

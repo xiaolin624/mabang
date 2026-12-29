@@ -225,6 +225,8 @@ public class AuditRepository {
             details = new LinkedHashMap<>();
             details.put("_unparseable", detailsJson);
         }
+        String action = rs.getString("action");
+        String category = AuditActionMetadata.category(action);
         return new AuditEventView(
                 rs.getLong("event_id"),
                 occurredAtIso,
@@ -233,7 +235,10 @@ public class AuditRepository {
                         rs.getString("operator_name"),
                         roleCode,
                         roleLabel),
-                rs.getString("action"),
+                action,
+                AuditActionMetadata.actionLabel(action),
+                category,
+                AuditActionMetadata.categoryLabel(category),
                 rs.getString("object_type"),
                 rs.getString("object_id"),
                 rs.getString("summary"),

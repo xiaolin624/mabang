@@ -1,6 +1,7 @@
 # T2 本地 AI 以图找货：模型来源、许可证与可复现缓存
 
 本文记录 ticket #3（T2）真实本地模型与索引的固定口径。模型权重不进入仓库；业务测试与浏览器测试使用显式的确定性 AI 替身，真实模型质量由单独的 HTTP 评测脚本运行并产出报告。
+准备/启动流程默认会在第一个用户以图找货之前预热并缓存 119 张真实源图嵌入索引（`mabang.ai.warm-index-on-startup=true`，可用 `MABANG_AI_WARM_INDEX_ON_STARTUP=false` 关闭）；确定性测试/浏览器 profile 显式关闭，保留首次检索按需构建的兼容路径。
 
 ## 1. 采用的模型
 
@@ -52,6 +53,7 @@
 - 模型文件缺失 → `GET /api/ai/status` 返回 `available=false, unavailableCode=AI_MODEL_UNAVAILABLE`；检索 `POST /api/ai/image-search` 返回 **503** 同代码与中文恢复说明。
 - 文件大小或 SHA-256 不一致 → `AI_MODEL_INTEGRITY_FAILED`（503）。ORT 在目标机加载失败同样显式不可用。
 - **不会**在模型缺失/校验失败时回退到假向量、假候选或确定性替身；状态接口与检索都会明确报错，不返回 `skus`/`offers`。
+- 启动预热（`AiIndexWarmup`）也遵循同一规则：模型不可用时只记录警告并跳过，不创建索引、不使用替身，也不阻断应用启动与只读页面；状态与检索继续返回明确错误。
 - ONNX Runtime 版本固定在 `1.20.0`。技术探路在目标 Windows 机器上的实测：1.21–1.29 原生库初始化失败（`UnsatisfiedLinkError`），1.30.0/1.31.1/1.32.0 在 `OrtEnvironment.getEnvironment()` 原生崩溃（`msvcp140.dll`，`EXCEPTION_ACCESS_VIOLATION`）；1.20.0 可正常加载 CPU 推理。升级前必须在目标机做最小 smoke test（创建环境、加载模型、一次推理），不要升级系统驱动/运行库来绕过未经验证的版本问题。
 
 ## 3. 预处理与输出口径
@@ -66,10 +68,12 @@
 
 若更换 ONNX 导出、上游模型版本或图像缩放库，必须重新验证输入/输出名与形状以及真实质量门槛，不能沿用本报告结论。
 
-## 4. 索引缓存与重建
+## 4. 索引缓存、启动预热与重建
 
 - 迁移 `V101__ai_image_search.sql`（ticket #3 独占 `V101`–`V119`，不修改 V1–V3）新增 `ai_index_state` 与 `ai_offer_embeddings`；只存货源嵌入向量（float32 小端 BLOB）、图片 SHA-256、pHash 与模型/预处理指纹，不存任何业务结果。
-- 首次检索（或索引指纹/图片哈希变化后）在单个 JVM 内顺序推理 **119 张已缓存真实货源图**（约 12 秒），然后在一个事务内替换索引状态与向量行；失败时回滚并保留旧索引，响应 `AI_INDEX_BUILD_FAILED`（503），不返回假候选。
+- **启动预热（默认开启）**：应用启动完成（Flyway 迁移与演示种子就绪）后，`AiIndexWarmup`（`ApplicationRunner`）调用 `AiIndexService.ensureIndex` 在第一个用户以图找货之前顺序推理 **119 张已缓存真实货源图**（约 12 秒），然后在一个事务内写入索引状态与向量行并缓存到 H2。`mabang.ai.warm-index-on-startup=true`（默认，环境变量 `MABANG_AI_WARM_INDEX_ON_STARTUP` 可覆盖）；离线运行只读 jar 内本地图片与本地模型，不要求外网。索引已是最新时幂等复用（只校验指纹/图片 SHA-256，不重复推理）。
+- **确定性测试/浏览器测试 profile 显式关闭**（`application-test.yml`、`application-e2e.yml`、`application-capacity.yml` 中 `warm-index-on-startup=false`），避免每个测试上下文重复构建索引，保留“首次检索（或索引指纹/图片哈希变化后）按需构建并缓存”的兼容行为；需要验证启动预热的 `AiIndexStartupWarmupApiTest` 显式覆盖为 `true`。
+- 启动预热失败（例如推理异常）会记录错误但不回退假向量；首次检索会重试构建，失败时回滚并保留旧索引，响应 `AI_INDEX_BUILD_FAILED`（503），不返回假候选。
 - 索引指纹包含：索引 schema 版本、provider、modelId、model revision、权重 SHA-256、预处理版本、向量维度。另逐条比对 119 张图的当前 SHA-256 与已存 `image_sha256` 以及 offer 集合/总数；变化即重建。
 - 运行时每次上传的查询图只做一次嵌入；不在每次查询时重算货源图向量。
 - 缺失图片明确跳过：真实货源 `1043822428588` 的源 CDN 返回 404，未缓存、未使用替代图；索引状态与检索响应列出 `skippedOffers: [{offerId: "1043822428588", reason: "IMAGE_NOT_CACHED"}]`，索引覆盖 119/120。
@@ -83,6 +87,16 @@ npm run prepare:ai-model
 node scripts/prepare-ai-model.mjs --target D:\mabang-model-cache\chinese-clip-vit-base-patch16 --verify-only
 $env:MABANG_AI_MODEL_DIR = 'D:\mabang-model-cache\chinese-clip-vit-base-patch16'
 ```
+
+真实模型下验证“干净演示库 + 首次查询已 warm”（临时文件型 H2，不触碰演示库；不含模型下载/进程冷启动）：
+
+```powershell
+$env:MABANG_AI_MODEL_DIR = 'D:\mabang-model-cache\chinese-clip-vit-base-patch16'
+npm run build:backend
+npm run verify:ai-index
+```
+
+脚本先轮询 `/api/ai/status` 确认 `index.state=READY`（119/120，发生在任何检索之前），再发起第一个 `POST /api/ai/image-search`，断言 `index.cacheHit=true` 且服务端 `latencyMs < 5000`；失败时非零退出。
 
 ## 5. 检索、阈值与证据
 
@@ -100,8 +114,10 @@ $env:MABANG_AI_MODEL_DIR = 'D:\mabang-model-cache\chinese-clip-vit-base-patch16'
 
 ## 6. 质量验证与回退
 
-- 真实模型质量必须通过 `scripts/ai-quality-eval.mjs` 针对真实 `provider=chinese-clip` 服务运行并查看生成的 `docs/evaluation/T2-ai-image-search-quality.md`。门槛：5 个主图正向查询主内部 SKU 排名第 1且主货源进入前 3；至少 3 个相近杯子困难负例不被自动认定为主内部 SKU；分布外探针显示 `未可靠匹配`；预热后单次服务端查询 < 5 秒。
-- 真实模型不可用/校验失败/质量门槛不达标时不回退假匹配；应用报错，评测脚本退出码非零并在报告中标注 FAIL。
+- 真实模型质量必须通过 `scripts/ai-quality-eval.mjs` 针对真实 `provider=chinese-clip` 服务运行并查看生成的 `docs/evaluation/T2-ai-image-search-quality.md`。门槛：5 个主图正向查询主内部 SKU 排名第 1且主货源进入前 3；至少 3 个相近杯子困难负例不被自动认定为主内部 SKU；**至少 1 个分布外探针**显示 `未可靠匹配`（OOD 为空不得真空通过）；每次响应的阈值/Top-K 与固定清单一致；119/120 索引覆盖；**首个用户查询前索引已由准备/启动预热**（所有查询 `index.cacheHit=true`，无懒建索引）；预热后单次服务端查询 < 5 秒。
+- **lead 裁定（困难负例口径）**：困难负例是目录内真实的相近杯子 SKU，被模型正确识别为自身内部 SKU（甚至自身分数达到阈值）是允许的；门槛要求它们**不得被误判为主内部 SKU `SKU-0001`、主 SKU 不得排名第 1/达到阈值/被标为可靠、不得自动确认任何候选**。不要把自身正确匹配压成“未可靠匹配”，也不得降低模型或阈值；分布外探针仍必须整体为 `NO_RELIABLE_MATCH`。
+- 真实模型不可用/校验失败/质量门槛不达标时不回退假匹配；应用报错，评测脚本退出码非零。**任何失败路径**（服务不可用、provider 非真实模型、模型缺失/校验失败、阈值/Top-K 不一致、正向/负例/OOD/预热门槛不满足、脚本/用例异常）都会生成或覆盖一份明确的 `FAIL` 报告（写明失败原因与当时模型/索引状态），再以非零码退出，不沿用旧 PASS 报告。
+- 评测脚本回归测试：`npm run test:scripts`（`scripts/ai-quality-eval.test.mjs`，本地假 HTTP 服务）覆盖 PASS、服务不可用、模型不可用、provider 非真实模型、阈值/Top-K 不一致、OOD 为空、困难负例误判主 SKU、响应 Top-K 不一致与首个查询懒建索引（cacheHit=false）等失败路径，断言报告为明确 FAIL 且退出码非零。
 - DINOv2 回退在技术探路中已验证可达标（阈值不同，必须单独校准为 0.85；预处理也不同，不能与 CLIP 索引混用）。T2 主模型 Chinese-CLIP 质量达标，因此本仓库**未启用** DINOv2 回退；若未来添加，必须显式配置模型选择、单独校准阈值并重建对应索引，禁止静默混用。
 - 确定性测试替身：`mabang.ai.provider=deterministic` 仅用于业务 API 与浏览器测试；状态/响应中明确标注 `DETERMINISTIC_STANDIN`、`确定性测试替身（固定图片向量，仅测试/浏览器验证）`，不代表真实模型质量。业务测试与 e2e 配置显式设置该 provider，生产/演示默认仍为 `chinese-clip`。
 - T15 浏览器主线需要上传真实主杯图的派生照片：确定性替身除主图外，还识别 `data/ai-eval/queries/` 中四个已记录正向查询（裁剪/压缩/旋转/亮度）的 SHA-256，并返回同一固定高相似向量（`AiImageSearchApiTest` 有 HTTP 回归）。这只扩展测试替身的固定样本集合，不改变真实 Chinese-CLIP 模型、阈值或质量评测结论。

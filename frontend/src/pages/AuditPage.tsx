@@ -8,32 +8,6 @@ import { ErrorBlock, LoadingBlock } from '../components/PageStates';
 import { useOperator } from '../context/OperatorContext';
 import { formatDateTime } from '../utils/format';
 
-const ACTION_LABELS: Record<string, string> = {
-  PERMISSION_DENIED_WRITE: '只读角色写操作被拒绝',
-  PERMISSION_DENIED_ACTION: '角色越权操作被拒绝',
-  REPLENISHMENT_OVERRIDE: '补货数量覆盖',
-  SOURCE_CONFIRMED: '采购人工确认货源',
-  OFFER_BOUND_TO_SKU: '绑定真实 1688 货源',
-  INTERNAL_SKU_CREATED_FROM_OFFER: '从真实货源创建内部 SKU',
-  PURCHASE_ORDER_CREATED: '创建采购单',
-  SIMULATED_PLATFORM_ORDER_PLACED: '模拟下单（生成待拉取平台订单）',
-  SIMULATED_PLATFORM_ORDER_PULLED: '订单拉取（模拟视为已支付并记录预付款）',
-  SIMULATED_SUPPLIER_SHIPMENT_DECLARED: '模拟供应商发货（声明发货批次）',
-  WAREHOUSE_RECEIPT_CONFIRMED: '仓库确认实收（未验收）',
-  WAREHOUSE_ACCEPTANCE_RECORDED: '仓库录入验收（合格 / 残次）',
-  DAMAGED_DISCREPANCY_CREATED: '验收残次自动生成到货破损差异',
-  WAREHOUSE_LISTING_RECORDED: '仓库上架（待上架转可卖）',
-  STORE_INVENTORY_RECOVERED: '店铺库存恢复（断货变在售）',
-  SHORT_DISCREPANCY_CREATED: '采购创建未发差异',
-  DISCREPANCY_REFUND_NO_REPLACEMENT_CONFIRMED: '差异处理为退款、不补发',
-  SUPPLIER_REFUND_ARRIVAL_CONFIRMED: '财务确认退款到账（模拟）',
-  PURCHASE_ORDER_CLOSED: '采购单自动关闭（终态）',
-  AI_IMAGE_SEARCH: '以图找货（AI 候选与来源）',
-  SNAPSHOT_IMPORTED: '真实快照导入',
-  SNAPSHOT_IMPORT_REPLAYED: '真实快照导入幂等重放',
-  OPS_IMPORT_DENIED: '运维导入尝试被拒绝',
-};
-
 /**
  * 审计事件（T1 基础）：记录服务端拒绝的只读角色写请求；完整业务时间线由后续 ticket 扩展。
  */
@@ -91,7 +65,7 @@ export default function AuditPage() {
       width: 190,
       render: (_, item) => (
         <div className="stack-cell">
-          <span>{ACTION_LABELS[item.action] ?? item.action}</span>
+          <span>{item.actionLabel || item.action}</span>
           <span className="mini-note mono">{item.action}</span>
         </div>
       ),

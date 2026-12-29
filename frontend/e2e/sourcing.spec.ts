@@ -134,7 +134,7 @@ test.describe('T3 供应商比较、选择与内部 SKU 建档', () => {
   test('采购人工确认：可在任意货源间自由选择、系统不自动选中、审计可见且刷新后保持', async ({ page }) => {
     await page.goto('/sourcing');
     await page.getByRole('button', { name: '切换到采购视角' }).click();
-    await expect(page.locator('.identity-name').filter({ hasText: '林采购' }).first()).toBeVisible();
+    await expect(page.getByRole('status').filter({ hasText: '林采购' }).first()).toBeVisible();
     const mainCard = page.getByRole('article', { name: `供应商货源 #1 ${MAIN_OFFER_ID}` });
     const otherCard = page.getByRole('article', { name: `供应商货源 #2 ${MISSING_YEARS_OFFER_ID}` });
     await expect(mainCard.getByRole('button', { name: '确认此货源' })).toBeEnabled();
@@ -261,7 +261,7 @@ test.describe('T3 供应商比较、选择与内部 SKU 建档', () => {
 
     // 绑定动作进入审计。
     await page.goto('/audit');
-    const auditRow = page.getByRole('row').filter({ hasText: '绑定真实 1688 货源' }).first();
+    const auditRow = page.getByRole('row').filter({ hasText: '为内部 SKU 绑定真实 1688 货源' }).first();
     await expect(auditRow).toBeVisible();
     await expect(auditRow).toContainText('OFFER_BOUND_TO_SKU');
     await expect(auditRow).toContainText('SKU-0002');
@@ -282,7 +282,7 @@ test.describe('T3 供应商比较、选择与内部 SKU 建档', () => {
     const offerLabel = await firstOffer.getAttribute('aria-label');
     const offerId = (offerLabel ?? '').split(' ').pop() ?? '';
     expect(offerId).toMatch(/^\d+$/);
-    const offerTitle = (await firstOffer.locator('.ai-card-title a').innerText()).trim();
+    const offerTitle = (await firstOffer.getByRole('heading', { level: 3 }).innerText()).trim();
     const sourceHref = await firstOffer.getByRole('link', { name: /1688 原始链接/ }).getAttribute('href');
     expect(sourceHref).toBeTruthy();
 
@@ -298,9 +298,9 @@ test.describe('T3 供应商比较、选择与内部 SKU 建档', () => {
     await expect(modalOffer).toContainText(offerId);
     await expect(modalOffer.getByRole('link', { name: /1688 原始链接/ })).toHaveAttribute('href', sourceHref ?? '');
     await expect(modalOffer.locator('img').first()).toBeVisible();
-    const priceText = (await modalOffer.locator('.create-sku-facts strong').nth(0).innerText()).trim();
-    const moqText = (await modalOffer.locator('.create-sku-facts strong').nth(1).innerText()).trim();
-    const supplierName = (await modalOffer.locator('.offer-supplier span:not(.anticon):not(.meta-sep)').first().innerText()).trim();
+    const priceText = (await modalOffer.getByLabel('待建档货源列表展示价').innerText()).trim();
+    const moqText = (await modalOffer.getByLabel('待建档货源起订量').innerText()).trim();
+    const supplierName = (await modalOffer.getByLabel(/^待建档货源供应商 /).innerText()).trim();
     expect(priceText.length).toBeGreaterThan(0);
     expect(moqText.length).toBeGreaterThan(0);
     expect(supplierName.length).toBeGreaterThan(0);
@@ -308,7 +308,7 @@ test.describe('T3 供应商比较、选择与内部 SKU 建档', () => {
     await expect(modalOffer).toBeVisible();
 
     await dialog.getByRole('button', { name: /确认创建内部 SKU/ }).click();
-    await expect(dialog.locator('.ant-alert-message').filter({ hasText: '已创建内部 SKU' }).first())
+    await expect(dialog.getByRole('alert').filter({ hasText: '已创建内部 SKU' }).first())
       .toBeVisible({ timeout: 15_000 });
     await dialog.getByRole('button', { name: '完成' }).click();
     await expect(page.getByText(/已人工创建内部 SKU SKU-/)).toBeVisible();

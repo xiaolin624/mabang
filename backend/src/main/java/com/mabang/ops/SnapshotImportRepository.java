@@ -31,6 +31,7 @@ public class SnapshotImportRepository {
             long importId,
             String snapshotId,
             String contentSha256,
+            String semanticSha256,
             OffsetDateTime importedAt,
             String importedById,
             String importedByName,
@@ -77,7 +78,7 @@ public class SnapshotImportRepository {
     }
 
     private static final String IMPORT_SELECT = """
-            SELECT import_id, snapshot_id, content_sha256, imported_at, imported_by_id, imported_by_name,
+            SELECT import_id, snapshot_id, content_sha256, semantic_sha256, imported_at, imported_by_id, imported_by_name,
                    source_name, snapshot_captured_at, offers_in_snapshot, total_offers_after, added_count,
                    updated_count, deactivated_count, unchanged_count, change_summary_json, note
             FROM snapshot_imports
@@ -126,7 +127,8 @@ public class SnapshotImportRepository {
                 parsedCount, duplicateCount, note);
     }
 
-    public long insertImport(String snapshotId, String contentSha256, OffsetDateTime importedAt,
+    public long insertImport(String snapshotId, String contentSha256, String semanticSha256,
+                             OffsetDateTime importedAt,
                              String importedById, String importedByName, String sourceName,
                              String snapshotCapturedAt, int offersInSnapshot, int totalOffersAfter,
                              int addedCount, int updatedCount, int deactivatedCount, int unchangedCount,
@@ -135,26 +137,28 @@ public class SnapshotImportRepository {
         jdbc.update(connection -> {
             PreparedStatement statement = connection.prepareStatement("""
                     INSERT INTO snapshot_imports
-                      (snapshot_id, content_sha256, imported_at, imported_by_id, imported_by_name, source_name,
-                       snapshot_captured_at, offers_in_snapshot, total_offers_after, added_count, updated_count,
-                       deactivated_count, unchanged_count, change_summary_json, note)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                      (snapshot_id, content_sha256, semantic_sha256, imported_at, imported_by_id,
+                       imported_by_name, source_name, snapshot_captured_at, offers_in_snapshot,
+                       total_offers_after, added_count, updated_count, deactivated_count, unchanged_count,
+                       change_summary_json, note)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """, Statement.RETURN_GENERATED_KEYS);
             statement.setString(1, snapshotId);
             statement.setString(2, contentSha256);
-            statement.setObject(3, importedAt);
-            statement.setString(4, importedById);
-            statement.setString(5, importedByName);
-            statement.setString(6, sourceName);
-            statement.setString(7, snapshotCapturedAt);
-            statement.setInt(8, offersInSnapshot);
-            statement.setInt(9, totalOffersAfter);
-            statement.setInt(10, addedCount);
-            statement.setInt(11, updatedCount);
-            statement.setInt(12, deactivatedCount);
-            statement.setInt(13, unchangedCount);
-            statement.setString(14, changeSummaryJson);
-            statement.setString(15, note);
+            statement.setString(3, semanticSha256);
+            statement.setObject(4, importedAt);
+            statement.setString(5, importedById);
+            statement.setString(6, importedByName);
+            statement.setString(7, sourceName);
+            statement.setString(8, snapshotCapturedAt);
+            statement.setInt(9, offersInSnapshot);
+            statement.setInt(10, totalOffersAfter);
+            statement.setInt(11, addedCount);
+            statement.setInt(12, updatedCount);
+            statement.setInt(13, deactivatedCount);
+            statement.setInt(14, unchangedCount);
+            statement.setString(15, changeSummaryJson);
+            statement.setString(16, note);
             return statement;
         }, keyHolder);
         Number key = keyHolder.getKey();
@@ -273,6 +277,7 @@ public class SnapshotImportRepository {
                 rs.getLong("import_id"),
                 rs.getString("snapshot_id"),
                 rs.getString("content_sha256"),
+                rs.getString("semantic_sha256"),
                 rs.getObject("imported_at", OffsetDateTime.class),
                 rs.getString("imported_by_id"),
                 rs.getString("imported_by_name"),

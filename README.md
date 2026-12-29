@@ -127,7 +127,8 @@ npm run dev:frontend    # http://localhost:5173
   - `V281__t11_short_and_damaged_refund_no_replacement.sql`（T11）：为差异事项增加处理状态/处理人/时间/`REFUND_NO_REPLACEMENT`/退款金额（T11 只处理差异，不创建退款到账表）
   - `V301__t12_refund_arrival_and_purchase_order_close.sql`（T12）：`supplier_refund_arrivals` 退款到账事实与采购单关闭终态字段/约束
   - `V341__t14_snapshot_imports.sql`（T14）：`snapshot_imports` 导入记录（含 V3 基线种子导入记录：120 条真实货源）与 `offers.image_cache_stale` 图片缓存失效标记；不改写既有采购单、库存、财务表、基线快照或原始采集证据
-  - T15 不需要 Schema 变化，未使用独占的 `V361`–`V379` 版本范围；只新增离线准备/校验/重置脚本、浏览器主线与文档，不改既有迁移
+- `V381__t14_snapshot_import_semantic_hash.sql`（code review 修复；使用本修复分支独占的 `V381`–`V399` 范围中的 `V381`）：为 `snapshot_imports` 增加可空 `semantic_sha256` 规范化语义哈希，支持旧版本快照在更高版本更新货源后仍幂等重放；仅新增列，不改写任何业务表或既有迁移
+- T15 本身不需要 Schema 变化，未使用 `V361`–`V379` 版本范围；只新增离线准备/校验/重置脚本、浏览器主线与文档，不改既有迁移（code review 修复所需的 `V381` 见上）
 - 迁移只应用一次；再次启动同一数据库不会重复播种。删除数据库文件后重启会得到完全相同的数据（种子固定编码与排序）。
 - 重置演示数据：**先停止后端**，执行 `npm run demo:reset`（删除演示库、重新迁移/种子并启动；见“离线运行与重置”）。
   也可分步执行 `npm run reset:demo` 与 `npm run start:prepared`。
@@ -183,7 +184,9 @@ npm run dev:frontend    # http://localhost:5173
   未可靠匹配时，T3 在候选卡片提供“从此真实货源创建新的内部 SKU”的人工入口（需采购明确点击并确认），仍不由 AI 自动完成。
   成功检索追加 `AI_IMAGE_SEARCH` 审计事件（查询图 SHA-256、模型/阈值、Top 候选摘要、耗时、来源 `AI_SUGGESTION`）；越权尝试记录 `PERMISSION_DENIED_ACTION`。
 - 模型与索引：默认 `mabang.ai.provider=chinese-clip`（权重不在仓库）；启动时按固定清单校验 9 个模型文件的大小与 SHA-256，
-  首次检索时顺序推理 119 张已缓存真实货源图并写入 H2 索引缓存（目标机约 12 秒），预热后单次查询约 0.3 秒。第 120 张 `1043822428588` 源 CDN 404，
+  **准备/启动流程完成时**由 `AiIndexWarmup` 顺序推理 119 张已缓存真实货源图并写入 H2 索引缓存（目标机约 12 秒；`mabang.ai.warm-index-on-startup` 默认 `true`，可用 `MABANG_AI_WARM_INDEX_ON_STARTUP` 覆盖），
+  因此第一个用户以图找货之前索引已经 warm（`index.cacheHit=true`），不再在首次查询时懒建索引，预热后单次查询约 0.3 秒；离线运行只读 jar 内本地图片与本地模型。
+  确定性测试/浏览器测试 profile 显式关闭启动预热（`warm-index-on-startup=false`），保留首次检索按需构建的兼容行为，不无谓拖慢测试。第 120 张 `1043822428588` 源 CDN 404，
   明确列入 `skippedOffers`，不使用替代图；索引/图片/模型指纹变化时在内存中算好后原子替换旧索引。
 - 上传防护：仅按内容识别 JPEG/PNG/WebP；上限 10 MB；解码前检查声明尺寸（单边 ≤8192、总像素 ≤24,000,000）。
   空文件、非法/损坏图片、不支持格式、过大图片、模型缺失/校验失败均有清晰错误代码与中文说明，不返回假候选。
@@ -191,6 +194,10 @@ npm run dev:frontend    # http://localhost:5173
   角色无权限说明、人工确认边界提示、候选不足时浏览目录入口），1366×768 与 1920×1080 可用。
 - 测试与质量：业务 API/浏览器使用显式确定性 AI 替身（`MABANG_AI_PROVIDER=deterministic`，固定向量，仅测试）；真实模型质量单独通过同一 HTTP 检索接口运行
   `scripts/ai-quality-eval.mjs` 并产出 [docs/evaluation/T2-ai-image-search-quality.md](docs/evaluation/T2-ai-image-search-quality.md)。
+  任何失败路径（服务不可用、provider 非真实模型、模型缺失/校验失败、正向/Top-K/负例/OOD 门槛不满足等）都会覆盖为明确 FAIL 报告并退出非零；
+  分布外探针至少 1 个（不再允许 OOD 为空真空 PASS），并校验首个查询 `index.cacheHit=true` 证明准备阶段已预热。
+  困难负例按 lead 裁定执行：目录内真实相近杯子被正确识别为自身 SKU 是允许的；不得误判为主内部 SKU、不得自动确认，也不把自身正确匹配压成“未可靠匹配”。
+  回归测试：`npm run test:scripts`（假 HTTP 服务覆盖上述失败路径与 PASS 路径）；真实模型预热验证：`npm run verify:ai-index`。
 
 ## T3 交付内容
 
@@ -235,22 +242,24 @@ npm run dev:frontend    # http://localhost:5173
   由 `scripts/import-1688-snapshot.mjs`（`npm run import:snapshot -- <snapshot.json> [--base-url ...]`）提交本地快照文件；
   不新增第六个业务角色、不写 `demo_operators`，不进入任何业务角色权限或导航动作；不进行真实 1688 抓取、登录或绕过验证码。
   审计事件 `SNAPSHOT_IMPORTED` / `SNAPSHOT_IMPORT_REPLAYED` 使用 `source=DEMO_OPERATIONS`、`operator.role=DEMO_OPS`（演示运维，非业务角色），记录来源、内容 SHA-256、变更计数与“不写采购单/库存/财务”的边界；被拒绝的导入尝试记 `OPS_IMPORT_DENIED`。
+  **lead 裁定（显式运维例外）**：主规格“所有写操作携带当前演示操作人”的业务角色规则对 T14 快照导入是显式例外——导入由独立、可配置的本地演示 `X-Ops-Token` 保护，不以五个业务操作人身份写入，写 `DEMO_OPS` 审计，不暴露为业务角色或业务动作；这是 ticket #15 明确要求的“不新增第六个业务角色”。
 - **快照结构校验**：提交体必须是符合约定的 JSON（`snapshotId`、`platform=1688`、`sourceKind`、`capturedAt`、`offerCount`、`sourceSummaries`、`caveats`、`offers`）。
   逐条校验平台商品标识（数字且快照内唯一）、标题、与 offerId 一致的 1688 来源链接、图片 URL、CNY 列表价（最多两位小数）、起订量原文/数值、供应商（名称、可选平台年限）、服务标签、频道关键词/1688 频道 URL、采集时间/原始页文件/SHA-256/抽取方式；来源元数据校验 `file`、`sha256`、频道关键词/URL、采集时间与卡片计数。
   坏 JSON 返回 422 `INVALID_SNAPSHOT_JSON`；字段/来源/商品标识校验失败返回 422 `INVALID_SNAPSHOT`（`details.errors` 列出具体字段与中文原因）；过大文件 422 `SNAPSHOT_TOO_LARGE`；令牌缺失/错误 403 `OPS_TOKEN_REQUIRED` / `OPS_TOKEN_INVALID`（`PERMISSION`）；同版本不同内容 409 `SNAPSHOT_VERSION_CONFLICT`（`BUSINESS_STATE`）。
   校验在任何写入之前完成，写入在单个事务内；失败整体回滚，不留下新货源、快照行或导入记录。
-- **按平台商品标识幂等生效**：同一 `snapshotId` + 相同文件内容（换行统一为 LF 并去首尾空白后的 SHA-256），或仅 JSON 排版/字段顺序不同但货源字段语义与已导入版本一致时，重复提交返回既有导入记录（`status=IDEMPOTENT_REPLAY`、`idempotentReplay=true`、`changed=false`），不新增记录、不重复变更；同版本不同业务内容 409，快照版本不可覆盖，需要新 `snapshotId`。
+- **按平台商品标识幂等生效**：同一 `snapshotId` + 相同文件内容（换行统一为 LF 并去首尾空白后的 SHA-256），或仅 JSON 排版/字段顺序不同但语义与已导入版本一致时，重复提交返回既有导入记录（`status=IDEMPOTENT_REPLAY`、`idempotentReplay=true`、`changed=false`），不新增记录、不重复变更；同版本不同业务内容 409，快照版本不可覆盖，需要新 `snapshotId`。
+  `V381__t14_snapshot_import_semantic_hash.sql` 为 `snapshot_imports` 增加 `semantic_sha256`（规范化语义哈希）：即使后续更高版本已把 `offers.snapshot_id` 更新到新版本，再次提交语义等价（仅 JSON 字段顺序/排版变化）的旧版本仍幂等返回其原导入记录，而不是误报 409；旧版本重放不会污染当前目录，也不会改写历史采购单冻结值。
   新快照内新增货源插入并置为可用于新采购；已存在货源按 offerId 更新快照字段（标题、价格、供应商、起订量、来源、频道、服务标签、采集证据），并刷新 `snapshot_id`；新快照中不存在的在售货源仅 `active_for_new_purchase=false`（只停用，不删除货源、绑定、确认记录、来源证据或历史引用）。
   `T3` 绑定/确认与 `T5` 采购单创建选项继续复用既有检查：停用货源显示不可用原因，创建采购单返回 409 `OFFER_INACTIVE_FOR_NEW_PURCHASE`；重新出现在后续快照中的货源恢复为可用于新采购（计入更新）。
 - **历史采购单冻结值不变**：导入只写 `offers`/`suppliers`（新供应商）/`snapshots`/`snapshot_sources`/`snapshot_imports` 以及 AI 索引缓存清理，绝不更新 `purchase_orders`、`purchase_order_lines`、`purchase_order_allocations`、库存或财务表。
   采购单行的 `offerId`、标题、供应商（ID/名称）、单价/金额、数量、仓库分配与来源快照（snapshotId、采集时间、原始页、SHA-256 等）保持创建时冻结值；即使货源价格变化或被停用，历史采购单详情不变。新采购单使用刷新后的快照价格/标题/供应商/来源（复用 T5 创建规则）。
 - **基线兼容与图片/AI 规则**：V3 的 120 条真实快照、原始采集页与 SHA-256 继续保留为基线；V341 写入一条基线种子导入记录（`added=120`）。导入新快照后目录、当前快照与来源证据切换为新版本，未更新/已停用货源仍保留各自原快照来源证据。
   新增货源若本地无图片（不下载、不访问网络）接口 `imageCached=false`，页面按“图片未缓存/未使用替代图”标识；刷新后 `imageUrl` 变化的已有货源标记 `image_cache_stale`，旧本地图不再冒充新图，同样显示未缓存/不可用。
-  任一导入产生新增/更新/停用变更时删除 T2 的 `ai_index_state`，`GET /api/ai/status` 变为 `NOT_BUILT`，下次检索按当前货源集合与本地可用图片重建；未缓存与图片失效货源在 `skippedOffers` 中分别以 `IMAGE_NOT_CACHED` / `IMAGE_CACHE_STALE` 明确跳过，不使用替代图。
+  任一导入产生新增/更新/停用变更时删除 T2 的 `ai_index_state`，`GET /api/ai/status` 变为 `NOT_BUILT`，下次启动预热或首次检索按当前货源集合与本地可用图片重建；未缓存与图片失效货源在 `skippedOffers` 中分别以 `IMAGE_NOT_CACHED` / `IMAGE_CACHE_STALE` 明确跳过，不使用替代图。
 - **只读来源/导入记录页**：`GET /api/catalog/snapshot-imports`（五个演示角色均可只读）与前端 `/sources`「来源与导入」展示当前快照版本、采集时间、来源证据、导入记录（快照版本、导入时间、导入身份、来源、快照内/导入后货源总数、新增/更新/停用/未变计数与逐条变更明细）。页面没有导入/上传/修改动作，也不暴露运维令牌或导入入口。
 - **CLI**：`node scripts/import-1688-snapshot.mjs <snapshot.json> [--base-url http://127.0.0.1:8080]`（或 `npm run import:snapshot -- <snapshot.json>`）。
   仅访问本地服务的 `/ops/snapshots/import`；令牌取 `MABANG_OPS_TOKEN`（默认 `local-demo-ops-token`），来源通过 `X-Ops-Source` 记录；失败时以非零退出码输出服务端错误码/说明/明细。
-- **测试**：`SnapshotImportApiTest`（独立内存库：令牌/坏文件/字段缺失/重复标识/坏来源/链接与标识不一致/混合有效与无效整体拒绝/基线幂等重放/新增更新停用/图片未缓存与失效/只读导入记录/版本冲突/运维审计/AI 索引失效与重建，跳过列表明确标识）；`SnapshotImportPurchaseHistoryApiTest`（独立内存库：主货源价格/标题/供应商刷新后旧采购单详情完整不变、停用货源与新采购单 409、新采购单使用新价格、再次导入停用主货源后两张历史采购单仍冻结；仅通过 HTTP 与运维入口断言）。
+- **测试**：`SnapshotImportApiTest`（独立内存库：令牌/坏文件/字段缺失/重复标识/坏来源/链接与标识不一致/混合有效与无效整体拒绝/基线幂等重放/新增更新停用/图片未缓存与失效/只读导入记录/版本冲突/运维审计/AI 索引失效与重建，跳过列表明确标识）；`SnapshotImportPurchaseHistoryApiTest`（独立内存库：主货源价格/标题/供应商刷新后旧采购单详情完整不变、停用货源与新采购单 409、新采购单使用新价格、再次导入停用主货源后两张历史采购单仍冻结；另覆盖 A→B→重放 A（仅 JSON 字段顺序/排版变化）仍幂等返回 A 原导入记录、同 snapshotId 不同业务内容仍 409、当前目录保持 B 值且历史采购单冻结值不变；仅通过 HTTP 与运维入口断言）。
   Playwright：`frontend/e2e/source-imports.spec.ts`（主套件，基线只读记录/无导入动作/角色只读/无横向溢出）与独立 `frontend/e2e-t14/snapshot-import.spec.ts`（端口 18114，独立 JVM/内存库：运维入口真实导入 + 幂等重放 + 坏快照拒绝后，只读页展示新快照版本/导入时间/货源总数/变更摘要，展开记录可见新增/更新/停用明细，目录页显示停用标识与更新后的货源值）。
 
 ## T6 交付内容
@@ -716,7 +725,11 @@ node scripts/ai-quality-eval.mjs --base-url http://127.0.0.1:18090 --server-pid 
 ```
 
 报告记录模型/许可证/哈希、每个查询的 Top-1/Top-3、主 SKU/主货源排名、pHash 证据、失败样例、服务端与端到端耗时、JVM 堆与进程工作集内存；
-质量门槛不达标或真实模型不可用时脚本退出码非零，不静默退回替身。评测用例在 `data/ai-eval/eval-cases.json`，派生查询图在 `data/ai-eval/queries/`。
+质量门槛包括 5 个正向、至少 3 个困难负例、**至少 1 个分布外探针**（不再允许 OOD 为空真空 PASS）、每次响应阈值/Top-K 与清单一致、
+119/120 索引覆盖，以及**首个用户查询前索引已由准备/启动预热**（所有查询 `index.cacheHit=true`）且预热后服务端耗时 < 5 秒。
+**任何失败路径**（服务不可用、provider 非真实模型、模型缺失/校验失败、阈值/Top-K 不一致、正向/负例/OOD 门槛不满足等）都会覆盖写出一份明确 `FAIL` 报告并以非零码退出，不静默退回替身或沿用旧报告。
+困难负例口径（lead 裁定）：目录内真实相近杯子被模型正确识别为自身内部 SKU 是允许的；门槛是不得被误判为主内部 SKU `SKU-0001`、不得自动确认，也不把自身正确匹配压成未可靠匹配。
+评测用例在 `data/ai-eval/eval-cases.json`，派生查询图在 `data/ai-eval/queries/`。脚本级回归测试 `npm run test:scripts` 使用本地假 HTTP 服务验证 PASS 与全部主要 FAIL 路径；`npm run verify:ai-index` 用干净临时库 + 真实模型验证首次查询已 warm。
 
 ## T12 交付内容
 
@@ -747,6 +760,7 @@ node scripts/ai-quality-eval.mjs --base-url http://127.0.0.1:18090 --server-pid 
   采购单详情与财务视图新增 `refundArrivedAmount/refundArrivedQuantity/supplierRefundOutstandingAmount/refundStatus/refundArrival/refundArrivals/closeReadiness`，
   采购单详情与财务视图新增可收余量、未发余量等最终对账口径；主场景最终：已付 100 个 ¥1,380.00、已验收成本 ¥1,283.40、
   供应商待退/已退款 ¥96.60、待退余额 ¥0.00、可卖 93（深圳 46、义乌 47）、残次 2、未发已取消 5、可收余量 0、待上架 0、阶段「已关闭」。
+- **统一计算口径（code review 修复）**：采购单详情、财务视图、差异处理审计、退款到账确认与关闭条件统一使用 `SupplierRefundLedger` 计算：只统计已处理为「退款、不补发」的差异，单条金额优先取处理时服务端保存的 `refund_amount`，缺失时按数量 × 采购行冻结单价（两位小数），已到账金额/数量来自退款到账事实，待退余额 = max(0, 待退 − 已到账)；消除各路径各自计算的分叉风险，业务结果不变。回归测试：`SupplierRefundLedgerTest`（已保存金额优先/缺失回退/不出现负余额）与 `PurchaseOrderRefundArrivalApiTest` 中详情、财务视图、关闭条件与确认到账逐字段一致断言。
 - **前端**：财务对账页新增「确认退款到账」按钮（仅财务启用，其他角色禁用并显示原因）、待退/到账状态、到账记录、
   成功/幂等提示与关闭条件/阻塞原因；采购单详情新增「采购单关闭与最终对账（T12）」区（关闭状态、关闭时间与触发人、
   完整最终对账、关闭条件逐项结果、阻塞原因与退款到账记录），关闭后所有动作按钮禁用；1366×768 与 1920×1080 可用。
@@ -809,7 +823,7 @@ node scripts/ai-quality-eval.mjs --base-url http://127.0.0.1:18090 --server-pid 
   `/overview` 展示上述每个摘要与下钻链接；`/timeline` 支持角色/对象类型/对象 ID/动作代码/采购单号筛选、清除筛选与分页，
   事件卡片展示全部审计字段并可展开原始明细；采购单详情新增「统一时间线（T13）」区，任何动作更新后自动重新读取，
   批次行（`#batch-{id}`）、差异行（`#discrepancy-{id}`）与关闭对账区（`#purchase-order-closing`）提供下钻锚点并自动滚动；
-  审计事件页补齐 T7–T13 动作标签；SPA 深链回退新增 `/overview`、`/timeline`。保留既有页面功能、摘要下钻链接与
+  审计事件页直接使用服务端返回的动作标签（覆盖 T7–T13 与运维导入动作）；SPA 深链回退新增 `/overview`、`/timeline`。保留既有页面功能、摘要下钻链接与
   1366×768 / 1920×1080 运营指挥台视觉基线，无横向溢出。
 - **审计标签映射（T13 新增/补全）**：
   `AI_IMAGE_SEARCH` 以图找货（AI 候选与来源，AI 建议）；`SOURCE_CONFIRMED` 采购人工确认货源；
@@ -820,8 +834,9 @@ node scripts/ai-quality-eval.mjs --base-url http://127.0.0.1:18090 --server-pid 
   `DAMAGED_DISCREPANCY_CREATED` 验收残次自动生成到货破损差异；`SHORT_DISCREPANCY_CREATED` 采购创建未发差异；
   `DISCREPANCY_REFUND_NO_REPLACEMENT_CONFIRMED` 差异处理为退款、不补发；`WAREHOUSE_LISTING_RECORDED` 仓库上架；
   `STORE_INVENTORY_RECOVERED` 店铺库存恢复（断货变在售）；`SUPPLIER_REFUND_ARRIVAL_CONFIRMED` 财务确认退款到账（模拟）；
-  `PURCHASE_ORDER_CLOSED` 采购单自动关闭（终态）。各事件的中文标签、分类、数量口径、金额依据与来源由服务端
-  `TimelinePresenter` 统一产生，前端不重复计算业务规则；事件原始 `details` 可展开核对。
+  `PURCHASE_ORDER_CLOSED` 采购单自动关闭（终态）。各事件的中文标签、分类、数量口径、金额依据与来源由服务端统一产生：
+  `AuditActionMetadata` 是动作标签/分类的单一来源，`TimelinePresenter` 与审计 API（`GET /api/audit-events` 返回 `actionLabel`、`category`、`categoryLabel`）共用它；
+  审计事件页（`AuditPage`）直接显示服务端 `actionLabel`，不再维护前端本地 `ACTION_LABELS` 映射（此前 `REPLENISHMENT_OVERRIDE` 与 `OFFER_BOUND_TO_SKU` 两个标签已漂移，现由服务端统一为「采购覆盖补货数量」「为内部 SKU 绑定真实 1688 货源」）；事件原始 `details` 可展开核对。
 - **测试**：新增 `OwnerOverviewTimelineApiTest`（独立内存库，4 个有序场景：初始总览与七阶段桶/五角色只读一致性；
   主线从断货到关闭期间总览在途/差异/待退/阶段/金额/数量的逐阶段变化；采购单详情与全局时间线同一组 20 条事件、
   每个事件的操作人/角色/时间/对象/数量/金额依据/来源、跨角色逐字段一致、角色与对象过滤、分页、升降序、刷新持久与
@@ -830,7 +845,8 @@ node scripts/ai-quality-eval.mjs --base-url http://127.0.0.1:18090 --server-pid 
   总览初始/只读/下钻、以图找货→货源确认→采购单→模拟下单/拉取/两批发货与在途下钻、两批实收/验收/上架/差异/退款到账/关闭
   与阶段下钻、时间线 20 条事件/审计字段/跨角色一致/过滤/刷新保持、1920×1080 宽屏无横向溢出）。
   T15 收口时全量后端测试共 **98 项**（T1–T13 的 97 项 + T15 的确定性替身派生图回归 1 项），Playwright 共 **十三套 63 项**
-  （T1–T13 的十一套 56 项 + T15 主线 5 项 + T15 快照历史缺口 2 项），全部通过的真实结果记录在 T15 交付说明与提交记录中。
+  （T1–T13 的十一套 56 项 + T15 主线 5 项 + T15 快照历史缺口 2 项）；code review 修复新增启动预热、审计标签、统一退款与 T14 重放回归后，全量后端测试为 **103 项**，
+  另有 `npm run test:scripts` **9 项** 脚本级评测回归，全部通过的真实结果记录在 T15 交付说明与提交记录中。
 
 ## T15 交付内容
 
@@ -838,12 +854,14 @@ node scripts/ai-quality-eval.mjs --base-url http://127.0.0.1:18090 --server-pid 
   `frontend/package-lock.json` 安装/复用依赖（以锁文件哈希标记幂等跳过）→ 前端类型检查与构建 → Maven 打包（前端、真实快照、
   原始采集证据与 119 张本地商品图进入同一个 jar）→ 准备/校验本地 AI 模型（默认 `./models/chinese-clip-vit-base-patch16`，
   已有缓存逐个校验大小与 SHA-256，幂等复用；缺失时首次从固定 Hugging Face revision 下载）→ 校验真实快照/原始页 SHA-256、
-  商品图清单（119 cached + 1 个已记录源 CDN 404）、依赖清单与 ONNX Runtime `1.20.0` → 启动同源单端口应用。
+  商品图清单（119 cached + 1 个已记录源 CDN 404）、依赖清单与 ONNX Runtime `1.20.0` → 启动同源单端口应用；
+  应用启动完成时默认预热 AI 索引（119 张真实源图嵌入写入 H2 缓存，`mabang.ai.warm-index-on-startup=true`），第一个用户以图找货之前已 warm。
   不依赖手工多步或本机未说明的缓存路径；`MABANG_AI_MODEL_DIR` 可指向已校验缓存，脚本只校验该目录。
 - **离线运行**：首次准备后可断网、无外部 API 密钥运行。`npm run start:prepared`（仅校验 jar/图片/模型后启动，不下载、不重新构建）
   与 `npm run demo:offline`（`mvn -o` 全离线重建并校验后启动）均不会下载模型或发起外网请求；`npm run verify:assets`
   单独核对真实快照、原始页、图片清单、模型 9 个文件与依赖清单，`npm run verify:demo` 用已打包 jar 与临时文件型 H2 验证
-  启动/页面可访问/初始断货 2 天可卖 0、写入覆盖后重置、再次启动回到同一初始状态。缺失或哈希不符时脚本、`/api/ai/status`
+  启动/页面可访问/初始断货 2 天可卖 0、写入覆盖后重置、再次启动回到同一初始状态（若配置了真实模型，还验证索引已在首次查询前预热为 READY）。
+  `npm run verify:ai-index` 用干净临时库 + 真实 Chinese-CLIP 模型验证首个用户查询已是 `index.cacheHit=true` 且服务端耗时 < 5 秒（不把模型下载/进程冷启动计入）。缺失或哈希不符时脚本、`/api/ai/status`
   与检索接口均明确报错，不回退假模型/假候选/替代图；真实模型质量与业务测试的确定性替身边界保持不变。
   仓库新增 `.gitattributes`（文本统一 LF、图片/模型二进制），避免 Windows CRLF 检出改变原始采集页字节而使快照记录的 SHA-256 失真。
 - **明确的重置命令**：`npm run demo:reset` 删除默认演示库（或 `MABANG_DB_FILE` 指定的库）→ Flyway 重新迁移并导入同一初始种子 →
@@ -865,14 +883,17 @@ node scripts/ai-quality-eval.mjs --base-url http://127.0.0.1:18090 --server-pid 
   合成数据只在测试类路径，不进入演示目录、不绑定 1688 货源、不冒充真实数据。
 - **文档与测试命令收口**：修正本 README 的接口表断行、T10/T11 交付说明与 T5–T14 的“后续状态”陈旧表述，补充迁移清单、
   端口/环境变量说明、容量与离线命令；Playwright T14 默认端口从与 T7 冲突的 18083 改为 18114（可用 `E2E_T14_PORT` 覆盖）。
-  `npm run test:e2e` 依次运行全部 13 套（T1–T15），`npm run verify:assets` / `verify:demo` 可重复执行。
-- **T15 验证结果（2026-12-30，本分支）**：`npm run test:backend` **98/98** 通过；`npm run test:capacity` **1/1** 通过
+  `npm run test:e2e` 依次运行全部 13 套（T1–T15），`npm run verify:assets` / `verify:demo` / `verify:ai-index` / `test:scripts` 可重复执行（后两者分别需要已校验真实模型缓存与本地 Node 环境，不访问外网）。
+- **T15 验证结果（2026-12-30，本分支）**：`npm run test:backend` **103/103** 通过；`npm run test:capacity` **1/1** 通过
   （5,117 个 SKU 分页/检索/计数与响应预算）；`npm run test:e2e` **13 套 63/63** 通过（含 T15 主线 5 项、T15 历史快照缺口 2 项）；
   `npm run verify:assets` 通过（120 条真实货源/2 个原始页/119 张真实图片 + 1 个明确缺失/模型 9 文件/依赖清单）；
-  `npm run verify:demo` 通过（启动、页面可访问、初始断货 2 天可卖 0、覆盖后重置并回到同一初始状态）；
+  `npm run verify:demo` 通过（启动、页面可访问、初始断货 2 天可卖 0、覆盖后重置并回到同一初始状态；真实模型下还验证索引在首次查询前预热为 READY）；
+  `npm run verify:ai-index` 通过（干净临时库 + 真实 Chinese-CLIP：首个用户查询前索引 READY 119/120，首次查询 `index.cacheHit=true`，服务端 394 ms、端到端 492 ms）；
+  `npm run test:scripts` **9/9** 通过（本地假 HTTP 服务覆盖服务不可用、模型不可用、provider 非真实模型、阈值/Top-K 不一致、OOD 为空、困难负例误判主 SKU、响应 Top-K 不一致、懒建索引等 FAIL 路径与 PASS 路径）；
+  另以确定性替身服务实测失败路径：评测脚本写出明确 `FAIL` 报告（provider=DETERMINISTIC_STANDIN）并以退出码 1 结束；
   `npm run demo:prepare` 与 `node scripts/demo.mjs --offline --prepare-only` 通过（分别使用 `MABANG_AI_MODEL_DIR` 与默认 `./models` 缓存）；
-  真实模型质量评测 `node scripts/ai-quality-eval.mjs` **PASS**：5/5 正向查询主 SKU 排名 1 且主货源前 3、4/4 困难负例不自动匹配主 SKU、
-  1/1 分布外探针未可靠匹配、预热最大服务端耗时约 0.34 秒，报告已更新为 [docs/evaluation/T2-ai-image-search-quality.md](docs/evaluation/T2-ai-image-search-quality.md)。
+  真实模型质量评测 `node scripts/ai-quality-eval.mjs` **PASS**：5/5 正向查询主 SKU 排名 1 且主货源前 3、4/4 困难负例不误判为主 SKU（允许正确识别自身 SKU）、
+  1/1 分布外探针未可靠匹配、首个查询前索引已预热（所有查询 `index.cacheHit=true`）、预热最大服务端耗时约 0.35 秒，报告已更新为 [docs/evaluation/T2-ai-image-search-quality.md](docs/evaluation/T2-ai-image-search-quality.md)。
   演示视频未制作。
 - **范围**：不新增业务范围、不改写业务语义、不使用 `V361`–`V379` 迁移、不制作演示视频（旁白/字幕/剪辑留待后续）。
 
@@ -892,12 +913,13 @@ node scripts/ai-quality-eval.mjs --base-url http://127.0.0.1:18090 --server-pid 
 - T15 首次准备仍需联网获取 npm/Maven 依赖与首次下载模型（之后 `demo:offline` / `start:prepared` 可断网运行）；
   模型权重不随仓库分发。5,000 个合成容量 SKU 只存在于测试类路径的独立 `capacity` profile 内存库，不进入演示种子/演示目录。
   T15 浏览器主线使用确定性 AI 替身，并把 `data/ai-eval/queries/` 的 4 个已记录主图派生查询纳入替身的正向哈希集合；
-  这不代表真实模型质量，真实模型仍以 `docs/evaluation/T2-ai-image-search-quality.md` 的五查询/困难负例门槛为准。
+  这不代表真实模型质量，真实模型仍以 `docs/evaluation/T2-ai-image-search-quality.md` 的五查询/困难负例/OOD/预热门槛为准。
 - T2 只交付本地 AI 以图找货；候选只能人工确认。T3 提供人工确认/绑定/建档接口与页面，但仍没有自动确认、自动选源或 AI 直接建档接口。
 - T3 的推荐排序是确定性规则（不是在线训练模型），交期与历史合格率为内部模拟演示数据，不代表真实供应商履约表现；权重默认值来自服务端配置，请求级覆盖不持久化。
 - T3 从货源创建内部 SKU 时允许真实货源已存在于历史种子 SKU 的其他绑定中（多对多绑定）；为防止误重复建档，同一货源经 T3 建档一次后再次创建返回 409；历史种子 SKU 未回填 `created_from_offer_id`。新建 SKU 默认分类为“待分类”，采购可在建档时填写名称与分类，T3 不提供后续改名接口。
 - T3 仅验证真实标题是否明确包含“定制”字样；未出现时显示“未证实”，不推断其他定制能力，也不代表该供应商不能定制。
 - T2 真实模型阈值 `0.90` 只在主杯子 + 4 个相近杯子困难负例 + 1 个分布外噪声探针上校准；服装、灯具、饰品等其他品类的阈值需在真实样本上重新评估。
+  困难负例口径按 lead 裁定：目录内真实相近杯子被正确识别为自身内部 SKU 是允许的；要求是不得被误判为主内部 SKU `SKU-0001`、不得自动确认，也不压低/改坏自身正确匹配；分布外探针仍必须为 `NO_RELIABLE_MATCH`。
 - T2 模型权重不在仓库；Chinese-CLIP 上游代码为 MIT，但 HF 权重卡与 Xenova 转换卡未显式声明权重许可证，对外分发前需与上游确认。
   ONNX Runtime 固定 `1.20.0`（1.21–1.32 在本机原生初始化失败/崩溃，升级前须在目标机做最小 smoke test）。DINOv2 回退已探路验证但 T2 未启用。
 - T5 的 `incomingNotAccepted` 已改为服务端真实计算：未关闭采购单中尚未验收合格且未被残次或取消扣除的已采购预期入库数量；T9 起在采购行上扣除验收合格与残次品数量，
@@ -918,10 +940,11 @@ node scripts/ai-quality-eval.mjs --base-url http://127.0.0.1:18090 --server-pid 
   时间线角色/对象过滤只缩小显示范围，默认不隐藏核心事件；`role` 仅接受五个业务角色或 `DEMO_OPS`，该过滤不改变事件内容与审计字段。
   采购单时间线只纳入创建前用于该单的来源事件（最近一次确认/绑定/建档/以图找货，`occurred_at <= 采购单创建时间`），
   不追溯更早的历史重复检索，也不跨采购单借用事件；所有事件仍可通过全局时间线查看。
-- T14 的快照版本以 `snapshotId` 不可变：同一版本重复提交必须与既有文件内容一致（统一换行为 LF 并去首尾空白后比较 SHA-256），或字段语义与已导入版本一致（容错 JSON 排版/字段顺序差异）；同版本不同业务内容返回 409，需使用新版本号；不提供删除/回滚快照版本的接口。
+- T14 的快照版本以 `snapshotId` 不可变：同一版本重复提交必须与既有文件内容一致（统一换行为 LF 并去首尾空白后比较 SHA-256），或规范语义哈希与导入时保存的一致（容错 JSON 排版/字段顺序/等价价格表示差异；即使后续更高版本已更新货源快照指向，旧版本语义等价重放仍幂等返回原导入记录且不污染目录/历史采购单）；同版本不同业务内容返回 409，需使用新版本号；不提供删除/回滚快照版本的接口。
 - T14 只刷新本地货源目录与来源元数据，不下载新图片、不访问 1688；新增货源或图片 URL 变化的货源保持 `imageCached=false` / `image_cache_stale`，页面按“未缓存/不可用”标识，AI 索引明确跳过（`IMAGE_NOT_CACHED` / `IMAGE_CACHE_STALE`），不使用替代图。
 - T14 不自动把新货源绑定到内部 SKU、不自动创建/修改采购人工确认记录；采购仍需通过 T3 绑定/确认货源，通过 T5 创建采购单。新快照缺失的货源只停用为不可用于新采购，仍保留在目录与历史引用中。
 - `/ops/snapshots/import` 的 `X-Ops-Token` 是本地演示/运维级受控入口，不是生产级认证边界；默认令牌 `local-demo-ops-token` 仅用于本地演示，可用 `MABANG_OPS_TOKEN` 覆盖。导入令牌不会出现在 `/api/me` 权限、前端页面或业务角色流程中。
+  这是主规格业务角色规则的显式运维例外（lead 裁定）：快照导入不以五个业务操作人身份写入、不暴露为业务角色/动作；审计写 `DEMO_OPS`，由可配置本地演示令牌保护。
 - 店铺 `INVENTORY_RECOVERED` 恢复事件由首次上架写入；T13 起同事务追加一条只读审计 `STORE_INVENTORY_RECOVERED` 供统一时间线展示，
   不新增业务状态或改变上架/关闭语义。
 - 目录页的价格与起订量是 1688 列表展示口径，未在详情页复核；不得当作成交价、阶梯价或当前有效报价。

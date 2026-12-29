@@ -1427,8 +1427,8 @@ public class PurchaseOrderService {
             cancelledAfter = cancelledBefore + discrepancy.quantity();
             unshippedAfter = unshippedBefore - discrepancy.quantity();
         }
-        BigDecimal refundAmount = discrepancy.unitPrice().multiply(BigDecimal.valueOf(discrepancy.quantity()))
-                .setScale(2, RoundingMode.HALF_UP);
+        BigDecimal refundAmount = SupplierRefundLedger.computedRefundAmount(
+                discrepancy.unitPrice(), discrepancy.quantity());
         List<DiscrepancyRow> beforeRows = warehouseAcceptanceRepository.findDiscrepancyItemsByOrder(purchaseOrderId);
         BigDecimal refundBefore = processedRefundTotal(beforeRows);
         int refundQuantityBefore = processedRefundQuantity(beforeRows);
@@ -1647,26 +1647,13 @@ public class PurchaseOrderService {
                         "lineNo", request.lineNo() == null ? "" : request.lineNo()));
     }
 
-    /** 供应商待退金额：只来自已处理为退款、不补发的差异（数量 × 采购行冻结单价，两位小数）。 */
+    /** 供应商待退金额：只来自已处理为退款、不补发的差异（统一由 SupplierRefundLedger 计算）。 */
     private static BigDecimal processedRefundTotal(List<DiscrepancyRow> rows) {
-        BigDecimal total = BigDecimal.ZERO;
-        for (DiscrepancyRow row : rows) {
-            if (WarehouseAcceptanceViews.DISCREPANCY_STATUS_PROCESSED.equals(row.status())) {
-                total = total.add(row.unitPrice().multiply(BigDecimal.valueOf(row.quantity()))
-                        .setScale(2, RoundingMode.HALF_UP));
-            }
-        }
-        return total.setScale(2, RoundingMode.HALF_UP);
+        return SupplierRefundLedger.pendingRefundAmount(rows);
     }
 
     private static int processedRefundQuantity(List<DiscrepancyRow> rows) {
-        int total = 0;
-        for (DiscrepancyRow row : rows) {
-            if (WarehouseAcceptanceViews.DISCREPANCY_STATUS_PROCESSED.equals(row.status())) {
-                total += row.quantity();
-            }
-        }
-        return total;
+        return SupplierRefundLedger.pendingRefundQuantity(rows);
     }
 
     private static int pendingDiscrepancyCount(List<DiscrepancyRow> rows) {
@@ -1685,10 +1672,7 @@ public class PurchaseOrderService {
             if (!WarehouseAcceptanceViews.DISCREPANCY_STATUS_PROCESSED.equals(row.status())) {
                 continue;
             }
-            BigDecimal refund = row.refundAmount() == null
-                    ? row.unitPrice().multiply(BigDecimal.valueOf(row.quantity()))
-                            .setScale(2, RoundingMode.HALF_UP)
-                    : row.refundAmount().setScale(2, RoundingMode.HALF_UP);
+            BigDecimal refund = SupplierRefundLedger.refundAmountFor(row);
             String typeLabel = WarehouseAcceptanceViews.discrepancyTypeLabel(row.discrepancyType());
             lines.add(new SupplierRefundLineView(
                     row.discrepancyId(),
@@ -2002,19 +1986,11 @@ public class PurchaseOrderService {
     }
 
     private static BigDecimal refundArrivedAmount(List<RefundArrivalRow> rows) {
-        BigDecimal total = BigDecimal.ZERO;
-        for (RefundArrivalRow row : rows) {
-            total = total.add(row.amount());
-        }
-        return total.setScale(2, RoundingMode.HALF_UP);
+        return SupplierRefundLedger.arrivedAmount(rows);
     }
 
     private static int refundArrivedQuantity(List<RefundArrivalRow> rows) {
-        int total = 0;
-        for (RefundArrivalRow row : rows) {
-            total += row.refundQuantity();
-        }
-        return total;
+        return SupplierRefundLedger.arrivedQuantity(rows);
     }
 
     private static String refundArrivalStatusLabel(String status) {

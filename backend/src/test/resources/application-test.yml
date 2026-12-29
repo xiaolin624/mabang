@@ -21,3 +21,5 @@ mabang:
   ai:
     # 业务 API 测试使用确定性 AI 替身：固定向量，不加载真实模型。
     provider: deterministic
+    # 测试不重复预热索引（保持快速与隔离）；需要验证启动预热的测试会显式覆盖为 true。
+    warm-index-on-startup: false

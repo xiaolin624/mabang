@@ -287,6 +287,22 @@ class PurchaseOrderRefundArrivalApiTest extends ApiTestSupport {
                 .asText()).contains("96.60");
 
         JsonNode detailBefore = detail("PO-0001", "op-owner");
+        // 采购单详情、财务视图与关闭条件必须使用同一供应商待退/到账口径（T12 code review 回归）。
+        assertThat(detailBefore.path("supplierPendingRefund").asText())
+                .isEqualTo(financeBefore.path("supplierPendingRefund").asText()).isEqualTo("96.60");
+        assertThat(detailBefore.path("supplierPendingRefundQuantity").asInt())
+                .isEqualTo(financeBefore.path("supplierPendingRefundQuantity").asInt()).isEqualTo(7);
+        assertThat(detailBefore.path("refundArrivedAmount").asText())
+                .isEqualTo(financeBefore.path("refundArrivedAmount").asText()).isEqualTo("0.00");
+        assertThat(detailBefore.path("refundArrivedQuantity").asInt())
+                .isEqualTo(financeBefore.path("refundArrivedQuantity").asInt()).isZero();
+        assertThat(detailBefore.path("supplierRefundOutstandingAmount").asText())
+                .isEqualTo(financeBefore.path("supplierRefundOutstandingAmount").asText()).isEqualTo("96.60");
+        assertThat(detailBefore.path("refundStatus").asText())
+                .isEqualTo(financeBefore.path("refundStatus").asText()).isEqualTo("PENDING_ARRIVAL");
+        assertThat(detailBefore.path("closeReadiness")).isEqualTo(financeBefore.path("closeReadiness"));
+        assertThat(condition(detailBefore.path("closeReadiness"), "SUPPLIER_REFUND_ALL_ARRIVED")
+                .path("detail").asText()).contains("¥96.60").contains("¥0.00").contains("¥96.60");
         assertThat(detailBefore.path("quantityChain").path("cancelledUnshippedQuantity").asInt()).isEqualTo(5);
         assertThat(detailBefore.path("quantityChain").path("pendingListingQuantity").asInt()).isZero();
         assertThat(detailBefore.path("quantityChain").path("listedSellableQuantity").asInt()).isEqualTo(93);
@@ -412,6 +428,15 @@ class PurchaseOrderRefundArrivalApiTest extends ApiTestSupport {
         assertThat(finalDetail.path("supplierPendingRefund").asText()).isEqualTo("96.60");
         assertThat(finalDetail.path("refundArrivedAmount").asText()).isEqualTo("96.60");
         assertThat(finalDetail.path("supplierRefundOutstandingAmount").asText()).isEqualTo("0.00");
+        assertThat(finalDetail.path("supplierPendingRefundQuantity").asInt()).isEqualTo(7);
+        assertThat(finalDetail.path("refundArrivedQuantity").asInt()).isEqualTo(7);
+        assertThat(finalDetail.path("refundArrivedAmount").asText())
+                .isEqualTo(financeAfter.path("refundArrivedAmount").asText());
+        assertThat(finalDetail.path("refundArrivedQuantity").asInt())
+                .isEqualTo(financeAfter.path("refundArrivedQuantity").asInt());
+        assertThat(finalDetail.path("supplierRefundOutstandingAmount").asText())
+                .isEqualTo(financeAfter.path("supplierRefundOutstandingAmount").asText());
+        assertThat(finalDetail.path("closeReadiness")).isEqualTo(financeAfter.path("closeReadiness"));
         assertThat(finalDetail.path("refundStatus").asText()).isEqualTo("ARRIVED");
         assertThat(finalDetail.path("refundArrival").path("refundArrivalId").asText()).isEqualTo(firstArrivalId);
         assertThat(finalDetail.path("closed").asBoolean()).isTrue();

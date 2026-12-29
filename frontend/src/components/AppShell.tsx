@@ -87,7 +87,12 @@ export function AppShell() {
             </div>
           </div>
 
-          <div className="identity-chip" title="角色由服务端根据演示操作人标识推导，客户端不能声明角色">
+          <div
+            className="identity-chip"
+            role="status"
+            aria-label={`当前演示身份 ${me.operator.name} · ${me.roleLabel}${me.readOnly ? '（只读）' : ''}；角色由服务端根据演示操作人标识推导，客户端不能声明角色`}
+            title="角色由服务端根据演示操作人标识推导，客户端不能声明角色"
+          >
             <div className="identity-avatar" aria-hidden="true">{me.operator.name.slice(0, 1)}</div>
             <div className="identity-copy">
               <div className="identity-name">
