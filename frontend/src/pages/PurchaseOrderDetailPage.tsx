@@ -4,10 +4,11 @@ import { Button, Popover } from 'antd';
 import {
   ArrowLeftOutlined,
   InfoCircleOutlined,
+  LockOutlined,
   ReloadOutlined,
 } from '@ant-design/icons';
-import { apiGet, asApiError, type ApiRequestError } from '../api/client';
-import type { PurchaseOrderDetail } from '../api/types';
+import { apiGet, apiPost, asApiError, type ApiRequestError } from '../api/client';
+import type { PurchaseOrderDetail, PurchaseOrderPlatformActionResult } from '../api/types';
 import { DataSourceLegend } from '../components/DataSourceLegend';
 import { DataSourceTag } from '../components/DataSourceTag';
 import { ErrorBlock, LoadingBlock } from '../components/PageStates';
@@ -17,18 +18,48 @@ import { useOperator } from '../context/OperatorContext';
 import { formatDateTime } from '../utils/format';
 
 /**
- * T5 采购单详情：采购单头、冻结货源的采购行、仓库分配、补货建议/覆盖依据与独立数量口径。
- * 当前阶段由服务端派生为“待模拟下单”；数量链中未发生的口径显示 0，不显示虚假的已发/已收/已验/可卖进度。
+ * T5/T6 采购单详情：采购单头、冻结货源的采购行、仓库分配、补货建议/覆盖依据与独立数量口径；
+ * T6 增加模拟下单、订单拉取（模拟视为已支付）、预付款与财务只读视图。
+ * 阶段由服务端从事实派生（待模拟下单/待拉取订单/待发货）；平台订单、预付款与所有金额均由服务端计算。
  */
 export default function PurchaseOrderDetailPage() {
   const { purchaseOrderId } = useParams<{ purchaseOrderId: string }>();
   const location = useLocation();
-  const { operatorId } = useOperator();
+  const { operatorId, me } = useOperator();
   const [order, setOrder] = useState<PurchaseOrderDetail | null>(null);
   const [error, setError] = useState<ApiRequestError | null>(null);
   const [reloadTick, setReloadTick] = useState(0);
+  const [actionMessage, setActionMessage] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<ApiRequestError | null>(null);
+  const [actionBusy, setActionBusy] = useState<'simulate' | 'pull' | null>(null);
   const createdMessage =
     (location.state as { createdMessage?: string } | null)?.createdMessage ?? null;
+
+  const canSimulate = me?.permissions.includes('SIMULATE_PLATFORM_ORDER') === true;
+  const canPull = me?.permissions.includes('PULL_PLATFORM_ORDER') === true;
+  const isPurchaser = me?.role === 'PURCHASER';
+
+  async function runPlatformAction(kind: 'simulate' | 'pull') {
+    if (!operatorId || !purchaseOrderId || actionBusy) {
+      return;
+    }
+    setActionBusy(kind);
+    setActionError(null);
+    setActionMessage(null);
+    try {
+      const result = await apiPost<PurchaseOrderPlatformActionResult>(
+        `/api/purchase-orders/${encodeURIComponent(purchaseOrderId)}/${kind === 'simulate' ? 'simulate-order' : 'pull-order'}`,
+        operatorId,
+        {},
+      );
+      setOrder(result.purchaseOrder);
+      setActionMessage(result.message);
+    } catch (requestError: unknown) {
+      setActionError(asApiError(requestError));
+    } finally {
+      setActionBusy(null);
+    }
+  }
 
   useEffect(() => {
     if (!operatorId || !purchaseOrderId) {
@@ -59,11 +90,12 @@ export default function PurchaseOrderDetailPage() {
   const pageHead = (
     <div className="page-head">
       <div>
-        <div className="page-eyebrow">采购单详情 · 独立数量链 · 冻结货源与来源快照</div>
+        <div className="page-eyebrow">采购单详情 · 独立数量链 · 模拟下单/订单拉取/预付款 · 冻结货源与来源快照</div>
         <h1 className="page-title">采购单 {purchaseOrderId}</h1>
         <p className="page-subtitle">
           采购单只对应一个供应商；下单量、平台已付量、供应商声明发货量、在途、仓库实收、验收合格、上架可卖、残次、
           已取消未发与已结算各自独立。阶段是从事实派生的显示摘要，不是覆盖数量的唯一状态。
+          模拟下单与订单拉取是采购执行的模拟平台动作，不代表真实交易、真实付款或真实物流。
         </p>
         <div className="page-crumbs">
           <Link to="/purchase-orders">
@@ -107,14 +139,23 @@ export default function PurchaseOrderDetailPage() {
   }
 
   const replenishmentLines = order.lines.filter((line) => line.replenishment !== null);
+  const platformOrder = order.platformOrder;
+  const prepayment = order.prepayment;
+  const boundary = order.fulfillmentBoundary;
 
   return (
     <div className="page">
       {pageHead}
 
-      {createdMessage && (
+      {(actionMessage ?? createdMessage) && (
         <div className="po-success" role="status">
-          {createdMessage}
+          {actionMessage ?? createdMessage}
+        </div>
+      )}
+      {actionError && (
+        <div className="po-action-error" role="alert">
+          <strong>模拟平台动作被拒绝（{actionError.code}）</strong>
+          <span>{actionError.message}</span>
         </div>
       )}
 
@@ -170,6 +211,168 @@ export default function PurchaseOrderDetailPage() {
             <strong>{formatDateTime(order.createdAt)}</strong>
             <span className="mini-note mono">{order.createdAt}</span>
           </div>
+        </div>
+      </section>
+
+      <section className="panel po-platform" aria-label="模拟平台订单与预付款">
+        <div className="panel-head">
+          <h2 className="panel-title">
+            模拟 1688 平台订单与预付款
+            <span className="pill pill-amber">模拟</span>
+            <DataSourceTag kind="SIMULATED_PLATFORM_ACTION" label="模拟平台动作" />
+          </h2>
+          <span className="panel-hint">
+            模拟下单只生成待拉取的平台订单；订单拉取在同一事务内视为已支付并只生成一笔预付款；不代表真实交易或真实付款
+          </span>
+        </div>
+
+        <div className="po-platform-actions" role="group" aria-label="模拟平台动作">
+          <Button
+            type="primary"
+            disabled={!canSimulate || actionBusy !== null || platformOrder !== null}
+            loading={actionBusy === 'simulate'}
+            onClick={() => void runPlatformAction('simulate')}
+          >
+            模拟下单
+          </Button>
+          <Button
+            type={platformOrder && platformOrder.status === 'PENDING_PULL' ? 'primary' : 'default'}
+            disabled={!canPull || actionBusy !== null || platformOrder === null}
+            loading={actionBusy === 'pull'}
+            onClick={() => void runPlatformAction('pull')}
+          >
+            订单拉取
+          </Button>
+          <span className="mini-note">
+            模拟下单每张采购单仅可执行一次（重复会被拒绝）；订单拉取幂等，重复点击不会生成第二笔预付款。
+          </span>
+        </div>
+
+        {!isPurchaser && me && (
+          <div className="readonly-notice po-platform-role-note" role="note" aria-label="模拟平台动作角色提示">
+            <LockOutlined />
+            <span>
+              只有采购可以执行模拟下单与订单拉取；当前角色「{me.roleLabel}」
+              {me.readOnly ? '为只读角色' : '无权执行模拟平台写操作'}。
+              {me.role === 'FINANCE'
+                ? '财务可只读查看预付款与金额，不能执行模拟下单或订单拉取。'
+                : '可以只读查看平台订单、预付款与采购单详情。'}
+            </span>
+          </div>
+        )}
+
+        {platformOrder ? (
+          <div className="po-platform-card" aria-label="模拟平台订单">
+            <div className="po-platform-head">
+              <strong>
+                平台订单号（模拟）：
+                <span className="mono" aria-label="模拟平台订单号">{platformOrder.platformOrderNo}</span>
+              </strong>
+              <span className="pill pill-amber" aria-label="平台订单状态">{platformOrder.statusLabel}</span>
+              <span className="pill pill-ghost">模拟</span>
+              <DataSourceTag kind={platformOrder.dataSource} label={platformOrder.dataSourceLabel} />
+            </div>
+            <div className="po-meta-grid">
+              <div className="po-meta-item">
+                <span className="po-meta-label">平台订单状态</span>
+                <strong>{platformOrder.statusLabel}</strong>
+                <span className="mini-note mono">{platformOrder.status}</span>
+              </div>
+              <div className="po-meta-item">
+                <span className="po-meta-label">模拟下单时间（Asia/Shanghai）</span>
+                <strong>{formatDateTime(platformOrder.placedAt)}</strong>
+                <span className="mini-note">
+                  {platformOrder.placedBy.operatorName}（{platformOrder.placedBy.roleLabel}）· {platformOrder.placedAt}
+                </span>
+              </div>
+              <div className="po-meta-item">
+                <span className="po-meta-label">订单拉取时间（模拟视为已支付）</span>
+                <strong>{platformOrder.pulledAt ? formatDateTime(platformOrder.pulledAt) : '尚未拉取'}</strong>
+                <span className="mini-note">
+                  {platformOrder.pulledAt && platformOrder.pulledBy
+                    ? `${platformOrder.pulledBy.operatorName}（${platformOrder.pulledBy.roleLabel}）· ${platformOrder.pulledAt}`
+                    : '待拉取：不视为已支付，不生成预付款，不能发货或收货'}
+                </span>
+              </div>
+              <div className="po-meta-item">
+                <span className="po-meta-label">平台已付量（模拟）</span>
+                <strong>{platformOrder.platformPaidQuantity} / {platformOrder.totalQuantity} 个</strong>
+                <span className="mini-note">
+                  {platformOrder.paid ? '订单已拉取，平台订单视为已支付（模拟）' : '待拉取：平台已付量为 0'}
+                </span>
+              </div>
+              <div className="po-meta-item">
+                <span className="po-meta-label">平台订单整单金额（模拟）</span>
+                <strong className="mono po-price">¥{platformOrder.totalAmount}</strong>
+                <span className="mini-note">{platformOrder.currency} · 由采购单冻结总额生成</span>
+              </div>
+            </div>
+            <ul className="po-order-notes">
+              {Object.entries(platformOrder.notes).map(([key, value]) => (
+                <li key={key}>{value}</li>
+              ))}
+            </ul>
+          </div>
+        ) : (
+          <div className="po-platform-empty" role="note">
+            尚未模拟下单：采购单没有 1688 平台订单，平台已付量为 0，也没有预付款；不能发货或收货。
+          </div>
+        )}
+
+        <div className="po-prepayment" aria-label="财务视图 预付款">
+          <div className="po-platform-head">
+            <strong>财务视图 · 预付款</strong>
+            {prepayment ? (
+              <>
+                <span className="pill pill-ok">已记录（模拟）</span>
+                <DataSourceTag kind={prepayment.dataSource} label={prepayment.dataSourceLabel} />
+              </>
+            ) : (
+              <span className="pill pill-ghost">尚未生成</span>
+            )}
+          </div>
+          {prepayment ? (
+            <>
+              <div className="po-meta-grid">
+                <div className="po-meta-item">
+                  <span className="po-meta-label">预付款金额（模拟）</span>
+                  <strong className="mono po-price" aria-label="预付款金额">¥{prepayment.amount}</strong>
+                  <span className="mini-note">{prepayment.currency} · 等于平台订单/采购单整单总额</span>
+                </div>
+                <div className="po-meta-item">
+                  <span className="po-meta-label">平台已付数量</span>
+                  <strong>{prepayment.paidQuantity} 个</strong>
+                  <span className="mini-note">只生成一笔；重复拉取不会生成第二笔</span>
+                </div>
+                <div className="po-meta-item">
+                  <span className="po-meta-label">预付款编号</span>
+                  <strong className="mono">{prepayment.prepaymentId}</strong>
+                  <span className="mini-note">状态：{prepayment.statusLabel}</span>
+                </div>
+                <div className="po-meta-item">
+                  <span className="po-meta-label">记录时间 / 操作人</span>
+                  <strong>{formatDateTime(prepayment.recordedAt)}</strong>
+                  <span className="mini-note">
+                    {prepayment.recordedBy.operatorName}（{prepayment.recordedBy.roleLabel}）· {prepayment.recordedAt}
+                  </span>
+                </div>
+              </div>
+              <p className="mini-note">{prepayment.note}</p>
+            </>
+          ) : (
+            <p className="mini-note" aria-label="预付款尚未生成说明">
+              尚未生成预付款：需由采购完成订单拉取后才会在模拟平台订单视为已支付时生成一笔预付款；未拉取订单不视为已支付，
+              平台已付量为 0。本区仅展示预付款；已验收成本、供应商待退与退款到账由后续流程交付。
+            </p>
+          )}
+        </div>
+
+        <div className="po-boundary" aria-label="发货与收货状态边界">
+          <strong>
+            状态边界：{boundary.shipmentAllowed ? '允许后续发货' : '不可发货或收货'}
+          </strong>
+          <span>{boundary.reason}</span>
+          <span className="mini-note">{boundary.note}</span>
         </div>
       </section>
 

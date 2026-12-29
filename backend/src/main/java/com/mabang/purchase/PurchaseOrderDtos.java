@@ -96,6 +96,84 @@ public final class PurchaseOrderDtos {
             String dataSourceLabel) {
     }
 
+    /** 模拟 1688 平台订单：待拉取时未视为已支付；订单拉取后视为已支付（模拟），不代表真实交易或真实付款。 */
+    public record PlatformOrderView(
+            String platformOrderId,
+            String platformOrderNo,
+            String purchaseOrderId,
+            String status,
+            String statusLabel,
+            boolean simulated,
+            String simulationLabel,
+            boolean paid,
+            int platformPaidQuantity,
+            String currency,
+            int totalQuantity,
+            String totalAmount,
+            String placedAt,
+            OperatorView placedBy,
+            String pulledAt,
+            OperatorView pulledBy,
+            String dataSource,
+            String dataSourceLabel,
+            Map<String, String> notes) {
+    }
+
+    /** 预付款：仅订单拉取时生成一笔，金额等于平台订单（采购单）整单金额；仅模拟记录，不代表真实付款。 */
+    public record PrepaymentView(
+            String prepaymentId,
+            String purchaseOrderId,
+            String platformOrderId,
+            String platformOrderNo,
+            String amount,
+            String currency,
+            int paidQuantity,
+            String status,
+            String statusLabel,
+            boolean simulated,
+            String simulationLabel,
+            String dataSource,
+            String dataSourceLabel,
+            String recordedAt,
+            OperatorView recordedBy,
+            String note) {
+    }
+
+    /** 发货/收货状态边界：只有完成订单拉取（视为已支付）后才允许后续发货（发货接口由 T7 交付）。 */
+    public record FulfillmentBoundaryView(
+            boolean orderPulled,
+            boolean shipmentAllowed,
+            boolean receiptAllowed,
+            String reason,
+            String note) {
+    }
+
+    /** 模拟平台动作结果：返回最新采购单详情、审计事件与是否幂等（重复订单拉取）。 */
+    public record PlatformOrderActionResult(
+            PurchaseOrderDetailView purchaseOrder,
+            long auditEventId,
+            boolean idempotent,
+            String message) {
+    }
+
+    /** 财务只读视图：当前仅展示预付款与平台已付数量；不包含已验收成本、供应商待退或退款到账。 */
+    public record FinancePurchaseOrderView(
+            String purchaseOrderId,
+            String supplierId,
+            String supplierName,
+            String currency,
+            String totalAmount,
+            int totalQuantity,
+            StageView stage,
+            PlatformOrderView platformOrder,
+            PrepaymentView prepayment,
+            int platformPaidQuantity,
+            String prepaymentStatus,
+            String prepaymentStatusLabel,
+            List<DataSourceLegendItem> dataSourceLegend,
+            Map<String, String> notes) {
+    }
+
     public record PurchaseOrderLineView(
             long lineId,
             int lineNo,
@@ -135,6 +213,9 @@ public final class PurchaseOrderDtos {
             String creationDataSourceLabel,
             boolean closed,
             String closedAt,
+            PlatformOrderView platformOrder,
+            PrepaymentView prepayment,
+            FulfillmentBoundaryView fulfillmentBoundary,
             List<PurchaseOrderLineView> lines,
             QuantityChainView quantityChain,
             List<DataSourceLegendItem> dataSourceLegend,
@@ -151,6 +232,8 @@ public final class PurchaseOrderDtos {
             int totalQuantity,
             int lineCount,
             QuantityChainView quantityChain,
+            PlatformOrderView platformOrder,
+            PrepaymentView prepayment,
             List<String> skuCodes,
             String createdAt,
             OperatorView createdBy,

@@ -1,6 +1,6 @@
 # mabang — 马帮跨境采供协同工作台
 
-面向跨境电商的采购、收货、入库与结算演示系统。当前交付 **T1：可运行的真实货源目录**、**T2：本地 AI 以图找货**、**T3：供应商比较、选择与内部 SKU 建档**、**T4：店铺断货与补货建议** 与 **T5：创建采购单与独立数量链**：
+面向跨境电商的采购、收货、入库与结算演示系统。当前交付 **T1：可运行的真实货源目录**、**T2：本地 AI 以图找货**、**T3：供应商比较、选择与内部 SKU 建档**、**T4：店铺断货与补货建议**、**T5：创建采购单与独立数量链** 与 **T6：模拟下单、订单拉取与预付款**：
 可切换老板、采购、仓库、财务、店铺五个演示身份，浏览由 120 条真实 1688 货源形成的 117 个内部 SKU，
 查看真实来源链接、采集时间、列表价格口径、起订量与原始采集证据；店铺只读页展示主杯子的真实商品图、
 最近 7 个完整日模拟销量、已断货 2 天与可卖库存 0；采购可查看补货建议 100 的完整公式与输入，并覆盖数量
@@ -11,7 +11,11 @@ Top-5 真实 1688 货源候选及可追溯证据；在“供应商比较”页�
 采购还可以用已人工确认的真实货源与 T4 补货建议（或覆盖数量及原因）创建采购单：主场景 SKU-0001、货源 `962583634459`、
 100 个、单价 ¥13.80、总金额 ¥1,380.00、深圳仓 50 / 义乌仓 50，阶段“待模拟下单”，并同时展示独立数量链
 （下单量、平台已付量、供应商声明发货量、在途、仓库实收、验收合格、上架可卖、残次、已取消未发、已结算）。
-模拟下单、订单拉取与预付款、发货、收货、验收、上架、差异、退款与关闭等后续流程不在当前交付范围内。
+采购还可在采购单详情执行“模拟下单”：生成一条待拉取的 1688 模拟平台订单（不生成预付款）；再执行“订单拉取”：
+系统在同一事务内把模拟平台订单视为已支付并只生成一笔预付款（主场景 ¥1,380.00，平台已付数量 100，阶段“待发货”）。
+重复模拟下单被 409 拒绝，重复订单拉取幂等且不产生第二笔预付款；财务角色可在详情与“财务对账”页只读查看预付款及金额，
+但不能执行模拟下单或订单拉取。界面、接口与审计均明确标注“模拟”，不代表真实交易或真实付款。
+发货、收货、验收、上架、差异、退款与关闭等后续流程不在当前交付范围内。
 
 术语以 [GLOSSARY.md](GLOSSARY.md) 为准，数据与 AI 边界见 [docs/adr](docs/adr/)。
 
@@ -74,6 +78,7 @@ npm run dev:frontend    # http://localhost:5173
    - `V122__t4_store_replenishment_seed.sql`：两仓、主 SKU 模拟销量与初始可卖 0、内部模拟交期 7 天/覆盖 13 天，以及其余 116 个 SKU 的确定性背景库存
    - `V141__t3_sourcing_schema_and_seed.sql`（T3）：`offer_internal_metrics` 内部模拟交期/历史合格率（全部 120 条真实货源，明确标识 `INTERNAL_SIMULATION`）、`sku_source_confirmations` 采购人工确认历史，以及 `internal_skus.created_from_offer_id`（仅 T3 从货源新建的 SKU 记录来源，用于防止同一货源重复建档）；不新增任何采购单、库存、财务表或数据
    - `V161__t5_purchase_orders_schema.sql`（T5）：`purchase_orders`、`purchase_order_lines`（冻结货源标识/标题/供应商/单价/来源快照与 T4 补货快照）、`purchase_order_allocations`（采购行 × 仓库分配）与采购单编号序列；只新增采购单相关表，不创建平台订单、预付款、发货、收货、验收、上架、差异、退款或财务表
+   - `V181__t6_simulated_platform_order_prepayment.sql`（T6）：1688 模拟平台订单表 `platform_orders`（一张采购单最多一个平台订单；状态 `PENDING_PULL` 待拉取 / `PAID` 订单拉取后视为已支付）与预付款表 `prepayments`（一张采购单/一个平台订单最多一笔唯一预付款）；只新增模拟平台订单与预付款事实，不创建发货、收货、验收、上架、差异、退款或关闭表
 - 迁移只应用一次；再次启动同一数据库不会重复播种。删除数据库文件后重启会得到完全相同的数据（种子固定编码与排序）。
 - 重置演示数据：**先停止后端**，执行 `npm run reset:demo`（只删除 `data/mabang-demo*.db`），再启动即可。
 - 测试与浏览器端到端使用独立的内存 H2（`application-test.yml` / `application-e2e.yml`），不会触碰本地演示库。
@@ -174,6 +179,36 @@ npm run dev:frontend    # http://localhost:5173
   创建页 `/purchase-orders/new` 默认主场景 SKU-0001 + 货源 `962583634459` + 数量 100（T4 服务端建议）+ 深圳仓 50 / 义乌仓 50，展示冻结单价 ¥13.80（无可编辑价格输入）、来源快照、起订量与缺失起订量显式确认、监控 SKU 的补货建议/覆盖原因（调整数量需先在 T4 补货建议页覆盖并填写原因）、同供应商多采购行与仓库分配合计提示；
   详情页 `/purchase-orders/{id}` 展示采购单摘要、采购单与采购行两级独立数量链、补货建议与覆盖依据、冻结货源的采购行、仓库分配与来源快照信息。1366×768 与 1920×1080 可用。
 
+## T6 交付内容
+
+- **模拟下单**（`POST /api/purchase-orders/{purchaseOrderId}/simulate-order`，仅采购）：为已创建采购单生成一条待拉取的 1688 模拟平台订单
+  （`platformOrderNo` 形如 `SIM-1688-PO-0001`，状态 `PENDING_PULL`，带 `simulated=true`、`simulationLabel=模拟`、`dataSource=SIMULATED_PLATFORM_ACTION`）；
+  金额与数量直接取采购单冻结总额/下单量（主场景 ¥1,380.00 / 100 个）。模拟下单不生成预付款、不视为已支付、平台已付量为 0、不允许发货或收货。
+  每张采购单最多一个平台订单；重复模拟下单返回 409 `PLATFORM_ORDER_ALREADY_EXISTS`，不会生成第二条订单或审计。
+- **订单拉取**（`POST /api/purchase-orders/{purchaseOrderId}/pull-order`，仅采购）：在同一事务内把模拟平台订单标记为 `PAID`（视为已支付，仅模拟）
+  并只生成一笔预付款 `PREPAY-PO-0001`（金额等于平台订单/采购单整单总额，主场景 ¥1,380.00；`paidQuantity=100`；
+  `status=RECORDED`、`simulated=true`）；采购单阶段更新为 `PENDING_SHIPMENT`（待发货，备注“付款后等待发货”），数量链 `platformPaidQuantity` 等于下单数量。
+  重复/并发订单拉取幂等：返回 200、`idempotent=true` 与原审计 `auditEventId`，不生成第二笔预付款、不追加审计；数据库唯一约束与采购单行锁共同防重。
+  尚未模拟下单时拉取返回 409 `PLATFORM_ORDER_NOT_PLACED`。
+- **状态边界**：详情 API `fulfillmentBoundary` 给出 `orderPulled`、`shipmentAllowed`、`receiptAllowed`、`reason`、`note`：
+  仅完成订单拉取（视为已支付）后才 `shipmentAllowed=true`（后续发货由 T7 实现）；`receiptAllowed` 在 T6 始终为 false（收货由 T8 实现）。
+  未拉取订单不视为已支付，不显示已付数量/预付款，不能发货或收货。
+- **权限与错误契约**：只有采购可写模拟下单/订单拉取；老板/店铺由授权守卫 403 `PERMISSION_DENIED` 并写 `PERMISSION_DENIED_WRITE`，
+  仓库/财务由服务端角色校验 403 `PERMISSION_DENIED` 并写 `PERMISSION_DENIED_ACTION`（财务仍可只读查看预付款）。
+  `/api/me` 为采购新增 `SIMULATE_PLATFORM_ORDER`、`PULL_PLATFORM_ORDER`，所有角色新增 `FINANCE_VIEW`。
+  请求体（`Content-Type: application/json`）发送 `{}` 或留空；提交金额/状态等客户端结果字段返回 422 `CLIENT_RESULT_NOT_ACCEPTED`，非 JSON 对象返回 422 `INVALID_REQUEST_BODY`；
+  未知采购单返回 404。
+- **审计**：模拟下单写 `SIMULATED_PLATFORM_ORDER_PLACED`，订单拉取写 `SIMULATED_PLATFORM_ORDER_PULLED`；对象 `PURCHASE_ORDER`、
+  ID 为采购单号，来源 `SIMULATED_PLATFORM_ACTION`（界面标签“模拟平台动作”）。审计记录操作人、角色、时间、平台订单号、金额（两位小数）、数量、
+  预付款编号、`simulated=true`、`realTransaction=false`、`realPayment=false` 及“不代表真实交易或真实付款”的摘要。
+- **财务只读视图**：`GET /api/finance/purchase-orders`（分页）与 `GET /api/finance/purchase-orders/{purchaseOrderId}`，五个角色均可只读；
+  返回采购单、阶段、模拟平台订单、平台已付量、预付款（金额、已付数量、编号、记录时间、记录人、模拟标识）与 `prepaymentStatus`（`RECORDED` / `NOT_RECORDED`）；
+  当前只展示预付款，已验收成本、供应商待退与退款到账由后续流程交付。该视图没有任何写入口，财务不能执行模拟下单或订单拉取。
+- **前端**：采购单详情新增“模拟 1688 平台订单与预付款”区（模拟下单/订单拉取按钮、角色禁用原因、平台订单号/状态/下单与拉取时间、平台已付量、
+  “财务视图 · 预付款”金额与编号、发货/收货状态边界与操作结果/错误提示）；主导航新增“财务对账”页 `/finance`，只读列出预付款与平台已付数量。
+  金额与状态全部来自服务端；按钮、表单与错误提示统一使用“模拟”标识。
+- **迁移**：`V181__t6_simulated_platform_order_prepayment.sql`（ticket 独占 `V181`–`V199` 范围）；不修改 `V161` 及更早迁移，不提前实现后续发货/收货/验收/上架/差异/退款/关闭表或接口。
+
 ## 数据与来源
 
 - 真实快照：`data/snapshots/1688-offers.json`（2026-12-29 从 1688 两个公开 SEO 频道页采集，共 120 条；不含任何合成 1688 货源）。
@@ -211,7 +246,7 @@ npm run dev:frontend    # http://localhost:5173
 | --- | --- |
 | `GET /api/health` | 公开。服务状态、服务名、版本、+08:00 时间 |
 | `GET /api/operators` | 公开。五个固定演示操作人及其角色、只读标记 |
-| `GET /api/me` | 当前操作人、服务端推导的角色、只读标记与服务端权限（所有角色含 `STORE_VIEW`、`REPLENISHMENT_VIEW`、`SOURCING_VIEW`、`PURCHASE_ORDER_VIEW`；采购另有 `REPLENISHMENT_OVERRIDE`、`AI_IMAGE_SEARCH`、`SOURCE_CONFIRM`、`OFFER_BIND`、`SKU_CREATE_FROM_OFFER`、`PURCHASE_ORDER_CREATE`） |
+| `GET /api/me` | 当前操作人、服务端推导的角色、只读标记与服务端权限（所有角色含 `STORE_VIEW`、`REPLENISHMENT_VIEW`、`SOURCING_VIEW`、`PURCHASE_ORDER_VIEW`、`FINANCE_VIEW`；采购另有 `REPLENISHMENT_OVERRIDE`、`AI_IMAGE_SEARCH`、`SOURCE_CONFIRM`、`OFFER_BIND`、`SKU_CREATE_FROM_OFFER`、`PURCHASE_ORDER_CREATE`、`SIMULATE_PLATFORM_ORDER`、`PULL_PLATFORM_ORDER`） |
 | `GET /api/catalog/summary` | 统计（120/117/4/10/52/0/119 cached/1 missing/117）、快照、来源证据、分面、数据来源图例 |
 | `GET /api/catalog/skus` | 参数 `keyword`、`category`、`source`、`page`（默认 1）、`size`（默认 20，1–100）；按主 SKU 优先、SKU 编码稳定排序 |
 | `GET /api/catalog/skus/{skuCode}` | 内部 SKU 详情、全部关联货源与口径说明 |
@@ -232,7 +267,10 @@ npm run dev:frontend    # http://localhost:5173
 | `GET /api/purchase-orders/creation-options` | T5。创建选项：两仓、每个内部 SKU 最新人工确认的货源（是否可用/原因）、冻结价格/起订量/来源快照与 T4 当前补货建议/覆盖；五个角色均可只读查看 |
 | `GET /api/purchase-orders/{purchaseOrderId}` | T5。采购单详情：阶段、独立数量链（采购单与采购行两级）、冻结货源的采购行、仓库分配、T4 补货建议/覆盖原因与来源快照；五个角色均可只读查看 |
 | `POST /api/purchase-orders` | T5。仅采购。创建采购单（body `supplierId` 可选、`lines` 数组：`skuCode`、`offerId`、`quantity`、`moqMissingAcknowledged` 可选、`allocations`）；写 `PURCHASE_ORDER_CREATED` 审计，不创建平台订单、预付款、库存、验收或财务记录 |
-
+| `POST /api/purchase-orders/{purchaseOrderId}/simulate-order` | T6。仅采购。模拟下单：生成一条待拉取（`PENDING_PULL`）的 1688 模拟平台订单，不生成预付款、不视为已支付；重复模拟下单 409 `PLATFORM_ORDER_ALREADY_EXISTS`；写 `SIMULATED_PLATFORM_ORDER_PLACED` 审计 |
+| `POST /api/purchase-orders/{purchaseOrderId}/pull-order` | T6。仅采购。订单拉取：同一事务把模拟平台订单标记为已支付（`PAID`，仅模拟）并只生成一笔预付款（金额=整单总额，平台已付数量=整单数量）；重复/并发拉取幂等 200 `idempotent=true`，不生成第二笔预付款；未模拟下单 409 `PLATFORM_ORDER_NOT_PLACED`；写 `SIMULATED_PLATFORM_ORDER_PULLED` 审计 |
+| `GET /api/finance/purchase-orders` | T6。财务只读视图分页列表（`page`、`size`）：采购单、阶段、模拟平台订单、平台已付数量、预付款与金额；五个角色均可只读查看，无任何写入口 |
+| `GET /api/finance/purchase-orders/{purchaseOrderId}` | T6。单张采购单的财务只读视图（同上）；未知采购单 404 |
 错误响应统一结构（HTTP 状态 + 错误代码 + 大类 + 中文说明 + 路径 + +08:00 时间戳）：
 
 ```json
@@ -263,6 +301,9 @@ npm run dev:frontend    # http://localhost:5173
 | 422 | `REPLENISHMENT_QUANTITY_MISMATCH` | `INPUT` | T5 监控 SKU 的采购数量合计与服务端 T4 当前补货生效数量（建议或最新覆盖）不一致；需先在 T4 覆盖数量并填写原因 |
 | 422 | `UNIT_PRICE_NOT_OVERRIDABLE` / `TOTAL_AMOUNT_NOT_OVERRIDABLE` / `CLIENT_RESULT_NOT_ACCEPTED` | `INPUT` | T5 客户端试图提交单价、总金额/行金额，或阶段/数量链/补货结果等应由服务端计算的字段 |
 | 409 | `SOURCE_NOT_CONFIRMED` / `OFFER_NOT_BOUND_TO_SKU` / `OFFER_INACTIVE_FOR_NEW_PURCHASE` / `OFFER_PRICE_UNAVAILABLE` | `BUSINESS_STATE` | T5 货源未经采购人工确认（或不是当前最新确认）、未绑定到该 SKU、已不可用于新采购、快照列表价缺失 |
+| 409 | `PLATFORM_ORDER_ALREADY_EXISTS` / `PLATFORM_ORDER_NOT_PLACED` | `BUSINESS_STATE` | T6 重复模拟下单被拒绝；尚未模拟下单时尝试订单拉取 |
+| 422 | `CLIENT_RESULT_NOT_ACCEPTED` / `INVALID_REQUEST_BODY` | `INPUT` | T6 模拟平台动作请求体提交金额/状态等客户端结果字段，或请求体不是 JSON 对象 |
+| 403 | `PERMISSION_DENIED` | `PERMISSION` | T6 非采购角色（老板/店铺由授权守卫，仓库/财务由服务端角色校验）执行模拟下单或订单拉取，并写审计 |
 | 503 | `AI_MODEL_UNAVAILABLE` / `AI_MODEL_INTEGRITY_FAILED` / `AI_INDEX_BUILD_FAILED` / `AI_INFERENCE_FAILED` / `AI_BUSY` | `UNAVAILABLE` | T2 模型缺失/加载失败、文件校验失败、索引/推理失败或并发繁忙；不返回假候选 |
 | 500 | `INTERNAL_ERROR` | `INTERNAL` | 未预期异常；不暴露堆栈或底层文本 |
 
@@ -271,7 +312,10 @@ T1 尚无写端点，因此得到正常的 404/405。T4 增加唯一业务写接
 老板与店铺仍由授权守卫拒绝；仓库与财务可过守卫但被服务端角色校验以 403/`PERMISSION` 拒绝并写审计；只有采购可写入。
 T2 的 `POST /api/ai/image-search` 仅产生 AI 候选、一条审计事件（以及首次/变化时的 AI 索引缓存写入），不创建内部 SKU、采购单、库存或财务记录。
 T5 的 `POST /api/purchase-orders` 仅采购可写：老板/店铺仍由授权守卫 403 并写 `PERMISSION_DENIED_WRITE`；仓库/财务由服务端角色校验 403 并写 `PERMISSION_DENIED_ACTION`。
-采购单创建只写采购单、采购行、仓库分配与审计事件，不创建 1688 平台订单、预付款、库存、验收或财务记录；详情页当前阶段恒为“待模拟下单”。
+采购单创建只写采购单、采购行、仓库分配与审计事件，不创建 1688 平台订单、预付款、库存、验收或财务记录；详情页初始阶段为“待模拟下单”。
+T6 的 `POST /api/purchase-orders/{id}/simulate-order` 与 `POST /api/purchase-orders/{id}/pull-order` 同样仅采购可写：老板/店铺由授权守卫 403 并写 `PERMISSION_DENIED_WRITE`；
+仓库/财务由服务端角色校验 403 并写 `PERMISSION_DENIED_ACTION`（财务仍可通过采购单详情与 `GET /api/finance/purchase-orders` 只读查看预付款）。
+模拟下单只写模拟平台订单与审计；订单拉取在同一事务写模拟平台订单状态、唯一预付款与审计（均属模拟平台动作，不代表真实交易或真实付款）。
 后续 ticket 在同一授权守卫下增加更多真实业务动作。
 
 ## 测试
@@ -288,9 +332,10 @@ npm --prefix frontend run build
 # 前置：已构建 frontend/dist 并重新打包后端 jar（build:frontend + build:backend）
 npm run build:frontend && npm run build:backend
 npm run test:e2e
-# 等价于依次运行：
-#   npx --prefix frontend playwright test                              # T1–T4，端口 18080，共享初始演示库
-#   npx --prefix frontend playwright test --config playwright.t5.config.ts  # T5，端口 18081，独立 JVM/内存库从初始状态出发
+# 等价于依次运行（在 frontend 目录下执行）：
+#   (cd frontend && npx playwright test)                                   # T1–T4，端口 18080，共享初始演示库
+#   (cd frontend && npx playwright test --config playwright.t5.config.ts)  # T5，端口 18081，独立 JVM/内存库从初始状态出发
+#   (cd frontend && npx playwright test --config playwright.t6.config.ts)  # T6，端口 18082，独立 JVM/内存库从初始状态出发
 
 # 全部（后端测试 + 浏览器测试；浏览器测试需要先有最新 jar）
 npm test
@@ -311,9 +356,11 @@ npm test
   未可靠匹配时从 T2 候选人工创建内部 SKU 并保留来源字段、目录入口、审计可见与 1920×1080 无横向溢出）。
 - T5 新增 `PurchaseOrderApiTest`（独立内存库，覆盖主场景创建/冻结价格与来源快照/两仓分配/独立数量链与阶段/审计/无平台订单或库存财务副作用、采购单创建权限与越权审计、未确认与未绑定货源拒绝、数量/起订量/分配/供应商/客户端字段校验、覆盖数量与原因保留、起订量缺失显式确认、同一供应商多采购行与混合供应商拒绝、列表分页）与
   `PurchaseOrderReplenishmentLinkApiTest`（独立内存库，初始建议 100 / 已采购未验收入库 0 → 创建 100 后建议 0 / incomingNotAccepted 100 / 店铺仍断货 / 无平台与财务审计，重复采购数量与客户端提交结果被拒）；全部通过公开 HTTP 接口断言，不 mock 领域服务、不直接查库。
+- T6 新增 `SimulatedPlatformOrderApiTest`（独立内存库，覆盖主场景模拟下单/订单拉取/预付款 ¥1,380.00 与平台已付 100 的完整流程、重复模拟下单 409、重复订单拉取幂等不新增审计与预付款、两位小数精确金额 ¥58.40、未模拟下单拉取 409、未拉取不可发货/收货状态边界、财务视图与详情读取预付款、老板/店铺/仓库/财务 403 与越权审计、客户端结果字段 422、未知采购单 404、并发模拟下单/订单拉取不产生重复平台订单或预付款）；全部通过公开 HTTP 接口断言，不 mock 领域服务、不直接查库。
+- 浏览器测试新增 `frontend/e2e-t6/simulated-platform-order.spec.ts`（T6 主场景：采购确认货源并创建 PO-0001 → 模拟下单生成待拉取平台订单且无预付款 → 订单拉取后平台已付 100、预付款 ¥1,380.00、阶段待发货 → 重复拉取幂等且审计只有一条 → 刷新持久化 → 财务对账页/详情读取预付款但按钮禁用并说明不能执行模拟下单或订单拉取 → 老板/店铺/仓库/财务角色边界 → 店铺仍断货；1920×1080 无横向溢出）。
 - 浏览器测试新增 `frontend/e2e-t5/purchase-orders.spec.ts`（T5 主场景：采购人工确认货源 → 默认补货建议 100 → 创建采购单 → 冻结单价 ¥13.80 / 总额 ¥1,380.00 / 深圳 50 / 义乌 50 → 独立数量链下单 100 其余 0 与阶段“待模拟下单” → 刷新保持 → 列表与审计 → 补货建议 0 / 已采购未验收入库 100 / 店铺仍断货；已知起订量 1 < 2 被 422 拒绝后改为 2 创建成功；缺失起订量必须勾选确认后才能创建；角色只读/禁用说明；T4 覆盖 110 并填写原因后创建采购单保留覆盖数量/原因与审计；1920×1080 无横向溢出）。
 - Playwright 配置 `frontend/playwright.config.ts`：自动启动已打包的 jar（`--spring.profiles.active=e2e`，内存 H2，端口 18080），用于 T1–T4。
-  T5 使用独立配置 `frontend/playwright.t5.config.ts`（端口 18081，独立 Java 进程与内存库，从无人工确认、无采购单、建议 100 的初始状态出发），由 `npm run test:e2e` 在主套件之后依次运行，避免采购单写入改变 T1–T4 依赖的初始补货建议。
+  T5 使用独立配置 `frontend/playwright.t5.config.ts`（端口 18081，独立 Java 进程与内存库，从无人工确认、无采购单、建议 100 的初始状态出发），T6 使用独立配置 `frontend/playwright.t6.config.ts`（端口 18082，独立 Java 进程与内存库，从初始状态出发），由 `npm run test:e2e` 在主套件之后依次运行，避免采购单/T6 写入改变其他套件依赖的初始状态。
   默认使用本机 Chrome；如只有 Edge，可设 `PLAYWRIGHT_CHANNEL=msedge`，或安装 Playwright Chromium 后设 `PLAYWRIGHT_CHANNEL=chromium`。
 - 后端测试与浏览器测试使用同一套迁移与种子；浏览器测试通过界面点击、角色切换与可见文字走通，不用 API 替代用户点击。
 
@@ -337,14 +384,14 @@ node scripts/ai-quality-eval.mjs --base-url http://127.0.0.1:18090 --server-pid 
 ## 测试接缝（已确认）
 
 1. **HTTP API 接缝**：真实 Spring Boot 上下文 + 版本化迁移 + 内存 H2，只通过公开 HTTP 接口创建、变更和读取状态；不直接查库断言业务结果。
-2. **Playwright 浏览器接缝**：驱动后端同源托管的构建前端，使用可访问名称与用户可见文字定位，验证目录浏览、角色切换、来源证据、店铺断货、补货建议与覆盖审计，以及 T2 以图找货上传/候选/证据/未可靠匹配。
+2. **Playwright 浏览器接缝**：驱动后端同源托管的构建前端，使用可访问名称与用户可见文字定位，验证目录浏览、角色切换、来源证据、店铺断货、补货建议与覆盖审计、T2 以图找货上传/候选/证据/未可靠匹配、T5 采购单创建，以及 T6 模拟下单/订单拉取/预付款/财务可见性与角色边界。
 3. **AI 质量验证**：不新增代码测试接缝；通过同一 HTTP 检索接口在真实模型配置下运行 `scripts/ai-quality-eval.mjs` 并保存报告。
 
 ## 已知限制与非目标
 
 - `1043822428588` 的真实商品图源 CDN 404，无法缓存；这是唯一缺失图片，界面与接口均明确标注，未使用替代图。
-- 本分支已包含 T1 目录、T2 本地 AI 以图找货、T3 供应商比较/货源确认/建档、T4 店铺断货与补货建议，以及 T5 创建采购单与独立数量链；不包含模拟下单/拉取/预付款、发货、实收、验收、上架、
-  差异、退款到账与关闭、快照刷新、老板总览与统一时间线、最终一键打包与离线分发；这些由后续 ticket 交付。
+- 本分支已包含 T1 目录、T2 本地 AI 以图找货、T3 供应商比较/货源确认/建档、T4 店铺断货与补货建议、T5 创建采购单与独立数量链，以及 T6 模拟下单、订单拉取与预付款；
+  不包含发货、实收、验收、上架、差异、退款到账与关闭、快照刷新、老板总览与统一时间线、最终一键打包与离线分发；这些由后续 ticket 交付。
 - T2 只交付本地 AI 以图找货；候选只能人工确认。T3 提供人工确认/绑定/建档接口与页面，但仍没有自动确认、自动选源或 AI 直接建档接口。
 - T3 的推荐排序是确定性规则（不是在线训练模型），交期与历史合格率为内部模拟演示数据，不代表真实供应商履约表现；权重默认值来自服务端配置，请求级覆盖不持久化。
 - T3 从货源创建内部 SKU 时允许真实货源已存在于历史种子 SKU 的其他绑定中（多对多绑定）；为防止误重复建档，同一货源经 T3 建档一次后再次创建返回 409；历史种子 SKU 未回填 `created_from_offer_id`。新建 SKU 默认分类为“待分类”，采购可在建档时填写名称与分类，T3 不提供后续改名接口。
@@ -354,10 +401,13 @@ node scripts/ai-quality-eval.mjs --base-url http://127.0.0.1:18090 --server-pid 
   ONNX Runtime 固定 `1.20.0`（1.21–1.32 在本机原生初始化失败/崩溃，升级前须在目标机做最小 smoke test）。DINOv2 回退已探路验证但 T2 未启用。
 - T5 的 `incomingNotAccepted` 已改为服务端真实计算：未关闭采购单中尚未验收合格且未被残次或取消扣除的已采购预期入库数量；当前 T5 尚无收货、验收、差异与取消事实，
   因此按未关闭采购行的下单数量合计；后续 T9/T11 接入后在同一查询中扣除，仍不接受客户端提交。
-- T5 只创建采购单并展示独立数量链：采购单阶段恒为“待模拟下单”，平台已付量、供应商声明发货量、在途、仓库实收、验收合格、上架可卖、残次、已取消未发、已结算均显示 0；
-  不提供修改/删除已创建采购单、修改冻结单价或仓库分配、关闭采购单的接口。监控中的内部 SKU 数量取自服务端 T4 建议/最新覆盖（客户端不能任意填写；调整需先在 T4 覆盖并填写原因），
+- T5 创建采购单本身只写采购单、采购行、仓库分配与审计并展示独立数量链；初始阶段为“待模拟下单”，T5 只读数据尚不包含平台订单/预付款。
+  T6 才由模拟下单与订单拉取更新阶段与平台已付量；不提供修改/删除已创建采购单、修改冻结单价或仓库分配、关闭采购单的接口。监控中的内部 SKU 数量取自服务端 T4 建议/最新覆盖（客户端不能任意填写；调整需先在 T4 覆盖并填写原因），
   未监控的 SKU 可按手工数量创建；同一采购单同 SKU 同货源不允许重复行。已创建采购单中的供应商与单价/来源快照为冻结副本，后续快照刷新（T14）不会改写历史采购单。
-- T5 的独立 E2E 配置使用第二个 Java 进程与独立内存库（端口 18081），因此 `npm run test:e2e` 会比仅运行主套件多启动一次演示 jar。
+- T6 只交付 1688 模拟下单、订单拉取（模拟视为已支付）与预付款：平台订单号 `SIM-1688-PO-xxxx` 与预付款号 `PREPAY-PO-xxxx` 按采购单确定且每单最多一个平台订单/一笔预付款；
+  未拉取订单的平台已付量为 0、无预付款、不能发货或收货；订单拉取后的 `fulfillmentBoundary.shipmentAllowed=true` 仅为后续 T7 发货预留状态边界，T6 不提供发货或收货写入接口。
+  财务只读视图当前仅展示预付款与平台已付数量，不包含已验收成本、供应商待退、退款到账或采购单关闭（由后续 ticket 交付）。
+- T5 与 T6 的独立 E2E 配置分别使用独立内存库端口 18081 / 18082，因此 `npm run test:e2e` 会比仅运行主套件多启动两次演示 jar。
 - 店铺 `INVENTORY_RECOVERED` 恢复事件表与读取已就绪；首次上架使全仓可卖库存大于 0 时由后续 T10 上架流程写入事件。
 - 目录页的价格与起订量是 1688 列表展示口径，未在详情页复核；不得当作成交价、阶梯价或当前有效报价。
 - 首版无登录：`X-Demo-Operator` 是演示身份标识而非安全认证边界。

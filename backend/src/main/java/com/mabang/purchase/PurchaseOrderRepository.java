@@ -100,6 +100,48 @@ public class PurchaseOrderRepository {
                                 String warehouseName, int quantity) {
     }
 
+    /** T6：1688 模拟平台订单事实。status 只有 PENDING_PULL（待拉取）与 PAID（订单拉取后视为已支付）。 */
+    public record PlatformOrderRow(
+            long platformOrderPk,
+            String platformOrderId,
+            String platformOrderNo,
+            String purchaseOrderId,
+            String status,
+            String currency,
+            int totalQuantity,
+            BigDecimal totalAmount,
+            boolean simulated,
+            String dataSource,
+            OffsetDateTime placedAt,
+            String placedByOperatorId,
+            String placedByOperatorName,
+            String placedByRoleCode,
+            OffsetDateTime pulledAt,
+            String pulledByOperatorId,
+            String pulledByOperatorName,
+            String pulledByRoleCode,
+            Long pullAuditEventId) {
+    }
+
+    /** T6：预付款事实。金额等于平台订单整单金额；仅订单拉取时生成一笔。 */
+    public record PrepaymentRow(
+            long prepaymentPk,
+            String prepaymentId,
+            String purchaseOrderId,
+            String platformOrderId,
+            BigDecimal amount,
+            String currency,
+            int paidQuantity,
+            String status,
+            boolean simulated,
+            String dataSource,
+            OffsetDateTime recordedAt,
+            String recordedByOperatorId,
+            String recordedByOperatorName,
+            String recordedByRoleCode,
+            long auditEventId) {
+    }
+
     public List<WarehouseRow> findWarehouses() {
         return jdbc.query("SELECT warehouse_id, name FROM warehouses ORDER BY display_order ASC",
                 (rs, rowNum) -> new WarehouseRow(rs.getString("warehouse_id"), rs.getString("name")));
@@ -288,6 +330,119 @@ public class PurchaseOrderRepository {
                 purchaseOrderId);
     }
 
+    /** 锁定采购单行以串行化同一采购单的模拟下单/订单拉取，避免并发产生重复平台订单或重复预付款。 */
+    public Optional<OrderRow> lockOrder(String purchaseOrderId) {
+        return jdbc.query("""
+                        SELECT order_pk, purchase_order_id, supplier_id, supplier_name, currency,
+                               total_quantity, total_amount, line_count,
+                               created_by_operator_id, created_by_operator_name, created_by_role_code,
+                               created_at, creation_data_source, closed_at,
+                               closed_by_operator_id, closed_by_operator_name, closed_by_role_code
+                        FROM purchase_orders
+                        WHERE purchase_order_id = ?
+                        FOR UPDATE
+                        """,
+                (rs, rowNum) -> mapOrder(rs), purchaseOrderId).stream().findFirst();
+    }
+
+    public Optional<PlatformOrderRow> findPlatformOrder(String purchaseOrderId) {
+        return jdbc.query("""
+                        SELECT platform_order_pk, platform_order_id, platform_order_no, purchase_order_id,
+                               status, currency, total_quantity, total_amount, simulated, data_source,
+                               placed_at, placed_by_operator_id, placed_by_operator_name, placed_by_role_code,
+                               pulled_at, pulled_by_operator_id, pulled_by_operator_name, pulled_by_role_code,
+                               pull_audit_event_id
+                        FROM platform_orders
+                        WHERE purchase_order_id = ?
+                        """,
+                (rs, rowNum) -> mapPlatformOrder(rs), purchaseOrderId).stream().findFirst();
+    }
+
+    public Optional<PlatformOrderRow> lockPlatformOrder(String purchaseOrderId) {
+        return jdbc.query("""
+                        SELECT platform_order_pk, platform_order_id, platform_order_no, purchase_order_id,
+                               status, currency, total_quantity, total_amount, simulated, data_source,
+                               placed_at, placed_by_operator_id, placed_by_operator_name, placed_by_role_code,
+                               pulled_at, pulled_by_operator_id, pulled_by_operator_name, pulled_by_role_code,
+                               pull_audit_event_id
+                        FROM platform_orders
+                        WHERE purchase_order_id = ?
+                        FOR UPDATE
+                        """,
+                (rs, rowNum) -> mapPlatformOrder(rs), purchaseOrderId).stream().findFirst();
+    }
+
+    public void insertPlatformOrder(PlatformOrderRow order) {
+        jdbc.update("""
+                        INSERT INTO platform_orders
+                          (platform_order_id, platform_order_no, purchase_order_id, status, currency,
+                           total_quantity, total_amount, simulated, data_source, placed_at,
+                           placed_by_operator_id, placed_by_operator_name, placed_by_role_code)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        """,
+                order.platformOrderId(),
+                order.platformOrderNo(),
+                order.purchaseOrderId(),
+                order.status(),
+                order.currency(),
+                order.totalQuantity(),
+                order.totalAmount(),
+                order.simulated(),
+                order.dataSource(),
+                order.placedAt(),
+                order.placedByOperatorId(),
+                order.placedByOperatorName(),
+                order.placedByRoleCode());
+    }
+
+    /** 仅允许 PENDING_PULL -> PAID 的状态转换；返回受影响行数。 */
+    public int markPlatformOrderPaid(String platformOrderId, OffsetDateTime pulledAt, String operatorId,
+                                     String operatorName, String roleCode, long pullAuditEventId) {
+        return jdbc.update("""
+                        UPDATE platform_orders
+                        SET status = 'PAID', pulled_at = ?, pulled_by_operator_id = ?,
+                            pulled_by_operator_name = ?, pulled_by_role_code = ?, pull_audit_event_id = ?
+                        WHERE platform_order_id = ? AND status = 'PENDING_PULL'
+                        """,
+                pulledAt, operatorId, operatorName, roleCode, pullAuditEventId, platformOrderId);
+    }
+
+    public Optional<PrepaymentRow> findPrepayment(String purchaseOrderId) {
+        return jdbc.query("""
+                        SELECT prepayment_pk, prepayment_id, purchase_order_id, platform_order_id,
+                               amount, currency, paid_quantity, status, simulated, data_source,
+                               recorded_at, recorded_by_operator_id, recorded_by_operator_name,
+                               recorded_by_role_code, audit_event_id
+                        FROM prepayments
+                        WHERE purchase_order_id = ?
+                        """,
+                (rs, rowNum) -> mapPrepayment(rs), purchaseOrderId).stream().findFirst();
+    }
+
+    public void insertPrepayment(PrepaymentRow prepayment) {
+        jdbc.update("""
+                        INSERT INTO prepayments
+                          (prepayment_id, purchase_order_id, platform_order_id, amount, currency, paid_quantity,
+                           status, simulated, data_source, recorded_at, recorded_by_operator_id,
+                           recorded_by_operator_name, recorded_by_role_code, audit_event_id)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        """,
+                prepayment.prepaymentId(),
+                prepayment.purchaseOrderId(),
+                prepayment.platformOrderId(),
+                prepayment.amount(),
+                prepayment.currency(),
+                prepayment.paidQuantity(),
+                prepayment.status(),
+                prepayment.simulated(),
+                prepayment.dataSource(),
+                prepayment.recordedAt(),
+                prepayment.recordedByOperatorId(),
+                prepayment.recordedByOperatorName(),
+                prepayment.recordedByRoleCode(),
+                prepayment.auditEventId());
+    }
+
     public List<AllocationRow> findLineAllocations(long lineId) {
         return jdbc.query("""
                         SELECT a.allocation_id, a.line_id, a.purchase_order_id, a.warehouse_id,
@@ -360,6 +515,50 @@ public class PurchaseOrderRepository {
                 rs.getString("closed_by_operator_id"),
                 rs.getString("closed_by_operator_name"),
                 rs.getString("closed_by_role_code"));
+    }
+
+    private static PlatformOrderRow mapPlatformOrder(ResultSet rs) throws SQLException {
+        Long pullAuditEventId = rs.getObject("pull_audit_event_id") == null
+                ? null : rs.getLong("pull_audit_event_id");
+        return new PlatformOrderRow(
+                rs.getLong("platform_order_pk"),
+                rs.getString("platform_order_id"),
+                rs.getString("platform_order_no"),
+                rs.getString("purchase_order_id"),
+                rs.getString("status"),
+                rs.getString("currency"),
+                rs.getInt("total_quantity"),
+                rs.getBigDecimal("total_amount"),
+                rs.getBoolean("simulated"),
+                rs.getString("data_source"),
+                rs.getObject("placed_at", OffsetDateTime.class),
+                rs.getString("placed_by_operator_id"),
+                rs.getString("placed_by_operator_name"),
+                rs.getString("placed_by_role_code"),
+                rs.getObject("pulled_at", OffsetDateTime.class),
+                rs.getString("pulled_by_operator_id"),
+                rs.getString("pulled_by_operator_name"),
+                rs.getString("pulled_by_role_code"),
+                pullAuditEventId);
+    }
+
+    private static PrepaymentRow mapPrepayment(ResultSet rs) throws SQLException {
+        return new PrepaymentRow(
+                rs.getLong("prepayment_pk"),
+                rs.getString("prepayment_id"),
+                rs.getString("purchase_order_id"),
+                rs.getString("platform_order_id"),
+                rs.getBigDecimal("amount"),
+                rs.getString("currency"),
+                rs.getInt("paid_quantity"),
+                rs.getString("status"),
+                rs.getBoolean("simulated"),
+                rs.getString("data_source"),
+                rs.getObject("recorded_at", OffsetDateTime.class),
+                rs.getString("recorded_by_operator_id"),
+                rs.getString("recorded_by_operator_name"),
+                rs.getString("recorded_by_role_code"),
+                rs.getLong("audit_event_id"));
     }
 
     private static LineRow mapLine(ResultSet rs) throws SQLException {
