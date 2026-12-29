@@ -7,8 +7,9 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * T8 仓库实收接口响应模型：当前仓库上下文、发往该仓的待收批次、本仓实收记录与未验收状态。
- * 所有数量由服务端根据发货批次与实收事实计算；客户端不能提交累计实收、库存、成本、预付款或退款结果。
+ * T8/T9 仓库实收与验收接口响应模型：当前仓库上下文、待收/已收批次、实收记录、验收记录、
+ * 待验收/待上架/残次品库存桶、差异事项与不可变库存流水。
+ * 所有数量与金额由服务端根据发货批次、实收、验收与库存事实计算；客户端不能提交结果。
  */
 public final class WarehouseReceiptDtos {
 
@@ -63,6 +64,12 @@ public final class WarehouseReceiptDtos {
             int lineReceivedQuantity,
             int lineReceivableRemainingQuantity,
             int receivedNotAcceptedQuantity,
+            int acceptedQualifiedQuantity,
+            int defectiveQuantity,
+            int acceptedQuantity,
+            int pendingAcceptanceQuantity,
+            String acceptanceStatus,
+            String acceptanceStatusLabel,
             String receiptStatus,
             String receiptStatusLabel,
             boolean purchaseOrderClosed,
@@ -78,7 +85,99 @@ public final class WarehouseReceiptDtos {
             String note) {
     }
 
-    /** 仓库上下文工作台：只包含当前仓库的发货批次与本仓实收记录；未验收不等于可卖或已验收成本。 */
+    /** 仓库验收记录：一次验收把某批次本次验收数量拆成验收合格量与残次品量。 */
+    public record WarehouseAcceptanceView(
+            String acceptanceId,
+            String acceptanceNo,
+            String purchaseOrderId,
+            long lineId,
+            int lineNo,
+            String skuCode,
+            String skuName,
+            String shipmentBatchId,
+            String shipmentBatchNo,
+            String warehouseId,
+            String warehouseName,
+            int acceptedQualifiedQuantity,
+            int defectiveQuantity,
+            int acceptedQuantity,
+            String status,
+            String statusLabel,
+            String acceptedAt,
+            OperatorView acceptedBy,
+            String dataSource,
+            String dataSourceLabel,
+            String note) {
+    }
+
+    /** 差异事项：首版只有未发 SHORT 与到货破损 DAMAGED；T9 只自动生成残次对应的待处理 DAMAGED。 */
+    public record DiscrepancyItemView(
+            String discrepancyId,
+            String discrepancyNo,
+            String purchaseOrderId,
+            long lineId,
+            int lineNo,
+            String skuCode,
+            String skuName,
+            String shipmentBatchId,
+            String shipmentBatchNo,
+            String warehouseId,
+            String warehouseName,
+            String discrepancyType,
+            String typeLabel,
+            int quantity,
+            String unitPrice,
+            String amount,
+            String currency,
+            String status,
+            String statusLabel,
+            String sourceAcceptanceId,
+            String createdAt,
+            OperatorView createdBy,
+            String dataSource,
+            String dataSourceLabel,
+            String note) {
+    }
+
+    /** 仓库 × 内部 SKU 的库存桶余额：验收合格进入 PENDING_LISTING，残次进入 DEFECTIVE；SELLABLE 只由上架（T10）写入。 */
+    public record InventoryBucketView(
+            String skuCode,
+            String skuName,
+            String warehouseId,
+            String warehouseName,
+            int pendingListingQuantity,
+            int sellableQuantity,
+            int defectiveQuantity,
+            String dataSource,
+            String dataSourceLabel,
+            String note) {
+    }
+
+    /** 不可变库存流水：每次验收只追加流水，不覆盖历史；上架（T10）另记。 */
+    public record InventoryMovementView(
+            long movementId,
+            String occurredAt,
+            String skuCode,
+            String warehouseId,
+            String bucketCode,
+            String bucketLabel,
+            int quantityDelta,
+            String reasonCode,
+            String reasonLabel,
+            String relatedObjectType,
+            String relatedObjectId,
+            String note,
+            String operatorId,
+            String operatorName,
+            String source,
+            String dataSource,
+            String dataSourceLabel) {
+    }
+
+    /**
+     * 仓库上下文工作台：当前仓库的批次、实收/验收记录、待验收/待上架/残次品库存桶、待处理破损差异与库存流水。
+     * 未验收数量不进入待上架库存，更不进入可卖库存；已验收成本只按合格量确认。
+     */
     public record WarehouseReceiptWorklistView(
             String warehouseId,
             String warehouseName,
@@ -87,12 +186,19 @@ public final class WarehouseReceiptDtos {
             int pendingReceivableQuantity,
             int receivedNotAcceptedQuantity,
             int acceptedQualifiedQuantity,
+            int pendingListingQuantity,
             int listedSellableQuantity,
             int defectiveQuantity,
             String acceptedCost,
             int receiptCount,
+            int acceptanceCount,
+            int pendingDiscrepancyCount,
             List<WarehouseReceiptBatchView> batches,
             List<GoodsReceiptView> receipts,
+            List<WarehouseAcceptanceView> acceptances,
+            List<DiscrepancyItemView> discrepancies,
+            List<InventoryBucketView> inventoryBuckets,
+            List<InventoryMovementView> inventoryMovements,
             Map<String, String> notes) {
     }
 
@@ -101,6 +207,17 @@ public final class WarehouseReceiptDtos {
             PurchaseOrderDetailView purchaseOrder,
             WarehouseReceiptBatchView shipmentBatch,
             GoodsReceiptView receipt,
+            WarehouseReceiptWorklistView worklist,
+            long auditEventId,
+            String message) {
+    }
+
+    /** 验收结果：返回本次验收记录、自动生成的破损差异（如有）、当前批次/工作台与最新采购单数量链。 */
+    public record WarehouseAcceptanceActionResult(
+            PurchaseOrderDetailView purchaseOrder,
+            WarehouseReceiptBatchView shipmentBatch,
+            WarehouseAcceptanceView acceptance,
+            DiscrepancyItemView createdDiscrepancy,
             WarehouseReceiptWorklistView worklist,
             long auditEventId,
             String message) {

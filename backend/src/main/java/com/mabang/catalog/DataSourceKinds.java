@@ -22,6 +22,8 @@ public final class DataSourceKinds {
     public static final String DEMO_OPERATIONS = "DEMO_OPERATIONS";
     /** 仓库实收动作（T8）：仓库按上下文确认点收，只记录已实收未验收，不代表可卖或已验收成本。 */
     public static final String WAREHOUSE_ACTION = "WAREHOUSE_ACTION";
+    /** 仓库验收动作（T9）：仓库对实收批次录入验收合格与残次品，驱动待上架/残次品库存桶与已验收成本。 */
+    public static final String WAREHOUSE_ACCEPTANCE_ACTION = "WAREHOUSE_ACCEPTANCE_ACTION";
 
     public static final String LABEL_REAL_1688_SNAPSHOT = "真实 1688 快照";
     public static final String LABEL_INTERNAL_CATALOG = "内部目录主数据";
@@ -40,6 +42,7 @@ public final class DataSourceKinds {
             case SERVER_DERIVED -> "服务端派生";
             case DEMO_OPERATIONS -> "演示/运维导入";
             case WAREHOUSE_ACTION -> "仓库实收（未验收）";
+            case WAREHOUSE_ACCEPTANCE_ACTION -> "仓库验收动作";
             default -> key;
         };
     }

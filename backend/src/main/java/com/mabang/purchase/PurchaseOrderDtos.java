@@ -2,6 +2,8 @@ package com.mabang.purchase;
 
 import com.mabang.catalog.CatalogDtos.DataSourceLegendItem;
 import com.mabang.replenishment.ReplenishmentDtos.InputsView;
+import com.mabang.warehouse.WarehouseReceiptDtos.DiscrepancyItemView;
+import com.mabang.warehouse.WarehouseReceiptDtos.WarehouseAcceptanceView;
 
 import java.util.List;
 import java.util.Map;
@@ -40,6 +42,7 @@ public final class PurchaseOrderDtos {
             int warehouseReceivedQuantity,
             int receivedNotAcceptedQuantity,
             int acceptedQualifiedQuantity,
+            int pendingListingQuantity,
             int listedSellableQuantity,
             int defectiveQuantity,
             int cancelledUnshippedQuantity,
@@ -213,7 +216,7 @@ public final class PurchaseOrderDtos {
             String message) {
     }
 
-    /** 财务只读视图：当前仅展示预付款与平台已付数量；不包含已验收成本、供应商待退或退款到账。 */
+    /** 财务只读视图：展示预付款、平台已付数量与由验收事实派生的已验收成本/明细；供应商待退与退款到账由后续流程交付。 */
     public record FinancePurchaseOrderView(
             String purchaseOrderId,
             String supplierId,
@@ -229,10 +232,26 @@ public final class PurchaseOrderDtos {
             String acceptedCostNote,
             int receivedNotAcceptedQuantity,
             int acceptedQualifiedQuantity,
+            int defectiveQuantity,
+            int pendingListingQuantity,
+            List<AcceptedCostLineView> acceptedCostLines,
             String prepaymentStatus,
             String prepaymentStatusLabel,
             List<DataSourceLegendItem> dataSourceLegend,
             Map<String, String> notes) {
+    }
+
+    /** 已验收成本明细：只按验收合格量 × 采购行冻结单价计算；残次与未验收不计入。 */
+    public record AcceptedCostLineView(
+            long lineId,
+            int lineNo,
+            String skuCode,
+            String skuName,
+            String unitPrice,
+            int acceptedQualifiedQuantity,
+            String acceptedCost,
+            String formula,
+            String note) {
     }
 
     public record PurchaseOrderLineView(
@@ -248,6 +267,7 @@ public final class PurchaseOrderDtos {
             String currency,
             int orderedQuantity,
             String lineAmount,
+            String acceptedCost,
             MoqView moq,
             boolean moqMissingAcknowledged,
             SourceSnapshotView sourceSnapshot,
@@ -281,6 +301,11 @@ public final class PurchaseOrderDtos {
             FulfillmentBoundaryView fulfillmentBoundary,
             List<ShipmentBatchView> shipmentBatches,
             ShipmentSummaryView shipmentSummary,
+            String acceptedCost,
+            String acceptedCostNote,
+            List<AcceptedCostLineView> acceptedCostLines,
+            List<WarehouseAcceptanceView> acceptances,
+            List<DiscrepancyItemView> discrepancyItems,
             List<PurchaseOrderLineView> lines,
             QuantityChainView quantityChain,
             List<DataSourceLegendItem> dataSourceLegend,

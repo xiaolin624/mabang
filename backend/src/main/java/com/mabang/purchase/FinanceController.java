@@ -9,9 +9,10 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * T6 财务只读视图：仅展示订单拉取后生成的预付款与平台已付数量（模拟平台动作）。
- * 五个角色均可只读查看；不提供模拟下单、订单拉取、退款确认或任何写入口；
- * 已验收成本、供应商待退与退款到账由后续 ticket 交付。
+ * T6/T9 财务只读视图：展示订单拉取后生成的预付款与平台已付数量（模拟平台动作），
+ * 以及由 T9 验收事实派生的已验收成本与成本明细（只按验收合格量 × 采购行冻结单价）。
+ * 五个角色均可只读查看；不提供模拟下单、订单拉取、验收、退款确认或任何写入口；
+ * 供应商待退与退款到账由后续 ticket 交付。
  */
 @RestController
 @RequestMapping("/api/finance/purchase-orders")

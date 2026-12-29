@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
-import { Button, Popover } from 'antd';
+import { Button, Popover, Table } from 'antd';
+import type { ColumnsType } from 'antd/es/table';
 import {
   ArrowLeftOutlined,
   InfoCircleOutlined,
@@ -8,7 +9,13 @@ import {
   ReloadOutlined,
 } from '@ant-design/icons';
 import { apiGet, apiPost, asApiError, type ApiRequestError } from '../api/client';
-import type { PurchaseOrderDetail, PurchaseOrderPlatformActionResult } from '../api/types';
+import type {
+  DiscrepancyItem,
+  PurchaseOrderAcceptedCostLine,
+  PurchaseOrderDetail,
+  PurchaseOrderPlatformActionResult,
+  WarehouseAcceptance,
+} from '../api/types';
 import { DataSourceLegend } from '../components/DataSourceLegend';
 import { DataSourceTag } from '../components/DataSourceTag';
 import { ErrorBlock, LoadingBlock } from '../components/PageStates';
@@ -19,9 +26,10 @@ import { useOperator } from '../context/OperatorContext';
 import { formatDateTime } from '../utils/format';
 
 /**
- * T5/T6/T7 采购单详情：采购单头、冻结货源的采购行、仓库分配、补货建议/覆盖依据与独立数量口径；
+ * T5/T6/T7/T9 采购单详情：采购单头、冻结货源的采购行、仓库分配、补货建议/覆盖依据与独立数量口径；
  * T6 增加模拟下单、订单拉取（模拟视为已支付）、预付款与财务只读视图；
  * T7 增加模拟供应商分批发货：采购按采购行创建批次并指定目的仓，展示模拟物流、仓配余量与未发余量。
+ * T9 增加验收记录、待上架/残次数量、自动生成的待处理到货破损差异与已验收成本（按合格量 × 冻结单价）。
  * 阶段由服务端从事实派生（待模拟下单/待拉取订单/待发货/履约中）；所有数量与金额均由服务端计算。
  */
 export default function PurchaseOrderDetailPage() {
@@ -93,12 +101,14 @@ export default function PurchaseOrderDetailPage() {
   const pageHead = (
     <div className="page-head">
       <div>
-        <div className="page-eyebrow">采购单详情 · 独立数量链 · 模拟下单/订单拉取/预付款 · 模拟供应商分批发货 · 冻结货源与来源快照</div>
+        <div className="page-eyebrow">采购单详情 · 独立数量链 · 模拟下单/订单拉取/预付款 · 模拟供应商分批发货 · 仓库验收/残次/已验收成本</div>
         <h1 className="page-title">采购单 {purchaseOrderId}</h1>
         <p className="page-subtitle">
           采购单只对应一个供应商；下单量、平台已付量、供应商声明发货量、在途、仓库实收、验收合格、上架可卖、残次、
           已取消未发与已结算各自独立。阶段是从事实派生的显示摘要，不是覆盖数量的唯一状态。
           模拟下单、订单拉取与模拟供应商分批发货是采购执行的模拟平台动作，不代表真实交易、真实付款或真实物流。
+          验收合格由仓库录入后进入待上架库存桶，残次进入残次品库存桶并自动生成待处理破损差异；
+          已验收成本只按验收合格量 × 采购行冻结单价确认，不产生可卖库存、不改变预付款。
         </p>
         <div className="page-crumbs">
           <Link to="/purchase-orders">
@@ -145,6 +155,168 @@ export default function PurchaseOrderDetailPage() {
   const platformOrder = order.platformOrder;
   const prepayment = order.prepayment;
   const boundary = order.fulfillmentBoundary;
+
+  const acceptanceColumns: ColumnsType<WarehouseAcceptance> = [
+    {
+      title: '验收单号',
+      key: 'acceptance',
+      width: 130,
+      render: (_, item) => (
+        <div className="stack-cell">
+          <span className="mono">{item.acceptanceId}</span>
+          <span className="pill pill-ok">{item.statusLabel}</span>
+        </div>
+      ),
+    },
+    {
+      title: '批次 / 仓库',
+      key: 'batch',
+      width: 170,
+      render: (_, item) => (
+        <div className="stack-cell">
+          <span className="mono">{item.shipmentBatchId}</span>
+          <span className="mini-note">{item.warehouseName}（{item.warehouseId}）</span>
+        </div>
+      ),
+    },
+    {
+      title: '采购行 / 内部 SKU',
+      key: 'line',
+      width: 150,
+      render: (_, item) => (
+        <div className="stack-cell">
+          <span>采购行 #{item.lineNo}</span>
+          <span className="mini-note mono">{item.skuCode}</span>
+        </div>
+      ),
+    },
+    {
+      title: '本次验收（合格 / 残次）',
+      key: 'quantity',
+      width: 180,
+      render: (_, item) => (
+        <div className="stack-cell">
+          <strong>合格 {item.acceptedQualifiedQuantity} 个 · 残次 {item.defectiveQuantity} 个</strong>
+          <span className="mini-note">合计 {item.acceptedQuantity} 个</span>
+        </div>
+      ),
+    },
+    {
+      title: '操作人 / 时间',
+      key: 'operator',
+      width: 190,
+      render: (_, item) => (
+        <div className="stack-cell">
+          <span>{item.acceptedBy.operatorName}（{item.acceptedBy.roleLabel}）</span>
+          <span className="mini-note">{formatDateTime(item.acceptedAt)}</span>
+        </div>
+      ),
+    },
+    {
+      title: '来源',
+      key: 'source',
+      width: 160,
+      render: (_, item) => (
+        <DataSourceTag kind={item.dataSource} label={item.dataSourceLabel} />
+      ),
+    },
+  ];
+
+  const discrepancyColumns: ColumnsType<DiscrepancyItem> = [
+    {
+      title: '差异编号',
+      key: 'discrepancy',
+      width: 130,
+      render: (_, item) => (
+        <div className="stack-cell">
+          <span className="mono">{item.discrepancyId}</span>
+          <span className="pill pill-amber">{item.statusLabel}</span>
+        </div>
+      ),
+    },
+    {
+      title: '类型 / 数量',
+      key: 'type',
+      width: 130,
+      render: (_, item) => (
+        <div className="stack-cell">
+          <strong>{item.typeLabel} {item.quantity} 个</strong>
+          <span className="mini-note">残次品保留在残次品库存桶</span>
+        </div>
+      ),
+    },
+    {
+      title: '批次 / 来源验收',
+      key: 'source',
+      width: 180,
+      render: (_, item) => (
+        <div className="stack-cell">
+          <span className="mono">{item.shipmentBatchId ?? '—'}</span>
+          <span className="mini-note">来源验收 {item.sourceAcceptanceId ?? '—'}</span>
+        </div>
+      ),
+    },
+    {
+      title: '单价 / 差异金额',
+      key: 'amount',
+      width: 160,
+      render: (_, item) => (
+        <div className="stack-cell">
+          <strong className="mono">¥{item.amount}</strong>
+          <span className="mini-note">{item.quantity} × ¥{item.unitPrice}（待 T11 处理）</span>
+        </div>
+      ),
+    },
+    {
+      title: '仓库',
+      key: 'warehouse',
+      width: 120,
+      render: (_, item) => (
+        <div className="stack-cell">
+          <span>{item.warehouseName ?? '—'}</span>
+          <span className="mini-note mono">{item.warehouseId ?? '—'}</span>
+        </div>
+      ),
+    },
+  ];
+
+  const costLineColumns: ColumnsType<PurchaseOrderAcceptedCostLine> = [
+    {
+      title: '采购行 / 内部 SKU',
+      key: 'line',
+      width: 190,
+      render: (_, item) => (
+        <div className="stack-cell">
+          <span>采购行 #{item.lineNo}</span>
+          <span className="mini-note mono">{item.skuCode} · {item.skuName}</span>
+        </div>
+      ),
+    },
+    {
+      title: '冻结单价',
+      key: 'unitPrice',
+      width: 110,
+      render: (_, item) => <span className="mono">¥{item.unitPrice}</span>,
+    },
+    {
+      title: '验收合格量',
+      key: 'quantity',
+      width: 110,
+      render: (_, item) => <strong>{item.acceptedQualifiedQuantity} 个</strong>,
+    },
+    {
+      title: '已验收成本',
+      key: 'cost',
+      width: 130,
+      render: (_, item) => <strong className="mono po-price">¥{item.acceptedCost}</strong>,
+    },
+    {
+      title: '计算式',
+      key: 'formula',
+      width: 230,
+      render: (_, item) => <span className="mini-note">{item.formula}</span>,
+    },
+  ];
 
   return (
     <div className="page">
@@ -365,7 +537,8 @@ export default function PurchaseOrderDetailPage() {
           ) : (
             <p className="mini-note" aria-label="预付款尚未生成说明">
               尚未生成预付款：需由采购完成订单拉取后才会在模拟平台订单视为已支付时生成一笔预付款；未拉取订单不视为已支付，
-              平台已付量为 0。本区仅展示预付款；已验收成本、供应商待退与退款到账由后续流程交付。
+              平台已付量为 0。本区仅展示预付款；已验收成本只按验收合格量确认，与预付款相互独立；
+              供应商待退与退款到账由后续流程交付。
             </p>
           )}
         </div>
@@ -399,6 +572,117 @@ export default function PurchaseOrderDetailPage() {
           setActionError(null);
         }}
       />
+
+      <section className="panel po-acceptances" aria-label="仓库验收与已验收成本">
+        <div className="panel-head">
+          <h2 className="panel-title">
+            仓库验收、残次与已验收成本（T9）
+            <span className="pill pill-amber">验收 ≠ 上架</span>
+            <DataSourceTag kind="WAREHOUSE_ACCEPTANCE_ACTION" label="仓库验收动作" />
+          </h2>
+          <span className="panel-hint">
+            验收只能由仓库角色在仓库作业页按当前仓库上下文录入；验收合格进入对应仓库待上架库存桶，
+            残次进入残次品库存桶并自动生成待处理到货破损差异；上架由 T10 交付，差异处理与退款由 T11 交付
+          </span>
+        </div>
+
+        <div className="po-meta-grid">
+          <div className="po-meta-item">
+            <span className="po-meta-label">已验收成本（只按合格量 × 冻结单价）</span>
+            <strong className="mono po-price" aria-label="采购单已验收成本">¥{order.acceptedCost}</strong>
+            <span className="mini-note">{order.acceptedCostNote}</span>
+          </div>
+          <div className="po-meta-item">
+            <span className="po-meta-label">验收合格</span>
+            <strong>{order.quantityChain.acceptedQualifiedQuantity} 个</strong>
+            <span className="mini-note">进入对应仓库验收合格待上架库存桶</span>
+          </div>
+          <div className="po-meta-item">
+            <span className="po-meta-label">待上架</span>
+            <strong>{order.quantityChain.pendingListingQuantity} 个</strong>
+            <span className="mini-note">上架是成为可卖库存的唯一入口（T10）</span>
+          </div>
+          <div className="po-meta-item">
+            <span className="po-meta-label">残次品</span>
+            <strong>{order.quantityChain.defectiveQuantity} 个</strong>
+            <span className="mini-note">进入对应仓库残次品库存桶，不计入成本</span>
+          </div>
+          <div className="po-meta-item">
+            <span className="po-meta-label">未验收</span>
+            <strong>{order.quantityChain.receivedNotAcceptedQuantity} 个</strong>
+            <span className="mini-note">实收 - 验收合格 - 残次；不进入待上架或可卖库存</span>
+          </div>
+          <div className="po-meta-item">
+            <span className="po-meta-label">上架可卖</span>
+            <strong>{order.quantityChain.listedSellableQuantity} 个</strong>
+            <span className="mini-note">验收不产生可卖库存；上架由 T10 交付</span>
+          </div>
+        </div>
+
+        {me?.role !== 'WAREHOUSE' && (
+          <div className="readonly-notice po-acceptance-role-note" role="note" aria-label="验收角色提示">
+            <LockOutlined />
+            <span>
+              当前角色「{me?.roleLabel ?? ''}」只读查看验收记录与已验收成本；只有仓库角色可以在
+              <Link to="/warehouse">仓库验收页</Link>按当前仓库上下文录入验收。
+            </span>
+          </div>
+        )}
+        {me?.role === 'WAREHOUSE' && (
+          <p className="mini-note" role="note">
+            验收入口在<Link to="/warehouse">仓库验收页</Link>：选择当前仓库上下文中的待验收批次，
+            分批录入本次验收合格数量与残次数量。
+          </p>
+        )}
+
+        <h3 className="po-subtitle">已验收成本明细（只按验收合格量确认）</h3>
+        {order.acceptedCostLines.length === 0 ? (
+          <p className="mini-note" role="note">本单尚无验收记录，已验收成本为 ¥0.00。</p>
+        ) : (
+          <Table<PurchaseOrderAcceptedCostLine>
+            rowKey="lineId"
+            size="small"
+            pagination={false}
+            columns={costLineColumns}
+            dataSource={order.acceptedCostLines}
+            scroll={{ x: 760 }}
+          />
+        )}
+
+        <h3 className="po-subtitle">验收记录（仓库、批次、合格/残次数量、操作人与时间）</h3>
+        {order.acceptances.length === 0 ? (
+          <p className="mini-note" role="note">
+            本单尚无验收记录；仓库在仓库作业页确认实收并录入验收后按时间顺序列出。
+          </p>
+        ) : (
+          <Table<WarehouseAcceptance>
+            rowKey="acceptanceId"
+            size="small"
+            pagination={false}
+            columns={acceptanceColumns}
+            dataSource={order.acceptances}
+            scroll={{ x: 980 }}
+          />
+        )}
+
+        <h3 className="po-subtitle">待处理到货破损差异（验收残次自动生成）</h3>
+        {order.discrepancyItems.length === 0 ? (
+          <p className="mini-note" role="note">本单尚无差异事项；验收录入残次数量后自动生成待处理到货破损差异。</p>
+        ) : (
+          <Table<DiscrepancyItem>
+            rowKey="discrepancyId"
+            size="small"
+            pagination={false}
+            columns={discrepancyColumns}
+            dataSource={order.discrepancyItems}
+            scroll={{ x: 760 }}
+          />
+        )}
+        <p className="mini-note">
+          到货破损差异只创建待处理记录，不退款、不取消、不补发；未发差异创建与两类差异处理由 T11 交付，
+          采购单关闭由 T12 交付。残次品保留在残次品库存桶，不进入可卖库存。
+        </p>
+      </section>
 
       {replenishmentLines.length > 0 && (
         <section className="panel po-replenishment" aria-label="补货建议与覆盖依据">

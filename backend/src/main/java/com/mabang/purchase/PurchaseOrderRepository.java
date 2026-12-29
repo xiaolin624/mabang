@@ -573,12 +573,22 @@ public class PurchaseOrderRepository {
 
     /**
      * 已采购未验收入库数量：未关闭采购单中尚未验收合格、且未被残次或取消扣除的已采购预期入库数量。
-     * T5 尚无收货/验收/差异/取消事实，未关闭采购行的下单数量全部仍是尚未验收合格的预期入库数量。
-     * T9/T11 接入验收合格、残次与已取消未发事实后，在本查询中按采购行扣除；该值只由服务端计算。
+     * 按采购行计算：下单数量 - 累计验收合格数量 - 累计残次品数量（T9 验收事实）；已取消未发数量在 T11
+     * 接入取消事实后于本查询中继续扣除（T9 仍为 0）。未验收的实收仍属于预期入库数量，不在此扣除。
+     * 该值只由服务端计算，客户端不能提交。
      */
     public int incomingNotAcceptedQuantity(String skuCode) {
         Integer incoming = jdbc.queryForObject("""
-                        SELECT COALESCE(SUM(l.ordered_quantity), 0)
+                        SELECT COALESCE(SUM(
+                            CASE WHEN l.ordered_quantity
+                                      - COALESCE((SELECT SUM(a.accepted_qualified_quantity + a.defective_quantity)
+                                                  FROM goods_acceptances a
+                                                  WHERE a.line_id = l.line_id), 0) > 0
+                                 THEN l.ordered_quantity
+                                      - COALESCE((SELECT SUM(a.accepted_qualified_quantity + a.defective_quantity)
+                                                  FROM goods_acceptances a
+                                                  WHERE a.line_id = l.line_id), 0)
+                                 ELSE 0 END), 0)
                         FROM purchase_order_lines l
                         JOIN purchase_orders o ON o.purchase_order_id = l.purchase_order_id
                         WHERE l.sku_code = ? AND o.closed_at IS NULL

@@ -70,6 +70,7 @@ public class OperatorController {
         }
         if (operator.role() == Role.WAREHOUSE) {
             permissions.add("CONFIRM_WAREHOUSE_RECEIPT");
+            permissions.add("CONFIRM_WAREHOUSE_ACCEPTANCE");
         }
         body.put("permissions", permissions);
         body.put("roleSource", "SERVER_DERIVED_FROM_OPERATOR");
