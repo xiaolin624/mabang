@@ -774,3 +774,219 @@ export interface SkuCreationResult {
   auditEventId: number;
   message: string;
 }
+
+/* ------------------------------ T5 创建采购单与独立数量链 ------------------------------ */
+
+export interface PurchaseOrderOperator {
+  operatorId: string;
+  operatorName: string;
+  role: string;
+  roleLabel: string;
+}
+
+export interface PurchaseOrderStage {
+  code: string;
+  label: string;
+  dataSource: string;
+  dataSourceLabel: string;
+  note: string;
+}
+
+export interface PurchaseOrderQuantityChain {
+  orderedQuantity: number;
+  platformPaidQuantity: number;
+  supplierDeclaredShippedQuantity: number;
+  inTransitQuantity: number;
+  warehouseReceivedQuantity: number;
+  acceptedQualifiedQuantity: number;
+  listedSellableQuantity: number;
+  defectiveQuantity: number;
+  cancelledUnshippedQuantity: number;
+  settledQuantity: number;
+  dataSource: string;
+  dataSourceLabel: string;
+  note: string;
+}
+
+export interface PurchaseOrderAllocation {
+  warehouseId: string;
+  warehouseName: string;
+  quantity: number;
+}
+
+export interface PurchaseOrderMoq {
+  quantity: number | null;
+  text: string | null;
+  unit: string | null;
+  label: string;
+  missing: boolean;
+  note: string;
+}
+
+export interface PurchaseOrderSourceSnapshot {
+  snapshotId: string;
+  capturedAt: string;
+  rawFile: string;
+  rawSha256: string;
+  channelKeyword: string;
+  channelUrl: string;
+  extraction: string;
+  sourceUrl: string;
+  sourceImageUrl: string;
+  imagePath: string;
+  imageCached: boolean;
+  platform: string;
+  dataSource: string;
+  dataSourceLabel: string;
+  priceBasis: string;
+  priceNote: string;
+}
+
+export interface PurchaseOrderOverrideSnapshot {
+  overrideId: number;
+  quantity: number;
+  originalSuggestion: number;
+  reason: string;
+  createdAt: string;
+  operatorId: string;
+  operatorName: string;
+  role: string;
+  roleLabel: string;
+  dataSource: string;
+  dataSourceLabel: string;
+}
+
+export interface PurchaseOrderReplenishmentContext {
+  skuCode: string;
+  suggestedQuantity: number;
+  effectiveQuantity: number;
+  quantitySource: string;
+  quantitySourceLabel: string;
+  override: PurchaseOrderOverrideSnapshot | null;
+  inputs: ReplenishmentInputs;
+  formulaExpanded: string;
+  asOfDate: string;
+  dataSource: string;
+  dataSourceLabel: string;
+}
+
+export interface PurchaseOrderLine {
+  lineId: number;
+  lineNo: number;
+  skuCode: string;
+  skuName: string;
+  offerId: string;
+  offerTitle: string;
+  supplierId: string;
+  supplierName: string;
+  unitPrice: string;
+  currency: string;
+  orderedQuantity: number;
+  lineAmount: string;
+  moq: PurchaseOrderMoq;
+  moqMissingAcknowledged: boolean;
+  sourceSnapshot: PurchaseOrderSourceSnapshot;
+  creationQuantitySource: string;
+  creationQuantitySourceLabel: string;
+  replenishment: PurchaseOrderReplenishmentContext | null;
+  allocations: PurchaseOrderAllocation[];
+  quantityChain: PurchaseOrderQuantityChain;
+  notes: Record<string, string>;
+}
+
+export interface PurchaseOrderDetail {
+  purchaseOrderId: string;
+  supplierId: string;
+  supplierName: string;
+  stage: PurchaseOrderStage;
+  currency: string;
+  totalAmount: string;
+  totalQuantity: number;
+  lineCount: number;
+  createdAt: string;
+  createdBy: PurchaseOrderOperator;
+  creationDataSource: string;
+  creationDataSourceLabel: string;
+  closed: boolean;
+  closedAt: string | null;
+  lines: PurchaseOrderLine[];
+  quantityChain: PurchaseOrderQuantityChain;
+  dataSourceLegend: DataSourceLegendItem[];
+  notes: Record<string, string>;
+}
+
+export interface PurchaseOrderListItem {
+  purchaseOrderId: string;
+  supplierId: string;
+  supplierName: string;
+  stage: PurchaseOrderStage;
+  currency: string;
+  totalAmount: string;
+  totalQuantity: number;
+  lineCount: number;
+  quantityChain: PurchaseOrderQuantityChain;
+  skuCodes: string[];
+  createdAt: string;
+  createdBy: PurchaseOrderOperator;
+  creationDataSource: string;
+  creationDataSourceLabel: string;
+}
+
+export interface PurchaseOrderCreationResult {
+  purchaseOrder: PurchaseOrderDetail;
+  auditEventId: number;
+  message: string;
+}
+
+export interface PurchaseOrderReplenishmentOption {
+  monitored: boolean;
+  suggestion: number;
+  effectiveQuantity: number;
+  needsReplenishment: boolean;
+  alertLabel: string;
+  override: PurchaseOrderOverrideSnapshot | null;
+  inputs: ReplenishmentInputs | null;
+  formulaExpanded: string | null;
+  asOfDate: string | null;
+  dataSource: string;
+  dataSourceLabel: string;
+  note: string;
+}
+
+export interface PurchaseOrderWarehouseOption {
+  warehouseId: string;
+  warehouseName: string;
+}
+
+export interface PurchaseOrderConfirmedSourceOption {
+  skuCode: string;
+  skuName: string | null;
+  isMainSku: boolean;
+  offerId: string;
+  offerTitle: string | null;
+  supplierId: string | null;
+  supplierName: string | null;
+  unitPrice: string | null;
+  currency: string;
+  moq: PurchaseOrderMoq | null;
+  sourceUrl: string | null;
+  sourceImageUrl: string | null;
+  imagePath: string | null;
+  imageCached: boolean;
+  sourceSnapshot: PurchaseOrderSourceSnapshot | null;
+  confirmedAt: string;
+  confirmedBy: string;
+  activeForNewPurchase: boolean;
+  boundToSku: boolean;
+  eligible: boolean;
+  unavailableReason: string | null;
+  replenishment: PurchaseOrderReplenishmentOption;
+}
+
+export interface PurchaseOrderCreationOptions {
+  generatedAt: string;
+  warehouses: PurchaseOrderWarehouseOption[];
+  confirmedSources: PurchaseOrderConfirmedSourceOption[];
+  dataSourceLegend: DataSourceLegendItem[];
+  notes: Record<string, string>;
+}

@@ -2,7 +2,7 @@
   "name": "mabang",
   "private": true,
   "version": "0.1.0",
-  "description": "马帮跨境采供协同工作台（T1 真实货源目录 + T2 本地 AI 以图找货 + T3 供应商比较与内部 SKU 建档 + T4 店铺断货与补货建议）",
+  "description": "马帮跨境采供协同工作台（T1 真实货源目录 + T2 本地 AI 以图找货 + T3 供应商比较与内部 SKU 建档 + T4 店铺断货与补货建议 + T5 创建采购单与独立数量链）",
   "scripts": {
     "install:frontend": "npm --prefix frontend ci",
     "build:frontend": "npm --prefix frontend run build",

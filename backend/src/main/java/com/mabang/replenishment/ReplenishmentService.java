@@ -8,6 +8,7 @@ import com.mabang.common.DemoClock;
 import com.mabang.common.TimeSupport;
 import com.mabang.identity.OperatorContext;
 import com.mabang.identity.Role;
+import com.mabang.purchase.PurchaseOrderRepository;
 import com.mabang.replenishment.ReplenishmentDtos.InputsView;
 import com.mabang.replenishment.ReplenishmentDtos.OverrideResult;
 import com.mabang.replenishment.ReplenishmentDtos.OverrideRequest;
@@ -28,6 +29,7 @@ import java.time.OffsetDateTime;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 /**
  * 补货建议用例：日均模拟销量、内部模拟交期与覆盖天数，扣除可卖库存与已采购未验收入库数量。
@@ -43,14 +45,17 @@ public class ReplenishmentService {
     public static final int MAX_REASON_LENGTH = 300;
 
     private final ReplenishmentRepository repository;
+    private final PurchaseOrderRepository purchaseOrderRepository;
     private final StoreService storeService;
     private final DemoClock clock;
     private final AuditService auditService;
     private final TransactionTemplate transactionTemplate;
 
-    public ReplenishmentService(ReplenishmentRepository repository, StoreService storeService, DemoClock clock,
-                                AuditService auditService, PlatformTransactionManager transactionManager) {
+    public ReplenishmentService(ReplenishmentRepository repository, PurchaseOrderRepository purchaseOrderRepository,
+                                StoreService storeService, DemoClock clock, AuditService auditService,
+                                PlatformTransactionManager transactionManager) {
         this.repository = repository;
+        this.purchaseOrderRepository = purchaseOrderRepository;
         this.storeService = storeService;
         this.clock = clock;
         this.auditService = auditService;
@@ -76,6 +81,16 @@ public class ReplenishmentService {
     public SuggestionView suggestion(String skuCode) {
         PolicyRow policy = requireMonitoredPolicy(skuCode);
         return toView(policy);
+    }
+
+    /**
+     * 供 T5 创建采购单使用：仅当该内部 SKU 配置了启用补货策略时返回当前建议（含最新采购覆盖）；
+     * 未监控的 SKU 返回空，不抛 409。计算与展示接口使用同一服务端逻辑。
+     */
+    public Optional<SuggestionView> findPurchaseSuggestion(String skuCode) {
+        return repository.findPolicy(skuCode)
+                .filter(PolicyRow::alertEnabled)
+                .map(this::toView);
     }
 
     /**
@@ -213,8 +228,8 @@ public class ReplenishmentService {
         notes.put("coverage", "内部模拟覆盖天数 " + policy.coverageDays() + " 天：内部演示配置，不是 1688 平台字段。");
         notes.put("sellable", "可卖库存 = 全仓 SELLABLE 库存桶（已完成上架的合格商品）合计；"
                 + "在途、仓库实收、验收合格待上架与残次品均不计入。");
-        notes.put("incoming", "已采购未验收入库数量 = 未关闭采购单中尚未验收合格且未被残次或取消扣除的预期到货数量；"
-                + "当前 T4 尚无采购单流程，按 0 计；该值只由服务端计算，不接受客户端提交。");
+        notes.put("incoming", "已采购未验收入库数量 = 未关闭采购单中尚未验收合格且未被残次或取消扣除的预期入库数量"
+                + "（未关闭采购行的下单数量，按服务端事实表扣除验收合格、残次与已取消未发）；只由服务端计算，不接受客户端提交。");
         notes.put("override", "采购覆盖只记录决策与审计，用于后续创建采购单，不修改销量、库存或既有采购单，"
                 + "也不自动生成采购单。");
 
@@ -246,11 +261,11 @@ public class ReplenishmentService {
     }
 
     /**
-     * 已采购未验收入库数量：未关闭采购单中尚未验收合格且未被残次或取消扣除的预期到货数量。
-     * T4 尚无采购单流程，服务端按 0 计；后续采购单/验收流程接入后在此由服务端计算，不接受客户端提交。
+     * 已采购未验收入库数量：未关闭采购单中尚未验收合格且未被残次或取消扣除的预期入库数量。
+     * 由服务端从采购单/采购行事实计算，不接受客户端提交；T9/T11 接入验收、残次与取消事实后在同一查询中扣除。
      */
     private int incomingNotAccepted(String skuCode) {
-        return 0;
+        return purchaseOrderRepository.incomingNotAcceptedQuantity(skuCode);
     }
 
     private OverrideView toOverrideView(OverrideRow row) {

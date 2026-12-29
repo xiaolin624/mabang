@@ -1,14 +1,17 @@
 # mabang — 马帮跨境采供协同工作台
 
-面向跨境电商的采购、收货、入库与结算演示系统。当前交付 **T1：可运行的真实货源目录**、**T2：本地 AI 以图找货**、**T3：供应商比较、选择与内部 SKU 建档** 与 **T4：店铺断货与补货建议**：
+面向跨境电商的采购、收货、入库与结算演示系统。当前交付 **T1：可运行的真实货源目录**、**T2：本地 AI 以图找货**、**T3：供应商比较、选择与内部 SKU 建档**、**T4：店铺断货与补货建议** 与 **T5：创建采购单与独立数量链**：
 可切换老板、采购、仓库、财务、店铺五个演示身份，浏览由 120 条真实 1688 货源形成的 117 个内部 SKU，
 查看真实来源链接、采集时间、列表价格口径、起订量与原始采集证据；店铺只读页展示主杯子的真实商品图、
 最近 7 个完整日模拟销量、已断货 2 天与可卖库存 0；采购可查看补货建议 100 的完整公式与输入，并覆盖数量
 （必填原因、进入审计、不自动生成采购单）；采购还可上传商品照片，由本机 Chinese-CLIP 模型返回 Top-5 内部 SKU 与
 Top-5 真实 1688 货源候选及可追溯证据；在“供应商比较”页可比较同一内部 SKU 下的真实 1688 货源（单价、起订量、平台年限、
 来源链接与来源数据），查看明确标注的内部模拟交期/历史合格率、缺失值“未提供”、定制证据与可配置权重的确定性推荐排序，
-由采购人工确认货源、为同一内部 SKU 绑定多个真实货源，或从真实货源创建新的内部 SKU（完整保留来源字段，不修改原货源）。
-采购单、收货、验收、上架、差异、财务结算等后续流程不在当前交付范围内。
+由采购人工确认货源、为同一内部 SKU 绑定多个真实货源，或从真实货源创建新的内部 SKU（完整保留来源字段，不修改原货源）；
+采购还可以用已人工确认的真实货源与 T4 补货建议（或覆盖数量及原因）创建采购单：主场景 SKU-0001、货源 `962583634459`、
+100 个、单价 ¥13.80、总金额 ¥1,380.00、深圳仓 50 / 义乌仓 50，阶段“待模拟下单”，并同时展示独立数量链
+（下单量、平台已付量、供应商声明发货量、在途、仓库实收、验收合格、上架可卖、残次、已取消未发、已结算）。
+模拟下单、订单拉取与预付款、发货、收货、验收、上架、差异、退款与关闭等后续流程不在当前交付范围内。
 
 术语以 [GLOSSARY.md](GLOSSARY.md) 为准，数据与 AI 边界见 [docs/adr](docs/adr/)。
 
@@ -70,6 +73,7 @@ npm run dev:frontend    # http://localhost:5173
    - `V121__t4_store_replenishment_schema.sql`：仓库、库存余额/不可变流水、模拟店铺、模拟销量、补货策略/覆盖与店铺库存恢复事件表
    - `V122__t4_store_replenishment_seed.sql`：两仓、主 SKU 模拟销量与初始可卖 0、内部模拟交期 7 天/覆盖 13 天，以及其余 116 个 SKU 的确定性背景库存
    - `V141__t3_sourcing_schema_and_seed.sql`（T3）：`offer_internal_metrics` 内部模拟交期/历史合格率（全部 120 条真实货源，明确标识 `INTERNAL_SIMULATION`）、`sku_source_confirmations` 采购人工确认历史，以及 `internal_skus.created_from_offer_id`（仅 T3 从货源新建的 SKU 记录来源，用于防止同一货源重复建档）；不新增任何采购单、库存、财务表或数据
+   - `V161__t5_purchase_orders_schema.sql`（T5）：`purchase_orders`、`purchase_order_lines`（冻结货源标识/标题/供应商/单价/来源快照与 T4 补货快照）、`purchase_order_allocations`（采购行 × 仓库分配）与采购单编号序列；只新增采购单相关表，不创建平台订单、预付款、发货、收货、验收、上架、差异、退款或财务表
 - 迁移只应用一次；再次启动同一数据库不会重复播种。删除数据库文件后重启会得到完全相同的数据（种子固定编码与排序）。
 - 重置演示数据：**先停止后端**，执行 `npm run reset:demo`（只删除 `data/mabang-demo*.db`），再启动即可。
 - 测试与浏览器端到端使用独立的内存 H2（`application-test.yml` / `application-e2e.yml`），不会触碰本地演示库。
@@ -110,7 +114,8 @@ npm run dev:frontend    # http://localhost:5173
 - 下游约定：T4 迁移创建 `warehouses`、`inventory_balances`（桶 `PENDING_LISTING` / `SELLABLE` / `DEFECTIVE`）、
   `inventory_movements`、`store_events` 等表；T8–T10 可在同一 Schema 上扩展收货、验收、上架动作。
   `store_events` 的 `INVENTORY_RECOVERED` 由后续上架流程写入，店铺接口已读取并在 `recoveryEvents` 展示。
-  `incomingNotAccepted` 当前由服务端按 0 计算；后续采购单/验收入库流程接入后需在服务端替换该计算。
+  `incomingNotAccepted` 已由 T5 替换为真实服务端计算：未关闭采购单中尚未验收合格、且未被残次或取消扣除的已采购预期入库数量；
+  T5 当前按未关闭采购行的下单数量合计（尚未发生验收/残次/取消事实），后续 T9/T11 接入后在同一查询中按采购行扣除，仍不接受客户端提交。
 
 ## T2 交付内容
 
@@ -145,6 +150,29 @@ npm run dev:frontend    # http://localhost:5173
 - **从真实货源创建内部 SKU**（`POST /api/sourcing/skus/from-offer`，body `offerId` 必填、`name`/`category` 可选）：仅采购可写；新 SKU 编码按现有最大 `SKU-xxxx` 递增（初始为 `SKU-0118`），默认名称保留真实货源标题、默认分类“待分类”，并绑定为主货源；原货源的标题、来源链接、图片、价格、起订量（含缺失原文）与供应商完整保留，不修改原货源；写审计 `INTERNAL_SKU_CREATED_FROM_OFFER`。同一真实货源经本流程只能建档一次（重复 409 `OFFER_ALREADY_HAS_INTERNAL_SKU`，并返回已建 SKU 编码）；仍可通过绑定接口把该货源关联到其他内部 SKU。非法 offerId/名称/分类分别返回 422 `INVALID_OFFER_ID` / `INVALID_SKU_NAME` / `INVALID_SKU_CATEGORY`。
 - **入口与角色**：导航“供应商比较”默认 `SKU-0001`；内部 SKU 详情有“供应商比较与确认货源”入口；1688 货源详情有“从此真实货源创建新的内部 SKU”入口；T2 未可靠匹配的货源候选卡片也提供该人工建档入口（弹窗要求采购明确点击“确认创建内部 SKU”）。老板/店铺只读，仓库/财务对确认、绑定、建档均被服务端 403 拒绝并写审计；`/api/me` 新增所有角色可读的 `SOURCING_VIEW`，采购另有 `SOURCE_CONFIRM`、`OFFER_BIND`、`SKU_CREATE_FROM_OFFER`。
 - **边界**：比较、确认、绑定、从货源建档只改目录/货源关系并写审计，均不写采购单、库存、预付款、成本或退款，不触发店铺/补货数据变化。新 SKU 与确认记录可被后续采购流程使用；T3 不提供修改/删除已有绑定、快照刷新或自动选源接口。
+
+## T5 交付内容
+
+- **采购单创建**（`POST /api/purchase-orders`，仅采购）：使用 T3 已人工确认、当前仍绑定且可用于新采购的真实 1688 货源，以及 T4 补货建议（或最新采购覆盖数量与原因）创建采购单。
+  请求体为 `{"supplierId"?: "...", "lines": [{"skuCode": "...", "offerId": "...", "quantity": 正整数, "moqMissingAcknowledged"?: boolean, "allocations": [{"warehouseId": "WH-SZ", "quantity": 50}, ...]}]}`。
+  采购单只对应一个供应商；所有采购行货源的供应商必须一致；每行 `allocations` 之和必须等于下单数量（仓库来自 T4 种子：`WH-SZ` 深圳仓、`WH-YW` 义乌仓）。
+  参数/字段错误 422，未知 SKU/货源/仓库/采购单 404，未人工确认/未绑定/不可采购/列表价缺失 409，非采购 403；错误均带稳定错误码与中文说明。
+- **起订量校验**：已知起订量时数量不得低于起订量（如主货源 50 个：49 个返回 422 `QUANTITY_BELOW_MOQ`，说明原因与 `moqQuantity`）；缺失起订量时（如 SKU-0009 货源 `985478552803` 的原始文案“已售100+件”）
+  必须显式 `moqMissingAcknowledged: true`（“列表未展示起订量”），否则 422 `MOQ_CONFIRMATION_REQUIRED`；不推定数字、不用价格补齐，也不视为满足。
+- **货源与价格冻结**：采购行冻结创建时的 `offerId`、真实标题、供应商（ID 与名称）、单价、MOQ 口径、来源链接、图片与来源快照信息（快照 ID、采集时间、原始页、SHA-256、频道、抽取方式、数据来源）；
+  单价只取货源快照列表展示价，客户端提交 `unitPrice`/`price`/`listPrice` 等返回 422 `UNIT_PRICE_NOT_OVERRIDABLE`，提交 `totalAmount`/`lineAmount`/`amount` 等返回 422 `TOTAL_AMOUNT_NOT_OVERRIDABLE`；
+  阶段、数量链、补货结果等客户端提交返回 422 `CLIENT_RESULT_NOT_ACCEPTED`。所有金额使用 `BigDecimal` 与十进制两位小数计算：主场景 100 × ¥13.80 = ¥1,380.00；多行按行金额求和。
+- **T4 补货联动与覆盖原因**：监控中的内部 SKU 必须使用服务端当前补货生效数量（最新采购覆盖数量，否则为补货建议数量；请求合计不一致返回 422 `REPLENISHMENT_QUANTITY_MISMATCH`），
+  创建时将创建时的建议、生效数量、公式输入与最新覆盖（含原因、覆盖 ID、操作人、时间）冻结到采购行 `replenishment` 与 `replenishment_context_json`，并写入审计；
+  未监控 SKU 按手工数量创建（`creationQuantitySource=MANUAL`），仍须正整数并满足已知起订量。`incomingNotAccepted` 改为服务端真实计算：
+  未关闭采购单中尚未验收合格且未被残次/取消扣除的已采购预期入库数量（T5 按未关闭采购行下单数量合计）。主场景创建 100 后，补货建议从 100 变为 0、输入 `incomingNotAccepted=100`、状态“无需补货”。
+- **独立数量链与阶段**：列表与详情 API 及界面展示 `quantityChain`：`orderedQuantity`、`platformPaidQuantity`、`supplierDeclaredShippedQuantity`、`inTransitQuantity`、`warehouseReceivedQuantity`、`acceptedQualifiedQuantity`、`listedSellableQuantity`、`defectiveQuantity`、`cancelledUnshippedQuantity`、`settledQuantity`，未发生为 0；
+  阶段 `stage.code=PENDING_SIMULATED_ORDER`、`label=待模拟下单`、`dataSource=SERVER_DERIVED`。主场景创建后下单量 100、其余口径 0；不显示已发货、已实收、已验收或可卖进度。
+- **创建边界**：创建采购单的同一事务只写 `purchase_orders`、`purchase_order_lines`、`purchase_order_allocations` 与一条审计事件 `PURCHASE_ORDER_CREATED`（对象 `PURCHASE_ORDER`、ID 为采购单号如 `PO-0001`、来源 `PURCHASER_DECISION`，包含冻结单价/金额、数量、仓库分配、来源快照、补货覆盖原因与 `doesNotWrite` 边界）；
+  不创建 1688 平台订单、预付款、库存、验收、发货、收货、上架、差异或财务记录，店铺仍断货、可卖库存仍为 0。老板/店铺由授权守卫 403 并写 `PERMISSION_DENIED_WRITE`；仓库/财务由服务端角色校验 403 并写 `PERMISSION_DENIED_ACTION`；采购单列表/详情/创建选项所有角色可读。
+- **前端**：主导航新增“采购单”；列表页 `/purchase-orders` 展示采购单号、供应商、采购行/SKU、下单量、总金额、阶段“待模拟下单”、独立数量链摘要与创建入口（非采购禁用并说明原因）；
+  创建页 `/purchase-orders/new` 默认主场景 SKU-0001 + 货源 `962583634459` + 数量 100（T4 服务端建议）+ 深圳仓 50 / 义乌仓 50，展示冻结单价 ¥13.80（无可编辑价格输入）、来源快照、起订量与缺失起订量显式确认、监控 SKU 的补货建议/覆盖原因（调整数量需先在 T4 补货建议页覆盖并填写原因）、同供应商多采购行与仓库分配合计提示；
+  详情页 `/purchase-orders/{id}` 展示采购单摘要、采购单与采购行两级独立数量链、补货建议与覆盖依据、冻结货源的采购行、仓库分配与来源快照信息。1366×768 与 1920×1080 可用。
 
 ## 数据与来源
 
@@ -183,7 +211,7 @@ npm run dev:frontend    # http://localhost:5173
 | --- | --- |
 | `GET /api/health` | 公开。服务状态、服务名、版本、+08:00 时间 |
 | `GET /api/operators` | 公开。五个固定演示操作人及其角色、只读标记 |
-| `GET /api/me` | 当前操作人、服务端推导的角色、只读标记与服务端权限（所有角色含 `STORE_VIEW`、`REPLENISHMENT_VIEW`、`SOURCING_VIEW`；采购另有 `REPLENISHMENT_OVERRIDE`、`AI_IMAGE_SEARCH`、`SOURCE_CONFIRM`、`OFFER_BIND`、`SKU_CREATE_FROM_OFFER`） |
+| `GET /api/me` | 当前操作人、服务端推导的角色、只读标记与服务端权限（所有角色含 `STORE_VIEW`、`REPLENISHMENT_VIEW`、`SOURCING_VIEW`、`PURCHASE_ORDER_VIEW`；采购另有 `REPLENISHMENT_OVERRIDE`、`AI_IMAGE_SEARCH`、`SOURCE_CONFIRM`、`OFFER_BIND`、`SKU_CREATE_FROM_OFFER`、`PURCHASE_ORDER_CREATE`） |
 | `GET /api/catalog/summary` | 统计（120/117/4/10/52/0/119 cached/1 missing/117）、快照、来源证据、分面、数据来源图例 |
 | `GET /api/catalog/skus` | 参数 `keyword`、`category`、`source`、`page`（默认 1）、`size`（默认 20，1–100）；按主 SKU 优先、SKU 编码稳定排序 |
 | `GET /api/catalog/skus/{skuCode}` | 内部 SKU 详情、全部关联货源与口径说明 |
@@ -200,6 +228,10 @@ npm run dev:frontend    # http://localhost:5173
 | `GET /api/replenishment/suggestions` | T4。监控中内部 SKU（当前仅 SKU-0001）的补货建议列表、公式输入/展开、覆盖与来源说明 |
 | `GET /api/replenishment/suggestions/{skuCode}` | T4。单个内部 SKU 的补货建议；未监控 SKU 返回 409 |
 | `POST /api/replenishment/suggestions/{skuCode}/override` | T4。采购覆盖补货数量（正整数 + 非空原因），写审计，不生成采购单 |
+| `GET /api/purchase-orders` | T5。采购单分页列表（`page`、`size`），含供应商、下单量、总金额、派生阶段、独立数量链与 SKU；五个角色均可只读查看 |
+| `GET /api/purchase-orders/creation-options` | T5。创建选项：两仓、每个内部 SKU 最新人工确认的货源（是否可用/原因）、冻结价格/起订量/来源快照与 T4 当前补货建议/覆盖；五个角色均可只读查看 |
+| `GET /api/purchase-orders/{purchaseOrderId}` | T5。采购单详情：阶段、独立数量链（采购单与采购行两级）、冻结货源的采购行、仓库分配、T4 补货建议/覆盖原因与来源快照；五个角色均可只读查看 |
+| `POST /api/purchase-orders` | T5。仅采购。创建采购单（body `supplierId` 可选、`lines` 数组：`skuCode`、`offerId`、`quantity`、`moqMissingAcknowledged` 可选、`allocations`）；写 `PURCHASE_ORDER_CREATED` 审计，不创建平台订单、预付款、库存、验收或财务记录 |
 
 错误响应统一结构（HTTP 状态 + 错误代码 + 大类 + 中文说明 + 路径 + +08:00 时间戳）：
 
@@ -216,8 +248,8 @@ npm run dev:frontend    # http://localhost:5173
 | HTTP | `code` 示例 | `category` | 场景 |
 | --- | --- | --- | --- |
 | 401 | `OPERATOR_REQUIRED` / `UNKNOWN_OPERATOR` | `AUTHENTICATION` | 缺少/未知演示操作人 |
-| 403 | `PERMISSION_DENIED` | `PERMISSION` | 只读角色执行写方法，或非采购角色调用以图找货/非采购角色覆盖补货（同时写入审计） |
-| 404 | `RESOURCE_NOT_FOUND` | `NOT_FOUND` | 未知 SKU/货源/路径 |
+| 403 | `PERMISSION_DENIED` | `PERMISSION` | 只读角色执行写方法，或非采购角色调用以图找货/覆盖补货/创建采购单（同时写入审计） |
+| 404 | `RESOURCE_NOT_FOUND` | `NOT_FOUND` | 未知 SKU/货源/仓库/采购单/路径 |
 | 405 | `METHOD_NOT_ALLOWED` | `METHOD_NOT_ALLOWED` | 可写角色对只读端点使用不支持的方法 |
 | 422 | `INVALID_PARAMETER` | `INPUT` | 分页越界、非数字参数、未知分类/来源、超长关键词 |
 | 422 | `INVALID_REPLENISHMENT_QUANTITY` / `REASON_REQUIRED` / `INVALID_REQUEST_BODY` | `INPUT` | T4 覆盖补货数量非正整数、原因为空/缺失或请求体损坏 |
@@ -225,6 +257,12 @@ npm run dev:frontend    # http://localhost:5173
 | 409 | `DUPLICATE_BINDING` / `OFFER_NOT_BOUND_TO_SKU` / `SOURCE_ALREADY_CONFIRMED` / `OFFER_ALREADY_HAS_INTERNAL_SKU` / `OFFER_INACTIVE_FOR_NEW_PURCHASE`（T3） | `BUSINESS_STATE` | T3 重复绑定、确认未绑定货源、重复确认同一货源、从同一货源重复建档、货源不可用于新采购 |
 | 422 | `IMAGE_REQUIRED` / `EMPTY_IMAGE` / `INVALID_IMAGE` / `UNSUPPORTED_IMAGE_FORMAT` / `IMAGE_TOO_LARGE` / `INVALID_UPLOAD` | `INPUT` | T2 上传缺失/为空、损坏/非图片、非 JPEG/PNG/WebP、超过 10MB 或声明尺寸过大、非 multipart 等；均不返回候选 |
 | 409 | `REPLENISHMENT_NOT_MONITORED`（T4） | `BUSINESS_STATE` | 已知内部 SKU 不在当前补货告警范围；后续流程继续使用同一契约 |
+| 422 | `INVALID_PURCHASE_LINES` / `INVALID_PURCHASE_LINE` / `INVALID_SKU_CODE` / `INVALID_OFFER_ID` / `INVALID_PURCHASE_QUANTITY` / `INVALID_MOQ_ACKNOWLEDGEMENT` / `INVALID_SUPPLIER_ID` | `INPUT` | T5 采购单创建缺少采购行、行结构/SKU/货源/数量/起订量确认字段/供应商字段非法 |
+| 422 | `MOQ_CONFIRMATION_REQUIRED` / `QUANTITY_BELOW_MOQ` | `INPUT` | T5 起订量缺失未显式确认「列表未展示起订量」；数量低于货源已知起订量 |
+| 422 | `ALLOCATIONS_REQUIRED` / `INVALID_ALLOCATION` / `DUPLICATE_WAREHOUSE_ALLOCATION` / `ALLOCATION_SUM_MISMATCH` / `DUPLICATE_PURCHASE_LINE` / `SUPPLIER_MISMATCH` | `INPUT` | T5 仓库分配缺失/非法/重复/合计不等于下单数量、重复采购行、请求或采购行包含多个供应商 |
+| 422 | `REPLENISHMENT_QUANTITY_MISMATCH` | `INPUT` | T5 监控 SKU 的采购数量合计与服务端 T4 当前补货生效数量（建议或最新覆盖）不一致；需先在 T4 覆盖数量并填写原因 |
+| 422 | `UNIT_PRICE_NOT_OVERRIDABLE` / `TOTAL_AMOUNT_NOT_OVERRIDABLE` / `CLIENT_RESULT_NOT_ACCEPTED` | `INPUT` | T5 客户端试图提交单价、总金额/行金额，或阶段/数量链/补货结果等应由服务端计算的字段 |
+| 409 | `SOURCE_NOT_CONFIRMED` / `OFFER_NOT_BOUND_TO_SKU` / `OFFER_INACTIVE_FOR_NEW_PURCHASE` / `OFFER_PRICE_UNAVAILABLE` | `BUSINESS_STATE` | T5 货源未经采购人工确认（或不是当前最新确认）、未绑定到该 SKU、已不可用于新采购、快照列表价缺失 |
 | 503 | `AI_MODEL_UNAVAILABLE` / `AI_MODEL_INTEGRITY_FAILED` / `AI_INDEX_BUILD_FAILED` / `AI_INFERENCE_FAILED` / `AI_BUSY` | `UNAVAILABLE` | T2 模型缺失/加载失败、文件校验失败、索引/推理失败或并发繁忙；不返回假候选 |
 | 500 | `INTERNAL_ERROR` | `INTERNAL` | 未预期异常；不暴露堆栈或底层文本 |
 
@@ -232,6 +270,8 @@ T1 没有业务写接口。写方法（POST/PUT/PATCH/DELETE）对老板与店�
 T1 尚无写端点，因此得到正常的 404/405。T4 增加唯一业务写接口 `POST /api/replenishment/suggestions/{skuCode}/override`：
 老板与店铺仍由授权守卫拒绝；仓库与财务可过守卫但被服务端角色校验以 403/`PERMISSION` 拒绝并写审计；只有采购可写入。
 T2 的 `POST /api/ai/image-search` 仅产生 AI 候选、一条审计事件（以及首次/变化时的 AI 索引缓存写入），不创建内部 SKU、采购单、库存或财务记录。
+T5 的 `POST /api/purchase-orders` 仅采购可写：老板/店铺仍由授权守卫 403 并写 `PERMISSION_DENIED_WRITE`；仓库/财务由服务端角色校验 403 并写 `PERMISSION_DENIED_ACTION`。
+采购单创建只写采购单、采购行、仓库分配与审计事件，不创建 1688 平台订单、预付款、库存、验收或财务记录；详情页当前阶段恒为“待模拟下单”。
 后续 ticket 在同一授权守卫下增加更多真实业务动作。
 
 ## 测试
@@ -248,6 +288,9 @@ npm --prefix frontend run build
 # 前置：已构建 frontend/dist 并重新打包后端 jar（build:frontend + build:backend）
 npm run build:frontend && npm run build:backend
 npm run test:e2e
+# 等价于依次运行：
+#   npx --prefix frontend playwright test                              # T1–T4，端口 18080，共享初始演示库
+#   npx --prefix frontend playwright test --config playwright.t5.config.ts  # T5，端口 18081，独立 JVM/内存库从初始状态出发
 
 # 全部（后端测试 + 浏览器测试；浏览器测试需要先有最新 jar）
 npm test
@@ -266,7 +309,11 @@ npm test
   角色边界与结果清空、非法/过大图片错误提示、1920×1080 无横向溢出）与 `frontend/e2e/sourcing.spec.ts`（T3 四货源比较、
   缺失值“未提供”、内部模拟/定制证据/AI 推荐理由、采购数量与权重配置、人工确认与自由改选、多货源绑定与重复错误、
   未可靠匹配时从 T2 候选人工创建内部 SKU 并保留来源字段、目录入口、审计可见与 1920×1080 无横向溢出）。
-- Playwright 配置 `frontend/playwright.config.ts`：自动启动已打包的 jar（`--spring.profiles.active=e2e`，内存 H2，端口 18080）。
+- T5 新增 `PurchaseOrderApiTest`（独立内存库，覆盖主场景创建/冻结价格与来源快照/两仓分配/独立数量链与阶段/审计/无平台订单或库存财务副作用、采购单创建权限与越权审计、未确认与未绑定货源拒绝、数量/起订量/分配/供应商/客户端字段校验、覆盖数量与原因保留、起订量缺失显式确认、同一供应商多采购行与混合供应商拒绝、列表分页）与
+  `PurchaseOrderReplenishmentLinkApiTest`（独立内存库，初始建议 100 / 已采购未验收入库 0 → 创建 100 后建议 0 / incomingNotAccepted 100 / 店铺仍断货 / 无平台与财务审计，重复采购数量与客户端提交结果被拒）；全部通过公开 HTTP 接口断言，不 mock 领域服务、不直接查库。
+- 浏览器测试新增 `frontend/e2e-t5/purchase-orders.spec.ts`（T5 主场景：采购人工确认货源 → 默认补货建议 100 → 创建采购单 → 冻结单价 ¥13.80 / 总额 ¥1,380.00 / 深圳 50 / 义乌 50 → 独立数量链下单 100 其余 0 与阶段“待模拟下单” → 刷新保持 → 列表与审计 → 补货建议 0 / 已采购未验收入库 100 / 店铺仍断货；已知起订量 1 < 2 被 422 拒绝后改为 2 创建成功；缺失起订量必须勾选确认后才能创建；角色只读/禁用说明；T4 覆盖 110 并填写原因后创建采购单保留覆盖数量/原因与审计；1920×1080 无横向溢出）。
+- Playwright 配置 `frontend/playwright.config.ts`：自动启动已打包的 jar（`--spring.profiles.active=e2e`，内存 H2，端口 18080），用于 T1–T4。
+  T5 使用独立配置 `frontend/playwright.t5.config.ts`（端口 18081，独立 Java 进程与内存库，从无人工确认、无采购单、建议 100 的初始状态出发），由 `npm run test:e2e` 在主套件之后依次运行，避免采购单写入改变 T1–T4 依赖的初始补货建议。
   默认使用本机 Chrome；如只有 Edge，可设 `PLAYWRIGHT_CHANNEL=msedge`，或安装 Playwright Chromium 后设 `PLAYWRIGHT_CHANNEL=chromium`。
 - 后端测试与浏览器测试使用同一套迁移与种子；浏览器测试通过界面点击、角色切换与可见文字走通，不用 API 替代用户点击。
 
@@ -296,8 +343,8 @@ node scripts/ai-quality-eval.mjs --base-url http://127.0.0.1:18090 --server-pid 
 ## 已知限制与非目标
 
 - `1043822428588` 的真实商品图源 CDN 404，无法缓存；这是唯一缺失图片，界面与接口均明确标注，未使用替代图。
-- 本分支已包含 T1 目录、T2 本地 AI 以图找货、T3 供应商比较/货源确认/建档与 T4 店铺断货与补货建议；不包含创建采购单、模拟下单/拉取/预付款、发货、实收、验收、上架、
-  差异、退款到账、快照刷新、老板总览与统一时间线、最终一键打包与离线分发；这些由后续 ticket 交付。
+- 本分支已包含 T1 目录、T2 本地 AI 以图找货、T3 供应商比较/货源确认/建档、T4 店铺断货与补货建议，以及 T5 创建采购单与独立数量链；不包含模拟下单/拉取/预付款、发货、实收、验收、上架、
+  差异、退款到账与关闭、快照刷新、老板总览与统一时间线、最终一键打包与离线分发；这些由后续 ticket 交付。
 - T2 只交付本地 AI 以图找货；候选只能人工确认。T3 提供人工确认/绑定/建档接口与页面，但仍没有自动确认、自动选源或 AI 直接建档接口。
 - T3 的推荐排序是确定性规则（不是在线训练模型），交期与历史合格率为内部模拟演示数据，不代表真实供应商履约表现；权重默认值来自服务端配置，请求级覆盖不持久化。
 - T3 从货源创建内部 SKU 时允许真实货源已存在于历史种子 SKU 的其他绑定中（多对多绑定）；为防止误重复建档，同一货源经 T3 建档一次后再次创建返回 409；历史种子 SKU 未回填 `created_from_offer_id`。新建 SKU 默认分类为“待分类”，采购可在建档时填写名称与分类，T3 不提供后续改名接口。
@@ -305,8 +352,12 @@ node scripts/ai-quality-eval.mjs --base-url http://127.0.0.1:18090 --server-pid 
 - T2 真实模型阈值 `0.90` 只在主杯子 + 4 个相近杯子困难负例 + 1 个分布外噪声探针上校准；服装、灯具、饰品等其他品类的阈值需在真实样本上重新评估。
 - T2 模型权重不在仓库；Chinese-CLIP 上游代码为 MIT，但 HF 权重卡与 Xenova 转换卡未显式声明权重许可证，对外分发前需与上游确认。
   ONNX Runtime 固定 `1.20.0`（1.21–1.32 在本机原生初始化失败/崩溃，升级前须在目标机做最小 smoke test）。DINOv2 回退已探路验证但 T2 未启用。
-- T4 的 `incomingNotAccepted` 在尚无采购单流程时由服务端按 0 计；后续采购单与验收入库流程接入后需在服务端替换为真实计算，
-  仍不接受客户端提交。
+- T5 的 `incomingNotAccepted` 已改为服务端真实计算：未关闭采购单中尚未验收合格且未被残次或取消扣除的已采购预期入库数量；当前 T5 尚无收货、验收、差异与取消事实，
+  因此按未关闭采购行的下单数量合计；后续 T9/T11 接入后在同一查询中扣除，仍不接受客户端提交。
+- T5 只创建采购单并展示独立数量链：采购单阶段恒为“待模拟下单”，平台已付量、供应商声明发货量、在途、仓库实收、验收合格、上架可卖、残次、已取消未发、已结算均显示 0；
+  不提供修改/删除已创建采购单、修改冻结单价或仓库分配、关闭采购单的接口。监控中的内部 SKU 数量取自服务端 T4 建议/最新覆盖（客户端不能任意填写；调整需先在 T4 覆盖并填写原因），
+  未监控的 SKU 可按手工数量创建；同一采购单同 SKU 同货源不允许重复行。已创建采购单中的供应商与单价/来源快照为冻结副本，后续快照刷新（T14）不会改写历史采购单。
+- T5 的独立 E2E 配置使用第二个 Java 进程与独立内存库（端口 18081），因此 `npm run test:e2e` 会比仅运行主套件多启动一次演示 jar。
 - 店铺 `INVENTORY_RECOVERED` 恢复事件表与读取已就绪；首次上架使全仓可卖库存大于 0 时由后续 T10 上架流程写入事件。
 - 目录页的价格与起订量是 1688 列表展示口径，未在详情页复核；不得当作成交价、阶梯价或当前有效报价。
 - 首版无登录：`X-Demo-Operator` 是演示身份标识而非安全认证边界。

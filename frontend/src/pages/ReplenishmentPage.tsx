@@ -162,7 +162,7 @@ function SuggestionCard({
         <div className="formula-input">
           <span className="formula-input-label">已采购未验收入库数量</span>
           <strong>{inputs.incomingNotAccepted} 个</strong>
-          <small>未关闭采购单中尚未验收合格的预期到货；当前按 0 计，由服务端计算</small>
+          <small>未关闭采购单中尚未验收合格且未被残次或取消扣除的预期入库数量；由服务端计算</small>
         </div>
         <div className="formula-input formula-input-target">
           <span className="formula-input-label">目标库存（ceil 日均 ×（交期 + 覆盖））</span>

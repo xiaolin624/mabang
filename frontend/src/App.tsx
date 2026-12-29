@@ -5,6 +5,9 @@ import AiImageSearchPage from './pages/AiImageSearchPage';
 import CatalogPage from './pages/CatalogPage';
 import NotFoundPage from './pages/NotFoundPage';
 import OfferDetailPage from './pages/OfferDetailPage';
+import PurchaseOrderCreatePage from './pages/PurchaseOrderCreatePage';
+import PurchaseOrderDetailPage from './pages/PurchaseOrderDetailPage';
+import PurchaseOrdersPage from './pages/PurchaseOrdersPage';
 import ReplenishmentPage from './pages/ReplenishmentPage';
 import SkuDetailPage from './pages/SkuDetailPage';
 import SourcingPage from './pages/SourcingPage';
@@ -22,6 +25,9 @@ export default function App() {
         <Route path="/ai-search" element={<AiImageSearchPage />} />
         <Route path="/store" element={<StorePage />} />
         <Route path="/replenishment" element={<ReplenishmentPage />} />
+        <Route path="/purchase-orders" element={<PurchaseOrdersPage />} />
+        <Route path="/purchase-orders/new" element={<PurchaseOrderCreatePage />} />
+        <Route path="/purchase-orders/:purchaseOrderId" element={<PurchaseOrderDetailPage />} />
         <Route path="/audit" element={<AuditPage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>

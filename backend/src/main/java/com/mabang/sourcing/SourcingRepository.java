@@ -75,6 +75,32 @@ public class SourcingRepository {
                 skuCode).stream().findFirst();
     }
 
+    /** 每个内部 SKU 的最新一条人工确认（最新确认生效），供 T5 采购单创建选项与校验使用。 */
+    public List<ConfirmationRow> findLatestConfirmations() {
+        return jdbc.query("""
+                        SELECT c.confirmation_id, c.sku_code, c.offer_id, c.operator_id, c.operator_name,
+                               c.role_code, c.confirmed_at, c.data_source, c.note
+                        FROM sku_source_confirmations c
+                        WHERE NOT EXISTS (
+                            SELECT 1 FROM sku_source_confirmations newer
+                            WHERE newer.sku_code = c.sku_code
+                              AND (newer.confirmed_at > c.confirmed_at
+                                   OR (newer.confirmed_at = c.confirmed_at
+                                       AND newer.confirmation_id > c.confirmation_id)))
+                        ORDER BY c.confirmed_at DESC, c.confirmation_id DESC
+                        """,
+                (rs, rowNum) -> new ConfirmationRow(
+                        rs.getLong("confirmation_id"),
+                        rs.getString("sku_code"),
+                        rs.getString("offer_id"),
+                        rs.getString("operator_id"),
+                        rs.getString("operator_name"),
+                        rs.getString("role_code"),
+                        rs.getObject("confirmed_at", OffsetDateTime.class),
+                        rs.getString("data_source"),
+                        rs.getString("note")));
+    }
+
     /** 返回货源是否可用于新采购；货源不存在返回 null。 */
     public Boolean findOfferActiveForNewPurchase(String offerId) {
         List<Boolean> rows = jdbc.query(
