@@ -225,7 +225,9 @@ npm run dev:frontend    # http://localhost:5173
   重复/并发订单拉取幂等：返回 200、`idempotent=true` 与原审计 `auditEventId`，不生成第二笔预付款、不追加审计；数据库唯一约束与采购单行锁共同防重。
   尚未模拟下单时拉取返回 409 `PLATFORM_ORDER_NOT_PLACED`。
 - **状态边界**：详情 API `fulfillmentBoundary` 给出 `orderPulled`、`shipmentAllowed`、`receiptAllowed`、`reason`、`note`：
-  仅完成订单拉取（视为已支付）后才 `shipmentAllowed=true`（后续发货由 T7 实现）；`receiptAllowed` 在 T6 始终为 false（收货由 T8 实现）。
+  仅完成订单拉取（视为已支付）后才 `shipmentAllowed=true`（后续发货由 T7 实现）；`receiptAllowed` 在 T6 始终为 false（收货由 T8 实现），
+  T8 起按真实状态派生：仅当模拟平台订单已拉取（视为已支付）、采购单未关闭且存在尚未收完且采购行仍有可收余量的发货批次时为 true，
+  全部实收完成、未支付或已关闭时为 false。
   未拉取订单不视为已支付，不显示已付数量/预付款，不能发货或收货。
 - **权限与错误契约**：只有采购可写模拟下单/订单拉取；老板/店铺由授权守卫 403 `PERMISSION_DENIED` 并写 `PERMISSION_DENIED_WRITE`，
   仓库/财务由服务端角色校验 403 `PERMISSION_DENIED` 并写 `PERMISSION_DENIED_ACTION`（财务仍可只读查看预付款）。
@@ -288,6 +290,9 @@ npm run dev:frontend    # http://localhost:5173
 - **实收事实与边界**：`goods_receipts` 只记录某批次在某仓的点收数量（状态 `RECEIVED_NOT_ACCEPTED`，数据来源 `WAREHOUSE_ACTION`）。
   实收只写实收事实、审计与数量链派生；不写 `inventory_balances` / `inventory_movements`，不产生验收合格、上架可卖、残次、已验收成本、预付款或退款，
   不使店铺恢复。验收（T9）、上架（T10）、差异（T11）、退款到账与关闭（T12）仍由后续 ticket 交付。
+- **可收状态边界**：`fulfillmentBoundary.receiptAllowed` 按真实状态派生：未模拟下单/待拉取、已关闭或没有任何尚未收完且采购行仍有可收余量的批次时为 false；
+  模拟平台订单已拉取（视为已支付）、采购单未关闭且存在尚未收完的批次时为 true（即使未发余量为 0 也可继续实收）。
+  `reason` 与 `note` 同时说明待收批次/数量与不可收原因；采购单详情页边界标签同时显示发货与收货能力（如“允许后续发货与收货”“允许后续发货，暂不可收货”）。
 - **审计**：每次实收写 `WAREHOUSE_RECEIPT_CONFIRMED`（对象 `SHIPMENT_BATCH`、对象 ID 为批次号），记录经办仓库、批次、采购单、采购行、
   操作人、角色、时间、本次实收量与累计数量，明细含 `warehouseId/warehouseName`、`shipmentBatchId`、`receivedQuantity`、
   `cumulativeBatchReceivedQuantity`、`remainingReceivableQuantity`、`lineReceivedQuantity`、`lineReceivableRemainingQuantity` 以及

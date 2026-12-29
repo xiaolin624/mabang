@@ -245,7 +245,8 @@ class SupplierShipmentApiTest extends ApiTestSupport {
         assertThat(afterFirst.path("shipmentSummary").path("unshippedRemainingQuantity").asInt()).isEqualTo(52);
         assertThat(afterFirst.path("shipmentSummary").path("batchCount").asInt()).isEqualTo(1);
         assertThat(afterFirst.path("fulfillmentBoundary").path("shipmentAllowed").asBoolean()).isTrue();
-        assertThat(afterFirst.path("fulfillmentBoundary").path("receiptAllowed").asBoolean()).isFalse();
+        // T8 起已支付且存在尚未收完的批次，仓库可按仓库上下文确认实收。
+        assertThat(afterFirst.path("fulfillmentBoundary").path("receiptAllowed").asBoolean()).isTrue();
 
         // 发货只产生声明发货与在途：预付款、库存、已验收成本不变，不自动生成未发差异。
         assertThat(afterFirst.path("prepayment").path("amount").asText()).isEqualTo("1380.00");
@@ -324,7 +325,7 @@ class SupplierShipmentApiTest extends ApiTestSupport {
         assertThat(allocationOf(finalDetail, "WH-YW").path("declaredShippedQuantity").asInt()).isEqualTo(47);
         assertThat(allocationOf(finalDetail, "WH-YW").path("shippableRemainingQuantity").asInt()).isEqualTo(3);
         assertThat(finalDetail.path("fulfillmentBoundary").path("shipmentAllowed").asBoolean()).isTrue();
-        assertThat(finalDetail.path("fulfillmentBoundary").path("receiptAllowed").asBoolean()).isFalse();
+        assertThat(finalDetail.path("fulfillmentBoundary").path("receiptAllowed").asBoolean()).isTrue();
         assertThat(finalDetail.path("notes").toString()).contains("模拟").contains("不增加库存")
                 .contains("未发差异").contains("不代表真实物流");
 

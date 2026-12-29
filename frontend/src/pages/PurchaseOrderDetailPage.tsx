@@ -372,7 +372,13 @@ export default function PurchaseOrderDetailPage() {
 
         <div className="po-boundary" aria-label="发货与收货状态边界">
           <strong>
-            状态边界：{boundary.shipmentAllowed ? '允许后续发货' : '不可发货或收货'}
+            状态边界：{boundary.shipmentAllowed && boundary.receiptAllowed
+              ? '允许后续发货与收货'
+              : boundary.shipmentAllowed
+                ? '允许后续发货，暂不可收货'
+                : boundary.receiptAllowed
+                  ? '不可发货，允许仓库确认实收'
+                  : '不可发货或收货'}
           </strong>
           <span>{boundary.reason}</span>
           <span className="mini-note">{boundary.note}</span>

@@ -186,6 +186,16 @@ class WarehouseReceiptApiTest extends ApiTestSupport {
         ResponseEntity<String> secondShip = ship("op-purchaser", "PO-0001", shipmentBody(lineId, "WH-YW", 47));
         assertThat(secondShip.getStatusCode()).as("第二批发货：%s", secondShip.getBody()).isEqualTo(HttpStatus.OK);
 
+        // 已支付、未关闭且存在发往仓库的尚未收完批次：边界派生 receiptAllowed=true。
+        JsonNode afterShipments = detail("PO-0001", "op-owner");
+        assertThat(afterShipments.path("fulfillmentBoundary").path("orderPulled").asBoolean()).isTrue();
+        assertThat(afterShipments.path("fulfillmentBoundary").path("shipmentAllowed").asBoolean()).isTrue();
+        assertThat(afterShipments.path("fulfillmentBoundary").path("receiptAllowed").asBoolean()).isTrue();
+        assertThat(afterShipments.path("fulfillmentBoundary").path("reason").asText())
+                .contains("待收批次").contains("允许").contains("实收");
+        assertThat(afterShipments.path("fulfillmentBoundary").path("note").asText())
+                .contains("批次剩余量").contains("全部实收后为 false");
+
         // 仓库上下文列表：两个仓库；每个上下文只返回发往该仓的批次，另一仓批次不可见。
         JsonNode contexts = json(get(WAREHOUSE_PATH + "/warehouses", "op-warehouse"));
         assertThat(contexts.path("items")).hasSize(2);
@@ -311,6 +321,8 @@ class WarehouseReceiptApiTest extends ApiTestSupport {
         assertThat(partialOrder.path("shipmentSummary").path("warehouseReceivedQuantity").asInt()).isEqualTo(20);
         assertThat(partialOrder.path("shipmentSummary").path("receivedNotAcceptedQuantity").asInt()).isEqualTo(20);
         assertThat(partialOrder.path("prepayment").path("amount").asText()).isEqualTo("1380.00");
+        // 仍有两个批次尚未收完（深圳仓剩余 28、义乌仓剩余 47）：receiptAllowed 保持 true。
+        assertThat(partialOrder.path("fulfillmentBoundary").path("receiptAllowed").asBoolean()).isTrue();
 
         // 收货不增加可卖库存、已验收成本或店铺恢复；店铺仍断货。
         JsonNode storeAfterPartial = storeOverview();
@@ -382,6 +394,9 @@ class WarehouseReceiptApiTest extends ApiTestSupport {
         assertThat(secondChain.path("warehouseReceivedQuantity").asInt()).isEqualTo(48);
         assertThat(secondChain.path("receivedNotAcceptedQuantity").asInt()).isEqualTo(48);
         assertThat(secondChain.path("acceptedQualifiedQuantity").asInt()).isZero();
+        // 深圳仓批次已全部实收，但义乌仓批次尚未收完：receiptAllowed 仍为 true。
+        assertThat(secondReceipt.path("purchaseOrder").path("fulfillmentBoundary")
+                .path("receiptAllowed").asBoolean()).isTrue();
 
         // 批次已全部实收：再实收 1 个被 409 拒绝（批次剩余 0），不产生新实收或审计。
         long auditBeforeBatchFull = allAuditEvents().size();
@@ -427,8 +442,13 @@ class WarehouseReceiptApiTest extends ApiTestSupport {
         assertThat(finalOrder.path("shipmentSummary").path("receivedNotAcceptedQuantity").asInt()).isEqualTo(95);
         assertThat(finalOrder.path("stage").path("label").asText()).isEqualTo("履约中");
         assertThat(finalOrder.path("closed").asBoolean()).isFalse();
-        // 未发余量仍为 5，T7 发货边界保持允许后续发货（T8 不改变 T7 契约字段）。
+        // 未发余量仍为 5，允许后续发货；两批发货批次均已全部实收，receiptAllowed 派生为 false。
         assertThat(finalOrder.path("fulfillmentBoundary").path("shipmentAllowed").asBoolean()).isTrue();
+        assertThat(finalOrder.path("fulfillmentBoundary").path("receiptAllowed").asBoolean()).isFalse();
+        assertThat(finalOrder.path("fulfillmentBoundary").path("reason").asText())
+                .contains("没有尚未收完的发货批次");
+        assertThat(finalOrder.path("fulfillmentBoundary").path("note").asText())
+                .contains("已支付").contains("未关闭").contains("尚未收完");
         assertThat(finalOrder.path("prepayment").path("amount").asText()).isEqualTo("1380.00");
         assertThat(finalOrder.path("prepayment").path("prepaymentId").asText()).isEqualTo("PREPAY-PO-0001");
         assertThat(finalOrder.path("shipmentBatches")).hasSize(2);

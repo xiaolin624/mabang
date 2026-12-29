@@ -56,6 +56,9 @@ async function createMainOrderAndTwoShipments(page: Page) {
   await expect(page.getByLabel('采购单独立数量口径').getByLabel('供应商声明发货量 95', { exact: true }))
     .toBeVisible();
   await expect(page.getByLabel('采购单独立数量口径').getByLabel('在途 95', { exact: true })).toBeVisible();
+  const boundary = page.getByLabel('发货与收货状态边界');
+  await expect(boundary).toContainText('允许后续发货与收货');
+  await expect(boundary).toContainText('待收批次');
 }
 
 test.describe('T8 仓库实收与收货边界', () => {
@@ -233,6 +236,9 @@ test.describe('T8 仓库实收与收货边界', () => {
     await expect(page.getByLabel('采购单摘要')).toContainText('PERFORMANCE_IN_PROGRESS');
     await expect(page.getByLabel('财务视图 预付款')).toContainText('¥1380.00');
     await expect(page.getByLabel('财务视图 预付款')).toContainText('PREPAY-PO-0001');
+    const settledBoundary = page.getByLabel('发货与收货状态边界');
+    await expect(settledBoundary).toContainText('允许后续发货，暂不可收货');
+    await expect(settledBoundary).toContainText('没有尚未收完的发货批次');
     const shipmentPanel = page.getByLabel('模拟供应商分批发货');
     await expect(shipmentPanel.getByLabel('模拟发货汇总')).toContainText('95 个');
     await expect(shipmentPanel.getByLabel('模拟发货汇总')).toContainText('未验收');

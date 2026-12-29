@@ -1177,6 +1177,8 @@ public class PurchaseOrderService {
         for (ShipmentBatchRow batch : shipmentBatches) {
             batchesByLine.computeIfAbsent(batch.lineId(), key -> new ArrayList<>()).add(batch);
         }
+        PendingReceipt pendingReceipt = pendingReceipt(shipmentBatches, receivedByBatch, lineById,
+                receivedByLine, cancelledUnshipped);
         StageView stage = stageFor(platformOrder, declaredShipped);
         List<PurchaseOrderLineView> lineViews = lines.stream()
                 .map(line -> toLineView(line, allocationsByLine.getOrDefault(line.lineId(), List.of()),
@@ -1234,7 +1236,8 @@ public class PurchaseOrderService {
                 formatTime(order.closedAt()),
                 platformOrderView(platformOrder),
                 prepaymentView(prepayment, platformOrder),
-                fulfillmentBoundary(order, platformOrder, order.totalQuantity(), declaredShipped, cancelledUnshipped),
+                fulfillmentBoundary(order, platformOrder, order.totalQuantity(), declaredShipped, cancelledUnshipped,
+                        pendingReceipt.batchCount(), pendingReceipt.quantity()),
                 batchViews,
                 shipmentSummary(order.totalQuantity(), declaredShipped, cancelledUnshipped, shipmentBatches.size(),
                         receivedQuantity),
@@ -1645,7 +1648,8 @@ public class PurchaseOrderService {
 
     private FulfillmentBoundaryView fulfillmentBoundary(OrderRow order, PlatformOrderRow platformOrder,
                                                         int orderedQuantity, int declaredShipped,
-                                                        int cancelledUnshipped) {
+                                                        int cancelledUnshipped, int pendingReceiptBatchCount,
+                                                        int pendingReceiptQuantity) {
         boolean orderPulled = platformOrder != null
                 && PLATFORM_ORDER_STATUS_PAID.equals(platformOrder.status());
         if (order.closedAt() != null) {
@@ -1662,25 +1666,71 @@ public class PurchaseOrderService {
         }
         if (PLATFORM_ORDER_STATUS_PAID.equals(platformOrder.status())) {
             int unshippedRemaining = orderedQuantity - declaredShipped - cancelledUnshipped;
-            if (unshippedRemaining <= 0) {
-                return new FulfillmentBoundaryView(
-                        true, false, false,
-                        "模拟平台订单已拉取并视为已支付（模拟）：未发余量为 0，不能再创建模拟供应商发货批次；收货由仓库按批次确认（T8）。",
-                        "模拟供应商发货（T7）已按采购行与目的仓记录声明发货量与在途；未发余量为 0 时拒绝新的发货批次。"
-                                + "收货需在供应商发货批次之后由仓库按批次确认（T8）；发货与收货都不等于验收合格或可卖。");
+            boolean shipmentAllowed = unshippedRemaining > 0;
+            boolean receiptAllowed = pendingReceiptBatchCount > 0;
+            String reason;
+            if (shipmentAllowed) {
+                reason = "模拟平台订单已拉取并视为已支付（模拟）：允许后续发货，由采购创建模拟供应商发货批次（T7）；当前未发余量 "
+                        + unshippedRemaining + " 个。";
+            } else {
+                reason = "模拟平台订单已拉取并视为已支付（模拟）：未发余量为 0，不能再创建模拟供应商发货批次（T7）；";
             }
-            return new FulfillmentBoundaryView(
-                    true, true, false,
-                    "模拟平台订单已拉取并视为已支付（模拟）：允许后续发货，由采购创建模拟供应商发货批次（T7）；当前未发余量 "
-                            + unshippedRemaining + " 个。",
-                    "模拟供应商发货是采购执行的演示平台动作（T7），只产生供应商声明发货与在途，不代表仓库实收；"
-                            + "收货由仓库在仓库作业页按当前仓库上下文对发往本仓的批次确认（T8）；本字段 receiptAllowed 保留 T6/T7 的兼容语义，"
-                            + "实际可收以仓库上下文的待收批次、批次剩余量与采购行可收余量为准；预付款不代表已发货、已收货或已验收。");
+            if (receiptAllowed) {
+                reason += "当前有 " + pendingReceiptBatchCount + " 个待收批次（尚未收完的发货批次），待收 "
+                        + pendingReceiptQuantity + " 个，允许仓库在当前仓库上下文内按批次确认实收（T8）。";
+            } else {
+                reason += "当前没有尚未收完的发货批次（尚未创建发货批次或已全部实收），收货暂不可用（T8）。";
+            }
+            String note = "模拟供应商发货是采购执行的演示平台动作（T7），只产生供应商声明发货与在途，不代表仓库实收；"
+                    + "收货由仓库在仓库作业页按当前仓库上下文对发往本仓的批次确认（T8），受批次剩余量与采购行可收余量双重限制；"
+                    + "receiptAllowed 仅在订单已拉取（视为已支付）、未关闭且存在尚未收完的批次时为 true；"
+                    + "全部实收后为 false（未支付或采购单关闭时同样为 false）；发货与收货都不等于验收合格、可卖或已验收成本，"
+                    + "预付款不代表已收货或已验收。";
+            return new FulfillmentBoundaryView(true, shipmentAllowed, receiptAllowed, reason, note);
         }
         return new FulfillmentBoundaryView(
                 false, false, false,
                 "模拟平台订单待拉取（尚未视为已支付）：不能发货或收货。",
                 "只有完成订单拉取（模拟平台订单视为已支付）的采购单才允许后续发货：由采购创建模拟供应商发货批次（T7）。");
+    }
+
+    /**
+     * 尚未收完的可收批次汇总：批次剩余量（供应商声明发货量 - 该批累计实收）> 0 且采购行可收余量
+     * （下单数量 - 累计实收 - 已取消未发）> 0 的批次才计入；数量按采购行可收余量与批次剩余合计取较小值。
+     */
+    private PendingReceipt pendingReceipt(List<ShipmentBatchRow> shipmentBatches,
+                                          Map<String, Integer> receivedByBatch,
+                                          Map<Long, LineRow> lineById,
+                                          Map<Long, Integer> receivedByLine,
+                                          int cancelledUnshipped) {
+        Map<Long, Integer> batchRemainingByLine = new LinkedHashMap<>();
+        int batchCount = 0;
+        for (ShipmentBatchRow batch : shipmentBatches) {
+            int batchRemaining = Math.max(0, batch.supplierDeclaredQuantity()
+                    - receivedByBatch.getOrDefault(batch.shipmentBatchId(), 0));
+            if (batchRemaining <= 0) {
+                continue;
+            }
+            LineRow line = lineById.get(batch.lineId());
+            if (line == null) {
+                continue;
+            }
+            int lineRemaining = Math.max(0, line.orderedQuantity()
+                    - receivedByLine.getOrDefault(batch.lineId(), 0) - cancelledUnshipped);
+            if (lineRemaining <= 0) {
+                continue;
+            }
+            batchCount += 1;
+            batchRemainingByLine.merge(batch.lineId(), batchRemaining, Integer::sum);
+        }
+        int quantity = 0;
+        for (Map.Entry<Long, Integer> entry : batchRemainingByLine.entrySet()) {
+            LineRow line = lineById.get(entry.getKey());
+            int lineRemaining = Math.max(0, line.orderedQuantity()
+                    - receivedByLine.getOrDefault(entry.getKey(), 0) - cancelledUnshipped);
+            quantity += Math.min(lineRemaining, entry.getValue());
+        }
+        return new PendingReceipt(batchCount, quantity);
     }
 
     private QuantityChainView quantityChain(int orderedQuantity, PlatformOrderRow platformOrder,
@@ -2091,5 +2141,8 @@ public class PurchaseOrderService {
 
     private record ShipmentRequest(Long lineId, Integer lineNo, String warehouseId, int quantity,
                                    String logisticsNote) {
+    }
+
+    private record PendingReceipt(int batchCount, int quantity) {
     }
 }
