@@ -1,6 +1,8 @@
 import { defineConfig } from '@playwright/test';
 
-const port = Number(process.env.E2E_T14_PORT ?? 18083);
+// T14 曾默认使用 18083（与 T7 相同）。虽然依次运行不会同时占用，但为避免人工并行启动冲突，
+// 这里改用未占用的 18114；仍可用 E2E_T14_PORT 覆盖。
+const port = Number(process.env.E2E_T14_PORT ?? 18114);
 
 /**
  * T14 浏览器只读记录测试：使用独立的 Java 进程与内存 H2，避免一次真实快照刷新写入
