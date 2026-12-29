@@ -75,3 +75,48 @@ export async function apiGet<T>(path: string, operatorId: string | null, params?
   }
   return payload as T;
 }
+
+/** 写请求：仍由服务端根据 X-Demo-Operator 推导角色并校验权限，客户端不声明角色。 */
+export async function apiPost<T>(path: string, operatorId: string | null, body: unknown): Promise<T> {
+  const url = new URL(path, window.location.origin);
+  const headers: Record<string, string> = {
+    Accept: 'application/json',
+    'Content-Type': 'application/json',
+  };
+  if (operatorId) {
+    headers['X-Demo-Operator'] = operatorId;
+  }
+
+  let response: Response;
+  try {
+    response = await fetch(url.toString(), {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(body),
+    });
+  } catch {
+    throw new ApiRequestError(0, 'NETWORK_ERROR', '无法连接本地服务，请确认后端已启动后重试。', 'NETWORK');
+  }
+
+  const text = await response.text();
+  let payload: unknown = null;
+  if (text) {
+    try {
+      payload = JSON.parse(text);
+    } catch {
+      payload = null;
+    }
+  }
+  if (!response.ok) {
+    const errorBody = (payload ?? {}) as Partial<ApiErrorBody>;
+    throw new ApiRequestError(
+      response.status,
+      errorBody.code ?? 'HTTP_ERROR',
+      errorBody.message ?? `请求失败（HTTP ${response.status}）。`,
+      errorBody.category ?? 'UNKNOWN',
+      errorBody.path ?? null,
+      errorBody.details,
+    );
+  }
+  return payload as T;
+}

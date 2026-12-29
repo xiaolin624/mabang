@@ -1,8 +1,10 @@
 # mabang — 马帮跨境采供协同工作台
 
-面向跨境电商的采购、收货、入库与结算演示系统。当前交付 **T1：可运行的真实货源目录**：
+面向跨境电商的采购、收货、入库与结算演示系统。当前交付 **T1：可运行的真实货源目录** 与 **T4：店铺断货与补货建议**：
 可切换老板、采购、仓库、财务、店铺五个演示身份，浏览由 120 条真实 1688 货源形成的 117 个内部 SKU，
-查看真实来源链接、采集时间、列表价格口径、起订量与原始采集证据。采购、仓库、财务、AI 以图找货等流程不在 T1 范围内。
+查看真实来源链接、采集时间、列表价格口径、起订量与原始采集证据；店铺只读页展示主杯子的真实商品图、
+最近 7 个完整日模拟销量、已断货 2 天与可卖库存 0；采购可查看补货建议 100 的完整公式与输入，并覆盖数量
+（必填原因、进入审计、不自动生成采购单）。采购单、收货、验收、上架、差异、财务结算与 AI 以图找货等后续流程不在当前交付范围内。
 
 术语以 [GLOSSARY.md](GLOSSARY.md) 为准，数据与 AI 边界见 [docs/adr](docs/adr/)。
 
@@ -52,6 +54,8 @@ npm run dev:frontend    # http://localhost:5173
   - `V1__schema.sql`：目录、供应商、快照/来源证据、操作人、审计基础表
   - `V2__demo_operators.sql`：五个固定演示操作人
   - `V3__seed_catalog.sql`：由真实快照生成的 120 条货源、117 个内部 SKU、117 个供应商与绑定关系
+  - `V121__t4_store_replenishment_schema.sql`：仓库、库存余额/不可变流水、模拟店铺、模拟销量、补货策略/覆盖与店铺库存恢复事件表
+  - `V122__t4_store_replenishment_seed.sql`：两仓、主 SKU 模拟销量与初始可卖 0、内部模拟交期 7 天/覆盖 13 天，以及其余 116 个 SKU 的确定性背景库存
 - 迁移只应用一次；再次启动同一数据库不会重复播种。删除数据库文件后重启会得到完全相同的数据（种子固定编码与排序）。
 - 重置演示数据：**先停止后端**，执行 `npm run reset:demo`（只删除 `data/mabang-demo*.db`），再启动即可。
 - 测试与浏览器端到端使用独立的内存 H2（`application-test.yml` / `application-e2e.yml`），不会触碰本地演示库。
@@ -70,6 +74,29 @@ npm run dev:frontend    # http://localhost:5173
 - 前端页面：商品与货源目录（概览、筛选、分页、来源证据）、内部 SKU 详情、1688 货源详情、审计事件；
   1366×768 与 1920×1080 可用的运营指挥台视觉基线。
 - 健康状态：`GET /api/health`（公开）返回服务名、版本与 Asia/Shanghai 时间。
+
+## T4 交付内容
+
+- 店铺只读页 `/store` 与 `GET /api/store/overview`：主杯子 `SKU-0001` 的真实商品图（主货源 `962583634459`，本地缓存）、
+  最近 7 个完整日模拟销量（前 5 天每天 7 个、最近 2 天 0 个，合计 35、日均 5.00，不排除断货日）、已断货 2 天与可卖库存 0。
+  销量与库存明确标记为内部模拟数据；店铺不提供下单、付款、占用库存、拣货或发运按钮。
+- 采购补货建议页 `/replenishment` 与 `GET /api/replenishment/suggestions`、`GET /api/replenishment/suggestions/{skuCode}`：
+  主 SKU 建议 100，展示日均销量、内部模拟交期 7 天、覆盖 13 天、可卖库存 0、已采购未验收入库 0、目标库存 100，
+  以及公式 `max(0, ceil(日均销量 ×（交期天数 + 覆盖天数）− 可卖库存 − 已采购未验收入库数量))` 与展开计算。
+- `POST /api/replenishment/suggestions/{skuCode}/override`（仅采购）：请求 `{"quantity": 正整数, "reason": "非空原因"}`。
+  原建议、新数量、原因、公式输入进入审计事件 `REPLENISHMENT_OVERRIDE`；只保存覆盖决策，
+  不修改销量、库存或既有采购单，不自动生成采购单。最新覆盖作为生效数量展示，旧覆盖审计保留。
+  错误可区分：越权 403 `PERMISSION_DENIED`（权限，写审计）；数量/原因输入错误 422
+  `INVALID_REPLENISHMENT_QUANTITY` / `REASON_REQUIRED`（输入）；未知 SKU 404；
+  已知但未纳入补货告警的 SKU 409 `REPLENISHMENT_NOT_MONITORED`（业务状态）。
+- “最近 7 个完整日”按 `Asia/Shanghai` 当日动态解析（种子保存 `day_offset` 1–7，不落库会过期的日期）；
+  `mabang.clock.fixed-date`（或环境变量 `MABANG_DEMO_FIXED_DATE`）可固定演示日期。销量窗口不排除断货日。
+- 只有主 SKU 配置了补货策略并进入当前告警与店铺页；其余 116 个内部 SKU 在两个仓库各有确定性内部模拟背景库存，
+  仅作为种子背景数据，不进入当前补货告警与店铺页。
+- 下游约定：T4 迁移创建 `warehouses`、`inventory_balances`（桶 `PENDING_LISTING` / `SELLABLE` / `DEFECTIVE`）、
+  `inventory_movements`、`store_events` 等表；T8–T10 可在同一 Schema 上扩展收货、验收、上架动作。
+  `store_events` 的 `INVENTORY_RECOVERED` 由后续上架流程写入，店铺接口已读取并在 `recoveryEvents` 展示。
+  `incomingNotAccepted` 当前由服务端按 0 计算；后续采购单/验收入库流程接入后需在服务端替换该计算。
 
 ## 数据与来源
 
@@ -91,9 +118,9 @@ npm run dev:frontend    # http://localhost:5173
 - 数据来源标签（接口 `dataSource` / 页面标签）：
   - `REAL_1688_SNAPSHOT` 真实 1688 快照
   - `INTERNAL_CATALOG` 内部目录主数据（内部 SKU 与分类）
-  - `INTERNAL_SIMULATION` 内部模拟数据（T1 目录页不使用）
-  - `SIMULATED_PLATFORM_ACTION` 模拟平台动作（T1 尚未实现）
-  - `AI_SUGGESTION` AI 建议（T1 尚未实现）
+  - `INTERNAL_SIMULATION` 内部模拟数据（T4 模拟销量、库存、交期/覆盖与补货建议使用）
+  - `SIMULATED_PLATFORM_ACTION` 模拟平台动作（后续 ticket 实现；当前无真实下单/支付/物流）
+  - `AI_SUGGESTION` AI 建议（后续 ticket 实现）
 - 重新准备（一般不需要，仓库已包含图片与生成的种子 SQL）：
   - `npm run prepare:images` 重新下载/校验缺失图片（低频、重试并输出报告，仅访问快照中记录的 CDN 图片 URL，不爬 1688 页面）
   - `npm run generate:seed` 由快照重新生成 `V3__seed_catalog.sql`（输出确定性 SQL）
@@ -108,13 +135,17 @@ npm run dev:frontend    # http://localhost:5173
 | --- | --- |
 | `GET /api/health` | 公开。服务状态、服务名、版本、+08:00 时间 |
 | `GET /api/operators` | 公开。五个固定演示操作人及其角色、只读标记 |
-| `GET /api/me` | 当前操作人、服务端推导的角色、只读标记与 T1 权限 |
+| `GET /api/me` | 当前操作人、服务端推导的角色、只读标记与服务端权限（T4 增加 `STORE_VIEW`、`REPLENISHMENT_VIEW`，采购另有 `REPLENISHMENT_OVERRIDE`） |
 | `GET /api/catalog/summary` | 统计（120/117/4/10/52/0/119 cached/1 missing/117）、快照、来源证据、分面、数据来源图例 |
 | `GET /api/catalog/skus` | 参数 `keyword`、`category`、`source`、`page`（默认 1）、`size`（默认 20，1–100）；按主 SKU 优先、SKU 编码稳定排序 |
 | `GET /api/catalog/skus/{skuCode}` | 内部 SKU 详情、全部关联货源与口径说明 |
 | `GET /api/catalog/offers` | 货源分页，参数同上；按快照采集顺序 |
 | `GET /api/catalog/offers/{offerId}` | 1688 货源详情、来源证据与快照口径说明 |
 | `GET /api/audit-events` | 审计事件分页（`page`、`size`），按时间/ID 倒序 |
+| `GET /api/store/overview` | T4。模拟店铺只读概览：主推商品与真实主图、可卖库存（全仓 SELLABLE）、断货状态/天数、最近 7 个完整日模拟销量、恢复事件 |
+| `GET /api/replenishment/suggestions` | T4。监控中内部 SKU（当前仅 SKU-0001）的补货建议列表、公式输入/展开、覆盖与来源说明 |
+| `GET /api/replenishment/suggestions/{skuCode}` | T4。单个内部 SKU 的补货建议；未监控 SKU 返回 409 |
+| `POST /api/replenishment/suggestions/{skuCode}/override` | T4。采购覆盖补货数量（正整数 + 非空原因），写审计，不生成采购单 |
 
 错误响应统一结构（HTTP 状态 + 错误代码 + 大类 + 中文说明 + 路径 + +08:00 时间戳）：
 
@@ -135,11 +166,14 @@ npm run dev:frontend    # http://localhost:5173
 | 404 | `RESOURCE_NOT_FOUND` | `NOT_FOUND` | 未知 SKU/货源/路径 |
 | 405 | `METHOD_NOT_ALLOWED` | `METHOD_NOT_ALLOWED` | 可写角色对只读端点使用不支持的方法 |
 | 422 | `INVALID_PARAMETER` | `INPUT` | 分页越界、非数字参数、未知分类/来源、超长关键词 |
-| 409 | （后续流程） | `BUSINESS_STATE` | 统一契约已建立，业务动作在后续 ticket 使用 |
+| 422 | `INVALID_REPLENISHMENT_QUANTITY` / `REASON_REQUIRED` / `INVALID_REQUEST_BODY` | `INPUT` | T4 覆盖补货数量非正整数、原因为空/缺失或请求体损坏 |
+| 409 | `REPLENISHMENT_NOT_MONITORED`（T4） | `BUSINESS_STATE` | 已知内部 SKU 不在当前补货告警范围；后续流程继续使用同一契约 |
 | 500 | `INTERNAL_ERROR` | `INTERNAL` | 未预期异常；不暴露堆栈或底层文本 |
 
 T1 没有业务写接口。写方法（POST/PUT/PATCH/DELETE）对老板与店铺一律 403 并被审计；采购、仓库、财务通过授权守卫后，
-T1 尚无写端点，因此得到正常的 404/405。后续 ticket 在同一授权守卫下增加真实业务动作。
+T1 尚无写端点，因此得到正常的 404/405。T4 增加唯一业务写接口 `POST /api/replenishment/suggestions/{skuCode}/override`：
+老板与店铺仍由授权守卫拒绝；仓库与财务可过守卫但被服务端角色校验以 403/`PERMISSION` 拒绝并写审计；只有采购可写入。
+后续 ticket 在同一授权守卫下增加更多真实业务动作。
 
 ## 测试
 
@@ -160,9 +194,13 @@ npm run test:e2e
 npm test
 ```
 
-- 后端测试位于 `backend/src/test/java/com/mabang/`：健康、身份、目录汇总、目录/详情、只读与审计、错误契约、图片本地服务。
-- 浏览器测试位于 `frontend/e2e/catalog.spec.ts`：目录概览与来源证据、五角色切换与刷新持久化、SKU/货源详情、
-  关键词/分类/来源筛选与分页、缺失图片明确标识、1366×768 与 1920×1080 无横向溢出。
+- 后端测试位于 `backend/src/test/java/com/mabang/`：健康、身份、目录汇总、目录/详情、只读与审计、错误契约、图片本地服务；
+  T4 新增 `StoreSimulationApiTest`（店铺初始断货/真实图片/模拟销量/可卖 0 与角色只读）、`ReplenishmentApiTest`
+  （建议 100/公式输入/权限与输入/状态错误/覆盖审计/不生成采购单）、`ReplenishmentClockApiTest`（固定演示日期下最近 7 个完整日窗口）。
+- 浏览器测试：`frontend/e2e/catalog.spec.ts`（T1 目录概览与来源证据、五角色切换与刷新持久化、SKU/货源详情、
+  关键词/分类/来源筛选与分页、缺失图片明确标识、1366×768 与 1920×1080 无横向溢出）与
+  `frontend/e2e/store-replenishment.spec.ts`（T4 店铺断货、补货建议 100 与公式、覆盖/空原因/非法数量、审计可见、
+  非采购禁用说明与 1920 宽屏）。
 - Playwright 配置 `frontend/playwright.config.ts`：自动启动已打包的 jar（`--spring.profiles.active=e2e`，内存 H2，端口 18080）。
   默认使用本机 Chrome；如只有 Edge，可设 `PLAYWRIGHT_CHANNEL=msedge`，或安装 Playwright Chromium 后设 `PLAYWRIGHT_CHANNEL=chromium`。
 - 后端测试与浏览器测试使用同一套迁移与种子；浏览器测试通过界面点击、角色切换与可见文字走通，不用 API 替代用户点击。
@@ -170,13 +208,16 @@ npm test
 ## 测试接缝（已确认）
 
 1. **HTTP API 接缝**：真实 Spring Boot 上下文 + 版本化迁移 + 内存 H2，只通过公开 HTTP 接口创建、变更和读取状态；不直接查库断言业务结果。
-2. **Playwright 浏览器接缝**：驱动后端同源托管的构建前端，使用可访问名称与用户可见文字定位，验证目录浏览、角色切换与来源证据。
+2. **Playwright 浏览器接缝**：驱动后端同源托管的构建前端，使用可访问名称与用户可见文字定位，验证目录浏览、角色切换、来源证据、店铺断货、补货建议与覆盖审计。
 
-## 已知限制与非目标（T1）
+## 已知限制与非目标
 
 - `1043822428588` 的真实商品图源 CDN 404，无法缓存；这是唯一缺失图片，界面与接口均明确标注，未使用替代图。
-- T1 不包含 AI 以图找货、补货建议、采购单/收货/验收/上架/差异/财务流程、快照刷新、老板总览与统一时间线、最终一键打包与离线分发；
-  这些由后续 ticket 交付。本仓库只建立其所需的最小基础（身份上下文、错误契约、审计、版本化迁移、两个测试接缝）。
+- 本分支已包含 T4 店铺断货与补货建议；不包含 AI 以图找货、创建采购单、模拟下单/拉取/预付款、发货、实收、验收、上架、
+  差异、退款到账、快照刷新、老板总览与统一时间线、最终一键打包与离线分发；这些由后续 ticket 交付。
+- T4 的 `incomingNotAccepted` 在尚无采购单流程时由服务端按 0 计；后续采购单与验收入库流程接入后需在服务端替换为真实计算，
+  仍不接受客户端提交。
+- 店铺 `INVENTORY_RECOVERED` 恢复事件表与读取已就绪；首次上架使全仓可卖库存大于 0 时由后续 T10 上架流程写入事件。
 - 目录页的价格与起订量是 1688 列表展示口径，未在详情页复核；不得当作成交价、阶梯价或当前有效报价。
 - 首版无登录：`X-Demo-Operator` 是演示身份标识而非安全认证边界。
 - 快照只有 120 条真实货源（两个公开 SEO 频道页各 60 条），没有扩充为 200 条，也没有新增任何真实采集或绕过登录/验证码的能力。
