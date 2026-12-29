@@ -21,7 +21,9 @@ public final class PurchaseOrderDtos {
     public record OperatorView(String operatorId, String operatorName, String role, String roleLabel) {
     }
 
-    public record AllocationView(String warehouseId, String warehouseName, int quantity) {
+    /** 仓库分配：同时展示该仓已声明发货量与该仓剩余可发量（仓配余量 = 分配量 - 已声明发货量，服务端计算）。 */
+    public record AllocationView(String warehouseId, String warehouseName, int quantity,
+                                 int declaredShippedQuantity, int shippableRemainingQuantity) {
     }
 
     /** 阶段是从采购/后续事实派生的显示摘要，不是覆盖数量的唯一状态。 */
@@ -34,6 +36,7 @@ public final class PurchaseOrderDtos {
             int platformPaidQuantity,
             int supplierDeclaredShippedQuantity,
             int inTransitQuantity,
+            int unshippedQuantity,
             int warehouseReceivedQuantity,
             int acceptedQualifiedQuantity,
             int listedSellableQuantity,
@@ -119,6 +122,51 @@ public final class PurchaseOrderDtos {
             Map<String, String> notes) {
     }
 
+    /** T7 模拟供应商发货批次：只表示供应商声明发货（模拟）与在途，不代表仓库实收或真实物流。 */
+    public record ShipmentBatchView(
+            String shipmentBatchId,
+            String shipmentBatchNo,
+            String purchaseOrderId,
+            long lineId,
+            int lineNo,
+            String skuCode,
+            String skuName,
+            String warehouseId,
+            String warehouseName,
+            int supplierDeclaredQuantity,
+            String status,
+            String statusLabel,
+            boolean simulated,
+            String simulationLabel,
+            String simulatedCarrier,
+            String simulatedTrackingNo,
+            String logisticsNote,
+            String declaredAt,
+            OperatorView declaredBy,
+            String dataSource,
+            String dataSourceLabel,
+            String note) {
+    }
+
+    /** 发货汇总：声明发货量、在途与未发余量由服务端按批次事实计算，不覆盖其他数量口径。 */
+    public record ShipmentSummaryView(
+            int declaredShippedQuantity,
+            int inTransitQuantity,
+            int unshippedRemainingQuantity,
+            int batchCount,
+            String dataSource,
+            String dataSourceLabel,
+            String note) {
+    }
+
+    /** 模拟发货结果：返回最新采购单详情、本次批次与审计事件。 */
+    public record ShipmentActionResult(
+            PurchaseOrderDetailView purchaseOrder,
+            ShipmentBatchView shipmentBatch,
+            long auditEventId,
+            String message) {
+    }
+
     /** 预付款：仅订单拉取时生成一笔，金额等于平台订单（采购单）整单金额；仅模拟记录，不代表真实付款。 */
     public record PrepaymentView(
             String prepaymentId,
@@ -194,6 +242,8 @@ public final class PurchaseOrderDtos {
             String creationQuantitySourceLabel,
             ReplenishmentContextView replenishment,
             List<AllocationView> allocations,
+            ShipmentSummaryView shipmentSummary,
+            List<ShipmentBatchView> shipmentBatches,
             QuantityChainView quantityChain,
             Map<String, String> notes) {
     }
@@ -216,6 +266,8 @@ public final class PurchaseOrderDtos {
             PlatformOrderView platformOrder,
             PrepaymentView prepayment,
             FulfillmentBoundaryView fulfillmentBoundary,
+            List<ShipmentBatchView> shipmentBatches,
+            ShipmentSummaryView shipmentSummary,
             List<PurchaseOrderLineView> lines,
             QuantityChainView quantityChain,
             List<DataSourceLegendItem> dataSourceLegend,

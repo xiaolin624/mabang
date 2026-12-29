@@ -142,6 +142,32 @@ public class PurchaseOrderRepository {
             long auditEventId) {
     }
 
+    /** T7：模拟供应商发货批次事实；状态只表示供应商已声明发货（模拟），不代表仓库实收。 */
+    public record ShipmentBatchRow(
+            long batchPk,
+            String shipmentBatchId,
+            String shipmentBatchNo,
+            String purchaseOrderId,
+            long lineId,
+            int lineNo,
+            String skuCode,
+            String skuName,
+            String warehouseId,
+            String warehouseName,
+            int supplierDeclaredQuantity,
+            String status,
+            boolean simulated,
+            String dataSource,
+            String simulatedCarrier,
+            String simulatedTrackingNo,
+            String logisticsNote,
+            OffsetDateTime declaredAt,
+            String declaredByOperatorId,
+            String declaredByOperatorName,
+            String declaredByRoleCode,
+            long auditEventId) {
+    }
+
     public List<WarehouseRow> findWarehouses() {
         return jdbc.query("SELECT warehouse_id, name FROM warehouses ORDER BY display_order ASC",
                 (rs, rowNum) -> new WarehouseRow(rs.getString("warehouse_id"), rs.getString("name")));
@@ -443,6 +469,89 @@ public class PurchaseOrderRepository {
                 prepayment.auditEventId());
     }
 
+    public long nextShipmentBatchSequence() {
+        Long value = jdbc.queryForObject("SELECT NEXT VALUE FOR shipment_batch_no_seq", Long.class);
+        if (value == null) {
+            throw new IllegalStateException("无法读取发货批次编号序列");
+        }
+        return value;
+    }
+
+    public void insertShipmentBatch(ShipmentBatchRow batch) {
+        jdbc.update("""
+                        INSERT INTO shipment_batches
+                          (shipment_batch_id, shipment_batch_no, purchase_order_id, line_id, warehouse_id,
+                           supplier_declared_quantity, status, simulated, data_source, simulated_carrier,
+                           simulated_tracking_no, logistics_note, declared_at, declared_by_operator_id,
+                           declared_by_operator_name, declared_by_role_code, audit_event_id)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        """,
+                batch.shipmentBatchId(),
+                batch.shipmentBatchNo(),
+                batch.purchaseOrderId(),
+                batch.lineId(),
+                batch.warehouseId(),
+                batch.supplierDeclaredQuantity(),
+                batch.status(),
+                batch.simulated(),
+                batch.dataSource(),
+                batch.simulatedCarrier(),
+                batch.simulatedTrackingNo(),
+                batch.logisticsNote(),
+                batch.declaredAt(),
+                batch.declaredByOperatorId(),
+                batch.declaredByOperatorName(),
+                batch.declaredByRoleCode(),
+                batch.auditEventId());
+    }
+
+    public List<ShipmentBatchRow> findShipmentBatches(String purchaseOrderId) {
+        return jdbc.query("""
+                        SELECT b.batch_pk, b.shipment_batch_id, b.shipment_batch_no, b.purchase_order_id,
+                               b.line_id, l.line_no, l.sku_code, l.sku_name, b.warehouse_id,
+                               w.name AS warehouse_name, b.supplier_declared_quantity, b.status,
+                               b.simulated, b.data_source, b.simulated_carrier, b.simulated_tracking_no,
+                               b.logistics_note, b.declared_at, b.declared_by_operator_id,
+                               b.declared_by_operator_name, b.declared_by_role_code, b.audit_event_id
+                        FROM shipment_batches b
+                        JOIN purchase_order_lines l ON l.line_id = b.line_id
+                        JOIN warehouses w ON w.warehouse_id = b.warehouse_id
+                        WHERE b.purchase_order_id = ?
+                        ORDER BY b.batch_pk ASC
+                        """,
+                (rs, rowNum) -> mapShipmentBatch(rs), purchaseOrderId);
+    }
+
+    public int declaredQuantityByOrder(String purchaseOrderId) {
+        Integer total = jdbc.queryForObject("""
+                        SELECT COALESCE(SUM(supplier_declared_quantity), 0)
+                        FROM shipment_batches
+                        WHERE purchase_order_id = ?
+                        """,
+                Integer.class, purchaseOrderId);
+        return total == null ? 0 : total;
+    }
+
+    public int declaredQuantityByLine(long lineId) {
+        Integer total = jdbc.queryForObject("""
+                        SELECT COALESCE(SUM(supplier_declared_quantity), 0)
+                        FROM shipment_batches
+                        WHERE line_id = ?
+                        """,
+                Integer.class, lineId);
+        return total == null ? 0 : total;
+    }
+
+    public int declaredQuantityByLineWarehouse(long lineId, String warehouseId) {
+        Integer total = jdbc.queryForObject("""
+                        SELECT COALESCE(SUM(supplier_declared_quantity), 0)
+                        FROM shipment_batches
+                        WHERE line_id = ? AND warehouse_id = ?
+                        """,
+                Integer.class, lineId, warehouseId);
+        return total == null ? 0 : total;
+    }
+
     public List<AllocationRow> findLineAllocations(long lineId) {
         return jdbc.query("""
                         SELECT a.allocation_id, a.line_id, a.purchase_order_id, a.warehouse_id,
@@ -558,6 +667,32 @@ public class PurchaseOrderRepository {
                 rs.getString("recorded_by_operator_id"),
                 rs.getString("recorded_by_operator_name"),
                 rs.getString("recorded_by_role_code"),
+                rs.getLong("audit_event_id"));
+    }
+
+    private static ShipmentBatchRow mapShipmentBatch(ResultSet rs) throws SQLException {
+        return new ShipmentBatchRow(
+                rs.getLong("batch_pk"),
+                rs.getString("shipment_batch_id"),
+                rs.getString("shipment_batch_no"),
+                rs.getString("purchase_order_id"),
+                rs.getLong("line_id"),
+                rs.getInt("line_no"),
+                rs.getString("sku_code"),
+                rs.getString("sku_name"),
+                rs.getString("warehouse_id"),
+                rs.getString("warehouse_name"),
+                rs.getInt("supplier_declared_quantity"),
+                rs.getString("status"),
+                rs.getBoolean("simulated"),
+                rs.getString("data_source"),
+                rs.getString("simulated_carrier"),
+                rs.getString("simulated_tracking_no"),
+                rs.getString("logistics_note"),
+                rs.getObject("declared_at", OffsetDateTime.class),
+                rs.getString("declared_by_operator_id"),
+                rs.getString("declared_by_operator_name"),
+                rs.getString("declared_by_role_code"),
                 rs.getLong("audit_event_id"));
     }
 

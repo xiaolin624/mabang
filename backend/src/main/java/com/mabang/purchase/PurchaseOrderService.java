@@ -30,6 +30,9 @@ import com.mabang.purchase.PurchaseOrderDtos.PurchaseOrderListItemView;
 import com.mabang.purchase.PurchaseOrderDtos.QuantityChainView;
 import com.mabang.purchase.PurchaseOrderDtos.ReplenishmentContextView;
 import com.mabang.purchase.PurchaseOrderDtos.ReplenishmentOptionView;
+import com.mabang.purchase.PurchaseOrderDtos.ShipmentActionResult;
+import com.mabang.purchase.PurchaseOrderDtos.ShipmentBatchView;
+import com.mabang.purchase.PurchaseOrderDtos.ShipmentSummaryView;
 import com.mabang.purchase.PurchaseOrderDtos.SourceSnapshotView;
 import com.mabang.purchase.PurchaseOrderDtos.StageView;
 import com.mabang.purchase.PurchaseOrderDtos.WarehouseView;
@@ -39,6 +42,7 @@ import com.mabang.purchase.PurchaseOrderRepository.OfferMetaRow;
 import com.mabang.purchase.PurchaseOrderRepository.OrderRow;
 import com.mabang.purchase.PurchaseOrderRepository.PlatformOrderRow;
 import com.mabang.purchase.PurchaseOrderRepository.PrepaymentRow;
+import com.mabang.purchase.PurchaseOrderRepository.ShipmentBatchRow;
 import com.mabang.purchase.PurchaseOrderRepository.WarehouseRow;
 import com.mabang.replenishment.ReplenishmentDtos.OverrideView;
 import com.mabang.replenishment.ReplenishmentDtos.SuggestionView;
@@ -90,6 +94,8 @@ public class PurchaseOrderService {
     public static final String STAGE_PENDING_ORDER_PULL_LABEL = "待拉取订单";
     public static final String STAGE_PENDING_SHIPMENT = "PENDING_SHIPMENT";
     public static final String STAGE_PENDING_SHIPMENT_LABEL = "待发货";
+    public static final String STAGE_PERFORMANCE_IN_PROGRESS = "PERFORMANCE_IN_PROGRESS";
+    public static final String STAGE_PERFORMANCE_IN_PROGRESS_LABEL = "履约中";
 
     public static final String PLATFORM_ORDER_STATUS_PENDING_PULL = "PENDING_PULL";
     public static final String PLATFORM_ORDER_STATUS_PAID = "PAID";
@@ -97,7 +103,11 @@ public class PurchaseOrderService {
     public static final String PREPAYMENT_STATUS_NOT_RECORDED = "NOT_RECORDED";
     public static final String ACTION_SIMULATED_ORDER_PLACED = "SIMULATED_PLATFORM_ORDER_PLACED";
     public static final String ACTION_SIMULATED_ORDER_PULLED = "SIMULATED_PLATFORM_ORDER_PULLED";
+    public static final String ACTION_SIMULATED_SHIPMENT_DECLARED = "SIMULATED_SUPPLIER_SHIPMENT_DECLARED";
     public static final String SIMULATION_LABEL = "模拟";
+    public static final String SHIPMENT_BATCH_STATUS_DECLARED = "DECLARED";
+    public static final String SIMULATED_CARRIER = "模拟物流（演示）";
+    public static final int MAX_SHIPMENT_NOTE_LENGTH = 200;
 
     public static final String QUANTITY_SOURCE_REPLENISHMENT_SUGGESTION = "REPLENISHMENT_SUGGESTION";
     public static final String QUANTITY_SOURCE_REPLENISHMENT_OVERRIDE = "REPLENISHMENT_OVERRIDE";
@@ -732,6 +742,320 @@ public class PurchaseOrderService {
         return new PlatformOrderActionResult(detail, auditEventId, false, message);
     }
 
+    // ------------------------------------------------ T7 simulated supplier shipment batches
+
+    /**
+     * 模拟供应商分批发货：仅采购；仅已完成订单拉取（模拟平台订单视为已支付）且未关闭的采购单可发货。
+     * 每批属于一个采购行并指定一个已分配给该行的目的仓库；累计声明发货量不得超过该仓分配量，
+     * 也不得超过采购行未发余量（下单数量 - 已声明发货量 - 已取消未发数量）。
+     * 只写发货批次与审计：不改变库存、已验收成本或预付款，不自动生成未发差异。
+     */
+    public ShipmentActionResult createShipmentBatch(OperatorContext context, String purchaseOrderId, JsonNode body,
+                                                    String path) {
+        requirePurchaserForShipment(context, "CREATE_SHIPMENT_BATCH", path);
+        ShipmentRequest request = parseShipmentRequest(body);
+        ShipmentActionResult result = transactionTemplate.execute(status ->
+                createShipmentBatchInTransaction(context, purchaseOrderId, request));
+        if (result == null) {
+            throw new IllegalStateException("模拟发货事务未返回结果");
+        }
+        return result;
+    }
+
+    private ShipmentActionResult createShipmentBatchInTransaction(OperatorContext context, String purchaseOrderId,
+                                                                  ShipmentRequest request) {
+        // 锁定采购单行以串行化同一采购单的并发发货，避免并发请求突破仓配上限或未发余量。
+        OrderRow order = repository.lockOrder(purchaseOrderId)
+                .orElseThrow(() -> ApiException.notFound("未找到采购单：" + purchaseOrderId + "。"));
+        if (order.closedAt() != null) {
+            throw ApiException.businessState("PURCHASE_ORDER_CLOSED",
+                    "采购单 " + purchaseOrderId + " 已关闭，不能创建模拟供应商发货批次；关闭后所有发货、收货、验收、上架、差异处理和退款写入都拒绝。");
+        }
+        PlatformOrderRow platformOrder = repository.findPlatformOrder(purchaseOrderId).orElse(null);
+        if (platformOrder == null) {
+            throw ApiException.businessState("PLATFORM_ORDER_NOT_PLACED",
+                    "采购单 " + purchaseOrderId + " 尚未模拟下单，没有 1688 平台订单，不能发货（不能创建模拟供应商发货批次）；"
+                            + "请先由采购执行「模拟下单」并完成「订单拉取」。这是模拟动作，不代表真实交易或真实物流。");
+        }
+        if (!PLATFORM_ORDER_STATUS_PAID.equals(platformOrder.status())) {
+            throw ApiException.businessState("ORDER_NOT_PAID",
+                    "采购单 " + purchaseOrderId + " 的模拟平台订单 " + platformOrder.platformOrderNo()
+                            + " 尚待拉取，未视为已支付，不能发货（不能创建模拟供应商发货批次）；请先由采购完成「订单拉取」。"
+                            + "这是模拟动作，不代表真实交易、真实付款或真实物流。");
+        }
+
+        List<LineRow> lines = repository.findLines(purchaseOrderId);
+        LineRow line = resolveShipmentLine(lines, request);
+        WarehouseRow destination = repository.findWarehouses().stream()
+                .filter(row -> row.warehouseId().equals(request.warehouseId()))
+                .findFirst().orElse(null);
+        if (destination == null) {
+            throw ApiException.input("UNKNOWN_WAREHOUSE",
+                    "未找到仓库：" + request.warehouseId() + "，不能作为发货目的仓；请选择该采购行已分配的仓库。",
+                    Map.of("warehouseId", request.warehouseId()));
+        }
+        List<AllocationRow> allocations = repository.findLineAllocations(line.lineId());
+        AllocationRow allocation = allocations.stream()
+                .filter(row -> row.warehouseId().equals(destination.warehouseId()))
+                .findFirst().orElse(null);
+        if (allocation == null) {
+            throw ApiException.input("WAREHOUSE_NOT_ALLOCATED",
+                    "仓库 " + destination.warehouseName() + "（" + request.warehouseId() + "）未分配给采购行 #" + line.lineNo()
+                            + "，不能作为该采购行的发货目的仓；请选择该采购行已分配的仓库（"
+                            + String.join("、", allocations.stream().map(AllocationRow::warehouseName).toList())
+                            + "）。",
+                    Map.of("warehouseId", request.warehouseId(), "lineId", line.lineId(), "lineNo", line.lineNo()));
+        }
+
+        int declaredByWarehouse = repository.declaredQuantityByLineWarehouse(line.lineId(), allocation.warehouseId());
+        int warehouseRemainingBefore = allocation.quantity() - declaredByWarehouse;
+        int declaredByLine = repository.declaredQuantityByLine(line.lineId());
+        int cancelledUnshipped = cancelledUnshippedQuantity(line.lineId());
+        int unshippedRemainingBefore = line.orderedQuantity() - declaredByLine - cancelledUnshipped;
+
+        if (request.quantity() > warehouseRemainingBefore) {
+            throw ApiException.businessState("WAREHOUSE_ALLOCATION_EXCEEDED",
+                    "模拟发货被拒绝：采购行 #" + line.lineNo() + " 的" + allocation.warehouseName() + "已分配 "
+                            + allocation.quantity() + " 个，已声明发货 " + declaredByWarehouse + " 个，仓配余量 "
+                            + warehouseRemainingBefore + " 个；本次请求 " + request.quantity()
+                            + " 个超过该仓仓配上限。未创建发货批次，未改变任何数量。");
+        }
+        if (request.quantity() > unshippedRemainingBefore) {
+            throw ApiException.businessState("UNSHIPPED_QUANTITY_EXCEEDED",
+                    "模拟发货被拒绝：采购行 #" + line.lineNo() + " 未发余量 " + unshippedRemainingBefore
+                            + " 个（下单数量 " + line.orderedQuantity() + " - 已声明发货 " + declaredByLine
+                            + " - 已取消未发 " + cancelledUnshipped + "）；本次请求 " + request.quantity()
+                            + " 个超过未发余量。未创建发货批次，未改变任何数量。");
+        }
+
+        int newDeclaredByLine = declaredByLine + request.quantity();
+        int newDeclaredByWarehouse = declaredByWarehouse + request.quantity();
+        int warehouseRemainingAfter = allocation.quantity() - newDeclaredByWarehouse;
+        int unshippedRemainingAfter = line.orderedQuantity() - newDeclaredByLine - cancelledUnshipped;
+        long sequence = repository.nextShipmentBatchSequence();
+        String batchId = String.format("SHIP-%04d", sequence);
+        String trackingNo = "SIM-TRACK-" + batchId;
+        OffsetDateTime now = clock.now();
+
+        Map<String, Object> details = new LinkedHashMap<>();
+        details.put("purchaseOrderId", purchaseOrderId);
+        details.put("shipmentBatchId", batchId);
+        details.put("shipmentBatchNo", batchId);
+        details.put("lineId", line.lineId());
+        details.put("lineNo", line.lineNo());
+        details.put("skuCode", line.skuCode());
+        details.put("warehouseId", allocation.warehouseId());
+        details.put("warehouseName", allocation.warehouseName());
+        details.put("supplierDeclaredQuantity", request.quantity());
+        details.put("cumulativeDeclaredQuantity", newDeclaredByLine);
+        details.put("warehouseAllocatedQuantity", allocation.quantity());
+        details.put("warehouseDeclaredBefore", declaredByWarehouse);
+        details.put("warehouseRemainingQuantity", warehouseRemainingAfter);
+        details.put("warehouseRemainingBeforeQuantity", warehouseRemainingBefore);
+        details.put("unshippedRemainingQuantity", unshippedRemainingAfter);
+        details.put("unshippedRemainingBeforeQuantity", unshippedRemainingBefore);
+        details.put("cancelledUnshippedQuantity", cancelledUnshipped);
+        details.put("simulated", true);
+        details.put("simulationLabel", SIMULATION_LABEL);
+        details.put("realLogistics", false);
+        details.put("simulatedCarrier", SIMULATED_CARRIER);
+        details.put("simulatedTrackingNo", trackingNo);
+        details.put("logisticsNote", request.logisticsNote());
+        details.put("status", SHIPMENT_BATCH_STATUS_DECLARED);
+        details.put("statusLabel", shipmentBatchStatusLabel(SHIPMENT_BATCH_STATUS_DECLARED));
+        details.put("dataSource", DataSourceKinds.SIMULATED_PLATFORM_ACTION);
+        details.put("dataSourceLabel", DataSourceKinds.label(DataSourceKinds.SIMULATED_PLATFORM_ACTION));
+        details.put("stageBefore", shipmentStageCode(newDeclaredByLine - request.quantity()));
+        details.put("stageAfter", shipmentStageCode(newDeclaredByLine));
+        details.put("doesNotWrite", List.of("INVENTORY", "INVENTORY_MOVEMENT", "ACCEPTED_COST", "PREPAYMENT",
+                "SHORT_DIFFERENCE"));
+
+        String summary = "采购 " + context.operator().name() + "（" + context.role().getLabel()
+                + "）创建模拟供应商发货批次 " + batchId + "：采购单 " + purchaseOrderId + "，采购行 #" + line.lineNo()
+                + "（" + line.skuCode() + "），目的仓 " + allocation.warehouseName() + "，供应商声明发货量 "
+                + request.quantity() + " 个，模拟物流 " + SIMULATED_CARRIER + " / " + trackingNo
+                + "；累计声明发货 " + newDeclaredByLine + " 个、在途 " + newDeclaredByLine + " 个、未发余量 "
+                + unshippedRemainingAfter + " 个，" + allocation.warehouseName() + "仓配余量 " + warehouseRemainingAfter
+                + " 个；仅产生模拟声明发货与在途，不增加库存、已验收成本或预付款，不自动生成未发差异；不代表真实物流。";
+        long auditEventId = auditService.record(context, ACTION_SIMULATED_SHIPMENT_DECLARED, "PURCHASE_ORDER",
+                purchaseOrderId, summary, details, DataSourceKinds.SIMULATED_PLATFORM_ACTION);
+
+        ShipmentBatchRow draft = new ShipmentBatchRow(
+                0L,
+                batchId,
+                batchId,
+                purchaseOrderId,
+                line.lineId(),
+                line.lineNo(),
+                line.skuCode(),
+                line.skuName(),
+                allocation.warehouseId(),
+                allocation.warehouseName(),
+                request.quantity(),
+                SHIPMENT_BATCH_STATUS_DECLARED,
+                true,
+                DataSourceKinds.SIMULATED_PLATFORM_ACTION,
+                SIMULATED_CARRIER,
+                trackingNo,
+                request.logisticsNote(),
+                now,
+                context.operator().id(),
+                context.operator().name(),
+                context.role().name(),
+                auditEventId);
+        repository.insertShipmentBatch(draft);
+
+        PurchaseOrderDetailView detail = detail(purchaseOrderId);
+        ShipmentBatchView batchView = detail.shipmentBatches().stream()
+                .filter(item -> batchId.equals(item.shipmentBatchId()))
+                .findFirst()
+                .orElseGet(() -> shipmentBatchView(draft));
+        String message = "已创建模拟供应商发货批次 " + batchId + "：采购单 " + purchaseOrderId + "，采购行 #"
+                + line.lineNo() + "，目的仓 " + allocation.warehouseName() + "，供应商声明发货量 "
+                + request.quantity() + " 个；累计声明发货 " + newDeclaredByLine + " 个、在途 " + newDeclaredByLine
+                + " 个、未发余量 " + unshippedRemainingAfter + " 个，" + allocation.warehouseName() + "仓配余量 "
+                + warehouseRemainingAfter + " 个。这是模拟发货声明（模拟物流 " + trackingNo
+                + "），不代表真实物流，也未发生仓库实收；不增加库存、已验收成本或预付款，不自动生成未发差异。";
+        return new ShipmentActionResult(detail, batchView, auditEventId, message);
+    }
+
+    private void requirePurchaserForShipment(OperatorContext context, String action, String path) {
+        if (context.role() != Role.PURCHASER) {
+            auditService.recordPermissionDeniedAction(context, action, "POST", path, "ROLE_NOT_ALLOWED");
+            throw ApiException.forbidden("模拟供应商发货只能由采购角色执行；当前角色「" + context.role().getLabel()
+                    + "」无权创建发货批次。仓库与财务只能只读查看发货批次与仓配余量，不能创建发货。");
+        }
+    }
+
+    /** 解析模拟发货请求：只接受采购行标识、目的仓、正整数发货量与可选模拟物流备注；结果字段一律拒绝。 */
+    private ShipmentRequest parseShipmentRequest(JsonNode body) {
+        if (body == null || !body.isObject()) {
+            throw ApiException.input("INVALID_REQUEST_BODY", "请求体必须是 JSON 对象。", null);
+        }
+        Set<String> allowed = Set.of("lineId", "lineNo", "warehouseId", "destinationWarehouseId", "quantity",
+                "declaredQuantity", "supplierDeclaredShippedQuantity", "logisticsNote");
+        for (String field : iterable(body.fieldNames())) {
+            if (!allowed.contains(field)) {
+                throw ApiException.input("CLIENT_RESULT_NOT_ACCEPTED",
+                        "批次编号、累计发货量、仓配余量、状态、库存或财务结果由服务端按事实计算，不接受客户端提交（字段 "
+                                + field + "）。",
+                        Map.of("field", field));
+            }
+        }
+
+        Long lineId = null;
+        Integer lineNo = null;
+        if (body.has("lineId")) {
+            JsonNode node = body.get("lineId");
+            if (!node.isIntegralNumber() || !node.canConvertToLong() || node.asLong() <= 0) {
+                throw ApiException.input("INVALID_PURCHASE_LINE", "lineId 必须是正整数。", Map.of("field", "lineId"));
+            }
+            lineId = node.asLong();
+        }
+        if (body.has("lineNo")) {
+            JsonNode node = body.get("lineNo");
+            if (!node.isIntegralNumber() || !node.canConvertToInt() || node.asInt() <= 0) {
+                throw ApiException.input("INVALID_PURCHASE_LINE", "lineNo 必须是正整数。", Map.of("field", "lineNo"));
+            }
+            lineNo = node.asInt();
+        }
+        if (lineId == null && lineNo == null) {
+            throw ApiException.input("INVALID_PURCHASE_LINE", "必须提供采购行标识 lineId 或 lineNo，发货批次只能属于一个采购行。",
+                    Map.of("field", "lineId"));
+        }
+
+        String warehouseId = null;
+        for (String key : List.of("warehouseId", "destinationWarehouseId")) {
+            if (body.has(key)) {
+                JsonNode node = body.get(key);
+                if (!node.isTextual()) {
+                    throw ApiException.input("INVALID_WAREHOUSE",
+                            "发货目的仓 " + key + " 必须是字符串。", Map.of("field", key));
+                }
+                String value = node.asText().trim();
+                if (value.isEmpty() || value.length() > MAX_WAREHOUSE_ID_LENGTH) {
+                    throw ApiException.input("INVALID_WAREHOUSE",
+                            "发货目的仓不能为空且不能超过 " + MAX_WAREHOUSE_ID_LENGTH + " 个字符。", Map.of("field", key));
+                }
+                if (warehouseId != null && !warehouseId.equals(value)) {
+                    throw ApiException.input("INVALID_WAREHOUSE", "warehouseId 与 destinationWarehouseId 不一致。",
+                            Map.of("field", key));
+                }
+                warehouseId = value;
+            }
+        }
+        if (warehouseId == null) {
+            throw ApiException.input("INVALID_WAREHOUSE", "必须提供发货目的仓 warehouseId。", Map.of("field", "warehouseId"));
+        }
+
+        Integer quantity = null;
+        for (String key : List.of("quantity", "declaredQuantity", "supplierDeclaredShippedQuantity")) {
+            if (!body.has(key)) {
+                continue;
+            }
+            int value = requirePositiveQuantity(body.get(key), "INVALID_SHIPMENT_QUANTITY",
+                    "供应商声明发货量（" + key + "）");
+            if (quantity != null && quantity != value) {
+                throw ApiException.input("INVALID_SHIPMENT_QUANTITY", "一次请求只能提交一个供应商声明发货量。",
+                        Map.of("field", key));
+            }
+            quantity = value;
+        }
+        if (quantity == null) {
+            throw ApiException.input("INVALID_SHIPMENT_QUANTITY",
+                    "必须提供供应商声明发货量 quantity（1 到 " + MAX_QUANTITY + " 之间的正整数）。",
+                    Map.of("min", 1, "max", MAX_QUANTITY));
+        }
+
+        String logisticsNote = null;
+        if (body.has("logisticsNote") && !body.get("logisticsNote").isNull()) {
+            JsonNode node = body.get("logisticsNote");
+            if (!node.isTextual()) {
+                throw ApiException.input("INVALID_LOGISTICS_NOTE", "模拟物流备注必须是字符串。",
+                        Map.of("field", "logisticsNote"));
+            }
+            String value = node.asText().trim();
+            if (value.length() > MAX_SHIPMENT_NOTE_LENGTH) {
+                throw ApiException.input("INVALID_LOGISTICS_NOTE",
+                        "模拟物流备注不能超过 " + MAX_SHIPMENT_NOTE_LENGTH + " 个字符。",
+                        Map.of("field", "logisticsNote"));
+            }
+            logisticsNote = value.isEmpty() ? null : value;
+        }
+        return new ShipmentRequest(lineId, lineNo, warehouseId, quantity, logisticsNote);
+    }
+
+    private LineRow resolveShipmentLine(List<LineRow> lines, ShipmentRequest request) {
+        for (LineRow line : lines) {
+            boolean idMatches = request.lineId() != null && line.lineId() == request.lineId();
+            boolean noMatches = request.lineNo() != null && line.lineNo() == request.lineNo();
+            boolean idGiven = request.lineId() != null;
+            boolean noGiven = request.lineNo() != null;
+            if ((!idGiven || idMatches) && (!noGiven || noMatches)) {
+                return line;
+            }
+        }
+        throw ApiException.input("PURCHASE_LINE_NOT_IN_ORDER",
+                "指定的采购行不属于当前采购单：lineId=" + request.lineId() + "，lineNo=" + request.lineNo()
+                        + "。发货批次只能属于该采购单的一个采购行。",
+                Map.of("lineId", request.lineId() == null ? "" : request.lineId(),
+                        "lineNo", request.lineNo() == null ? "" : request.lineNo()));
+    }
+
+    private static Iterable<String> iterable(java.util.Iterator<String> iterator) {
+        List<String> fields = new ArrayList<>();
+        iterator.forEachRemaining(fields::add);
+        return fields;
+    }
+
+    /**
+     * 已取消未发数量：T11 之前没有取消事实，恒为 0；未发余量 = 下单数量 - 已声明发货量 - 已取消未发数量。
+     * T11 接入取消事实后仅需替换本方法，所有发货上限与数量链口径自动生效。
+     */
+    private int cancelledUnshippedQuantity(long lineId) {
+        return 0;
+    }
+
     private void requirePurchaser(OperatorContext context, String action, String actionLabel, String path) {
         if (context.role() != Role.PURCHASER) {
             auditService.recordPermissionDeniedAction(context, action, "POST", path, "ROLE_NOT_ALLOWED");
@@ -784,6 +1108,7 @@ public class PurchaseOrderService {
     private FinancePurchaseOrderView toFinanceView(OrderRow order) {
         PlatformOrderRow platformOrder = repository.findPlatformOrder(order.purchaseOrderId()).orElse(null);
         PrepaymentRow prepayment = repository.findPrepayment(order.purchaseOrderId()).orElse(null);
+        int declaredShipped = repository.declaredQuantityByOrder(order.purchaseOrderId());
         boolean orderPaid = platformOrder != null && PLATFORM_ORDER_STATUS_PAID.equals(platformOrder.status());
         Map<String, String> notes = new LinkedHashMap<>();
         notes.put("prepayment", "财务只读视图：预付款在订单拉取时生成且只生成一笔，金额等于平台订单整单金额，平台已付数量等于整单数量；"
@@ -797,7 +1122,7 @@ public class PurchaseOrderService {
                 order.currency(),
                 formatMoney(order.totalAmount()),
                 order.totalQuantity(),
-                stageFor(platformOrder),
+                stageFor(platformOrder, declaredShipped),
                 platformOrderView(platformOrder),
                 prepaymentView(prepayment, platformOrder),
                 orderPaid ? order.totalQuantity() : 0,
@@ -817,23 +1142,38 @@ public class PurchaseOrderService {
         }
         PlatformOrderRow platformOrder = repository.findPlatformOrder(order.purchaseOrderId()).orElse(null);
         PrepaymentRow prepayment = repository.findPrepayment(order.purchaseOrderId()).orElse(null);
-        StageView stage = stageFor(platformOrder);
+        List<ShipmentBatchRow> shipmentBatches = repository.findShipmentBatches(order.purchaseOrderId());
+        int declaredShipped = shipmentBatches.stream()
+                .mapToInt(ShipmentBatchRow::supplierDeclaredQuantity).sum();
+        int cancelledUnshipped = 0;
+        Map<Long, List<ShipmentBatchRow>> batchesByLine = new LinkedHashMap<>();
+        for (ShipmentBatchRow batch : shipmentBatches) {
+            batchesByLine.computeIfAbsent(batch.lineId(), key -> new ArrayList<>()).add(batch);
+        }
+        StageView stage = stageFor(platformOrder, declaredShipped);
         List<PurchaseOrderLineView> lineViews = lines.stream()
                 .map(line -> toLineView(line, allocationsByLine.getOrDefault(line.lineId(), List.of()),
-                        platformOrder))
+                        platformOrder, batchesByLine.getOrDefault(line.lineId(), List.of()), cancelledUnshipped))
                 .toList();
+        List<ShipmentBatchView> batchViews = shipmentBatches.stream().map(this::shipmentBatchView).toList();
 
         Map<String, String> notes = new LinkedHashMap<>();
         notes.put("order", "采购单由采购人工创建；一张采购单只对应一个供应商，可包含一个或多个采购行；所有采购行货源的供应商必须与采购单一致。");
         notes.put("price", "采购行单价冻结创建时的 1688 列表展示价，总额 = Σ(冻结单价 × 下单数量)，使用十进制两位小数计算；客户端不能提交或改写单价与总额。");
-        notes.put("quantityChain", "下单量、平台已付量、供应商声明发货量、在途、仓库实收、验收合格、上架可卖、残次、已取消未发、已结算各自独立、互不覆盖；"
-                + "平台已付量仅在完成订单拉取（模拟平台订单视为已支付）后等于下单数量，未拉取为 0；其余未发生口径显示 0。");
+        notes.put("quantityChain", "下单量、平台已付量、供应商声明发货量、在途、未发余量、仓库实收、验收合格、上架可卖、残次、已取消未发、已结算各自独立、互不覆盖；"
+                + "平台已付量仅在完成订单拉取（模拟平台订单视为已支付）后等于下单数量，未拉取为 0；供应商声明发货量与在途来自模拟发货批次（T7），"
+                + "未发余量 = 下单数量 - 已声明发货量 - 已取消未发数量；仓库实收、验收合格、上架可卖、残次与已结算尚未发生为 0。");
         notes.put("stage", "阶段由服务端从采购单与模拟平台订单、后续发货、收货、验收、上架、差异、退款事实派生；当前阶段为「"
                 + stage.label() + "」。");
         notes.put("boundary", "创建采购单只写采购单、采购行、仓库分配与审计事件；模拟下单只生成待拉取的模拟平台订单，不生成预付款、库存或财务记录；"
-                + "未完成订单拉取不可视为已支付，不可发货或收货；只有完成拉取的采购单才允许后续发货（发货由 T7 交付）。");
+                + "未完成订单拉取不可视为已支付，不可发货或收货；只有完成拉取的采购单才允许后续发货：由采购在明确标注「模拟」的操作区创建模拟供应商发货批次（T7），"
+                + "只产生供应商声明发货与在途，不代表仓库实收；收货（T8）、验收（T9）、上架（T10）、差异（T11）与关闭（T12）由后续流程交付。");
         notes.put("simulatedPlatform", "1688 平台订单与预付款均为系统内的模拟平台动作，不代表真实交易、真实付款或真实物流；"
                 + "订单拉取仅将模拟平台订单视为已支付并只生成一笔预付款，金额等于整单总额。");
+        notes.put("shipment", "模拟供应商分批发货（T7）：仅采购可创建发货批次；每批属于一个采购行并指定一个已分配给该行的目的仓库，"
+                + "记录供应商声明发货量、模拟物流承运商与模拟物流单号（均标注「模拟」）。每批累计声明发货量不得超过该仓分配量，也不得超过该行未发余量；"
+                + "发货只产生平台/物流声明与在途，不增加库存、已验收成本或预付款，不自动生成未发差异；仓库实收由仓库在后续流程按批次确认（T8）。"
+                + "模拟物流信息不代表真实物流；未支付（尚未模拟下单或尚未完成订单拉取）或已关闭的采购单拒绝发货。");
         notes.put("replenishment", "从补货建议创建的采购行保留创建时的 T4 建议数量与最新采购覆盖原因；覆盖数量只用于本次采购，不修改销量、库存或既有采购单。");
 
         return new PurchaseOrderDetailView(
@@ -853,9 +1193,11 @@ public class PurchaseOrderService {
                 formatTime(order.closedAt()),
                 platformOrderView(platformOrder),
                 prepaymentView(prepayment, platformOrder),
-                fulfillmentBoundary(platformOrder),
+                fulfillmentBoundary(order, platformOrder, order.totalQuantity(), declaredShipped, cancelledUnshipped),
+                batchViews,
+                shipmentSummary(order.totalQuantity(), declaredShipped, cancelledUnshipped, shipmentBatches.size()),
                 lineViews,
-                quantityChain(order.totalQuantity(), platformOrder),
+                quantityChain(order.totalQuantity(), platformOrder, declaredShipped, cancelledUnshipped),
                 DataSourceKinds.legend(),
                 notes);
     }
@@ -865,16 +1207,17 @@ public class PurchaseOrderService {
                 .map(LineRow::skuCode).toList();
         PlatformOrderRow platformOrder = repository.findPlatformOrder(order.purchaseOrderId()).orElse(null);
         PrepaymentRow prepayment = repository.findPrepayment(order.purchaseOrderId()).orElse(null);
+        int declaredShipped = repository.declaredQuantityByOrder(order.purchaseOrderId());
         return new PurchaseOrderListItemView(
                 order.purchaseOrderId(),
                 order.supplierId(),
                 order.supplierName(),
-                stageFor(platformOrder),
+                stageFor(platformOrder, declaredShipped),
                 order.currency(),
                 formatMoney(order.totalAmount()),
                 order.totalQuantity(),
                 order.lineCount(),
-                quantityChain(order.totalQuantity(), platformOrder),
+                quantityChain(order.totalQuantity(), platformOrder, declaredShipped, 0),
                 platformOrderView(platformOrder),
                 prepaymentView(prepayment, platformOrder),
                 skuCodes,
@@ -885,11 +1228,21 @@ public class PurchaseOrderService {
     }
 
     private PurchaseOrderLineView toLineView(LineRow line, List<AllocationRow> allocations,
-                                             PlatformOrderRow platformOrder) {
+                                             PlatformOrderRow platformOrder, List<ShipmentBatchRow> lineBatches,
+                                             int cancelledUnshipped) {
+        Map<String, Integer> declaredByWarehouse = new LinkedHashMap<>();
+        for (ShipmentBatchRow batch : lineBatches) {
+            declaredByWarehouse.merge(batch.warehouseId(), batch.supplierDeclaredQuantity(), Integer::sum);
+        }
         List<AllocationView> allocationViews = allocations.stream()
-                .map(allocation -> new AllocationView(
-                        allocation.warehouseId(), allocation.warehouseName(), allocation.quantity()))
+                .map(allocation -> {
+                    int declared = declaredByWarehouse.getOrDefault(allocation.warehouseId(), 0);
+                    return new AllocationView(
+                            allocation.warehouseId(), allocation.warehouseName(), allocation.quantity(),
+                            declared, allocation.quantity() - declared);
+                })
                 .toList();
+        int declaredShipped = lineBatches.stream().mapToInt(ShipmentBatchRow::supplierDeclaredQuantity).sum();
 
         MoqView moq = new MoqView(
                 line.moqQuantity(),
@@ -927,10 +1280,18 @@ public class PurchaseOrderService {
         notes.put("source", "货源标识、标题、供应商、单价与来源快照信息冻结于采购单创建时；后续快照刷新不改写历史采购单。");
         boolean orderPaid = platformOrder != null && PLATFORM_ORDER_STATUS_PAID.equals(platformOrder.status());
         int platformPaidQuantity = orderPaid ? line.orderedQuantity() : 0;
+        int unshippedRemaining = line.orderedQuantity() - declaredShipped - cancelledUnshipped;
         notes.put("quantityChain", "本行独立数量口径：下单量 " + line.orderedQuantity() + "，平台已付量 "
                 + platformPaidQuantity + "（" + (orderPaid ? "订单已拉取，平台订单视为已支付（模拟）"
-                : platformOrder != null ? "模拟下单后尚未拉取订单" : "尚未模拟下单") + "），其余口径尚未发生为 0。");
-        notes.put("boundary", "创建采购单不创建平台订单、预付款、库存、验收或财务记录；未完成订单拉取不可视为已支付，不可发货或收货。");
+                : platformOrder != null ? "模拟下单后尚未拉取订单" : "尚未模拟下单") + "），供应商声明发货量 "
+                + declaredShipped + "、在途 " + declaredShipped + "（模拟发货声明尚未被仓库实收），未发余量 "
+                + unshippedRemaining + "（下单数量 - 已声明发货量 - 已取消未发 " + cancelledUnshipped
+                + "）；仓库实收、验收合格、上架可卖、残次与已结算尚未发生为 0。");
+        notes.put("shipment", "模拟供应商发货由采购按采购行创建批次并指定目的仓（T7）；"
+                + "每批累计声明发货量不得超过该仓分配量与采购行未发余量；只产生供应商声明发货与在途，"
+                + "不增加库存、已验收成本或预付款，不自动生成未发差异。");
+        notes.put("boundary", "创建采购单不创建平台订单、预付款、库存、验收或财务记录；未完成订单拉取不可视为已支付，不可发货或收货；"
+                + "已支付后由采购创建模拟供应商发货批次，发货不等于仓库实收。");
 
         return new PurchaseOrderLineView(
                 line.lineId(),
@@ -952,7 +1313,9 @@ public class PurchaseOrderService {
                 quantitySourceLabel(line.creationQuantitySource()),
                 readReplenishment(line),
                 allocationViews,
-                quantityChain(line.orderedQuantity(), platformOrder),
+                shipmentSummary(line.orderedQuantity(), declaredShipped, cancelledUnshipped, lineBatches.size()),
+                lineBatches.stream().map(this::shipmentBatchView).toList(),
+                quantityChain(line.orderedQuantity(), platformOrder, declaredShipped, cancelledUnshipped),
                 notes);
     }
 
@@ -1109,11 +1472,20 @@ public class PurchaseOrderService {
                 "阶段由服务端从事实派生：尚未创建 1688 平台订单，阶段为待模拟下单；不表示已发货、已收货、已验收或可卖。");
     }
 
-    private StageView stageFor(PlatformOrderRow platformOrder) {
+    private StageView stageFor(PlatformOrderRow platformOrder, int declaredShipped) {
         if (platformOrder == null) {
             return pendingStage();
         }
         if (PLATFORM_ORDER_STATUS_PAID.equals(platformOrder.status())) {
+            if (declaredShipped > 0) {
+                return new StageView(
+                        STAGE_PERFORMANCE_IN_PROGRESS,
+                        STAGE_PERFORMANCE_IN_PROGRESS_LABEL,
+                        DataSourceKinds.SERVER_DERIVED,
+                        DataSourceKinds.label(DataSourceKinds.SERVER_DERIVED),
+                        "阶段由服务端从事实派生：订单拉取已完成（模拟平台订单视为已支付），且已有模拟供应商发货声明，阶段为履约中；"
+                                + "在途不等于仓库实收、验收合格或可卖，未发余量仍按事实单独显示。");
+            }
             return new StageView(
                     STAGE_PENDING_SHIPMENT,
                     STAGE_PENDING_SHIPMENT_LABEL,
@@ -1128,6 +1500,10 @@ public class PurchaseOrderService {
                 DataSourceKinds.SERVER_DERIVED,
                 DataSourceKinds.label(DataSourceKinds.SERVER_DERIVED),
                 "阶段由服务端从事实派生：已模拟下单并生成待拉取平台订单；尚未视为已支付，未生成预付款，不允许发货或收货。");
+    }
+
+    private static String shipmentStageCode(int declaredShipped) {
+        return declaredShipped > 0 ? STAGE_PERFORMANCE_IN_PROGRESS : STAGE_PENDING_SHIPMENT;
     }
 
     private static String platformOrderStatusLabel(String status) {
@@ -1207,29 +1583,52 @@ public class PurchaseOrderService {
                         + "也不代表已验收成本、供应商待退或已退款。");
     }
 
-    private FulfillmentBoundaryView fulfillmentBoundary(PlatformOrderRow platformOrder) {
+    private FulfillmentBoundaryView fulfillmentBoundary(OrderRow order, PlatformOrderRow platformOrder,
+                                                        int orderedQuantity, int declaredShipped,
+                                                        int cancelledUnshipped) {
+        boolean orderPulled = platformOrder != null
+                && PLATFORM_ORDER_STATUS_PAID.equals(platformOrder.status());
+        if (order.closedAt() != null) {
+            return new FulfillmentBoundaryView(
+                    orderPulled, false, false,
+                    "采购单已关闭：不能发货、收货、验收、上架或处理差异。",
+                    "采购单关闭后所有发货、收货、验收、上架、差异处理和退款写入都拒绝（采购单关闭由 T12 交付）；已关闭的采购单不能重新发货。");
+        }
         if (platformOrder == null) {
             return new FulfillmentBoundaryView(
                     false, false, false,
                     "尚未模拟下单：采购单没有 1688 平台订单，不能发货或收货。",
-                    "只有完成订单拉取（模拟平台订单视为已支付）的采购单才允许后续发货；发货接口由 T7 交付，本票不提供发货或收货写入接口。");
+                    "只有完成订单拉取（模拟平台订单视为已支付）的采购单才允许后续发货：由采购创建模拟供应商发货批次（T7）；收货由仓库按批次确认（T8）。");
         }
         if (PLATFORM_ORDER_STATUS_PAID.equals(platformOrder.status())) {
+            int unshippedRemaining = orderedQuantity - declaredShipped - cancelledUnshipped;
+            if (unshippedRemaining <= 0) {
+                return new FulfillmentBoundaryView(
+                        true, false, false,
+                        "模拟平台订单已拉取并视为已支付（模拟）：未发余量为 0，不能再创建模拟供应商发货批次；收货由仓库按批次确认（T8）。",
+                        "模拟供应商发货（T7）已按采购行与目的仓记录声明发货量与在途；未发余量为 0 时拒绝新的发货批次。"
+                                + "收货需在供应商发货批次之后由仓库按批次确认（T8）；发货与收货都不等于验收合格或可卖。");
+            }
             return new FulfillmentBoundaryView(
                     true, true, false,
-                    "模拟平台订单已拉取并视为已支付：允许进入后续发货（发货接口由 T7 交付）。",
-                    "发货接口由 T7 交付；收货需在供应商发货批次之后由仓库按批次确认（T8 交付）；本票不提供发货或收货写入接口，预付款不代表已发货、已收货或已验收。");
+                    "模拟平台订单已拉取并视为已支付（模拟）：允许后续发货，由采购创建模拟供应商发货批次（T7）；当前未发余量 "
+                            + unshippedRemaining + " 个。",
+                    "模拟供应商发货是采购执行的演示平台动作（T7），只产生供应商声明发货与在途，不代表仓库实收；"
+                            + "收货需在供应商发货批次之后由仓库按批次确认（T8 交付）；本票不提供收货写入接口，预付款不代表已发货、已收货或已验收。");
         }
         return new FulfillmentBoundaryView(
                 false, false, false,
                 "模拟平台订单待拉取（尚未视为已支付）：不能发货或收货。",
-                "只有完成订单拉取（模拟平台订单视为已支付）的采购单才允许后续发货；发货接口由 T7 交付。");
+                "只有完成订单拉取（模拟平台订单视为已支付）的采购单才允许后续发货：由采购创建模拟供应商发货批次（T7）。");
     }
 
-    private QuantityChainView quantityChain(int orderedQuantity, PlatformOrderRow platformOrder) {
+    private QuantityChainView quantityChain(int orderedQuantity, PlatformOrderRow platformOrder,
+                                            int declaredShipped, int cancelledUnshipped) {
         boolean orderPaid = platformOrder != null
                 && PLATFORM_ORDER_STATUS_PAID.equals(platformOrder.status());
         int platformPaidQuantity = orderPaid ? orderedQuantity : 0;
+        int inTransitQuantity = declaredShipped;
+        int unshippedQuantity = Math.max(0, orderedQuantity - declaredShipped - cancelledUnshipped);
         String platformNote;
         if (platformOrder == null) {
             platformNote = "尚未模拟下单，平台已付量为 0";
@@ -1241,18 +1640,78 @@ public class PurchaseOrderService {
         return new QuantityChainView(
                 orderedQuantity,
                 platformPaidQuantity,
+                declaredShipped,
+                inTransitQuantity,
+                unshippedQuantity,
                 0,
                 0,
                 0,
                 0,
-                0,
-                0,
-                0,
+                cancelledUnshipped,
                 0,
                 DataSourceKinds.SERVER_DERIVED,
                 DataSourceKinds.label(DataSourceKinds.SERVER_DERIVED),
                 "独立数量口径由服务端按事实派生：下单量 " + orderedQuantity + "，平台已付量 " + platformPaidQuantity
-                        + "（" + platformNote + "）；供应商声明发货、在途、仓库实收、验收合格、上架可卖、残次、已取消未发与已结算尚未发生，均为 0。");
+                        + "（" + platformNote + "），供应商声明发货量 " + declaredShipped + "，在途 " + inTransitQuantity
+                        + "（模拟发货声明尚未被仓库实收），未发余量 " + unshippedQuantity
+                        + "（下单数量 - 已声明发货量 - 已取消未发 " + cancelledUnshipped
+                        + "）；仓库实收、验收合格、上架可卖、残次与已结算尚未发生为 0。"
+                        + "供应商声明发货与在途仅为模拟平台/物流声明，不代表仓库实收或可卖。");
+    }
+
+    private ShipmentSummaryView shipmentSummary(int orderedQuantity, int declaredShipped, int cancelledUnshipped,
+                                                int batchCount) {
+        int unshippedRemaining = Math.max(0, orderedQuantity - declaredShipped - cancelledUnshipped);
+        return new ShipmentSummaryView(
+                declaredShipped,
+                declaredShipped,
+                unshippedRemaining,
+                batchCount,
+                DataSourceKinds.SERVER_DERIVED,
+                DataSourceKinds.label(DataSourceKinds.SERVER_DERIVED),
+                "发货汇总由服务端按模拟发货批次计算：供应商声明发货量 " + declaredShipped + "，在途 " + declaredShipped
+                        + "（尚未被仓库实收），未发余量 " + unshippedRemaining + "（下单数量 - 已声明发货量 - 已取消未发 "
+                        + cancelledUnshipped + "），批次 " + batchCount + " 个；只产生模拟声明发货与在途，"
+                        + "不增加库存、已验收成本或预付款，不自动生成未发差异。");
+    }
+
+    private ShipmentBatchView shipmentBatchView(ShipmentBatchRow row) {
+        Map<String, String> notes = new LinkedHashMap<>();
+        notes.put("simulation", "系统内的模拟供应商发货声明：模拟物流承运商与模拟物流单号均为演示数据，不代表真实物流、真实发货或仓库实收。");
+        notes.put("status", "已声明发货（模拟）：只表示供应商通过模拟平台声明发货的数量进入在途；未发生仓库实收、验收、上架或库存变化。");
+        notes.put("boundary", "发货批次只增加供应商声明发货量与在途；不增加库存、已验收成本或预付款，不自动生成未发差异（未发差异由采购在 T11 明确创建并处理）。");
+        return new ShipmentBatchView(
+                row.shipmentBatchId(),
+                row.shipmentBatchNo(),
+                row.purchaseOrderId(),
+                row.lineId(),
+                row.lineNo(),
+                row.skuCode(),
+                row.skuName(),
+                row.warehouseId(),
+                row.warehouseName(),
+                row.supplierDeclaredQuantity(),
+                row.status(),
+                shipmentBatchStatusLabel(row.status()),
+                row.simulated(),
+                SIMULATION_LABEL,
+                row.simulatedCarrier(),
+                row.simulatedTrackingNo(),
+                row.logisticsNote(),
+                formatTime(row.declaredAt()),
+                operatorView(row.declaredByOperatorId(), row.declaredByOperatorName(), row.declaredByRoleCode()),
+                row.dataSource(),
+                DataSourceKinds.label(row.dataSource()),
+                "模拟发货批次：目的仓 " + row.warehouseName() + "；供应商声明发货量 " + row.supplierDeclaredQuantity()
+                        + " 个；模拟物流 " + row.simulatedCarrier() + " / " + row.simulatedTrackingNo()
+                        + "。只产生声明发货与在途，不代表真实物流或仓库实收。");
+    }
+
+    private static String shipmentBatchStatusLabel(String status) {
+        return switch (status) {
+            case SHIPMENT_BATCH_STATUS_DECLARED -> "已声明发货（模拟）";
+            default -> status;
+        };
     }
 
     private static OperatorView operatorView(String operatorId, String operatorName, String roleCode) {
@@ -1529,5 +1988,9 @@ public class PurchaseOrderService {
 
     private record ResolvedLine(CreateLine input, CatalogRepository.SkuRow sku, OfferView offer,
                                 OfferMetaRow meta, BigDecimal unitPrice, BigDecimal lineAmount) {
+    }
+
+    private record ShipmentRequest(Long lineId, Integer lineNo, String warehouseId, int quantity,
+                                   String logisticsNote) {
     }
 }

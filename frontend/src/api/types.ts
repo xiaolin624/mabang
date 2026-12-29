@@ -797,6 +797,7 @@ export interface PurchaseOrderQuantityChain {
   platformPaidQuantity: number;
   supplierDeclaredShippedQuantity: number;
   inTransitQuantity: number;
+  unshippedQuantity: number;
   warehouseReceivedQuantity: number;
   acceptedQualifiedQuantity: number;
   listedSellableQuantity: number;
@@ -812,6 +813,8 @@ export interface PurchaseOrderAllocation {
   warehouseId: string;
   warehouseName: string;
   quantity: number;
+  declaredShippedQuantity: number;
+  shippableRemainingQuantity: number;
 }
 
 export interface PurchaseOrderMoq {
@@ -890,6 +893,8 @@ export interface PurchaseOrderLine {
   creationQuantitySourceLabel: string;
   replenishment: PurchaseOrderReplenishmentContext | null;
   allocations: PurchaseOrderAllocation[];
+  shipmentSummary: PurchaseOrderShipmentSummary;
+  shipmentBatches: PurchaseOrderShipmentBatch[];
   quantityChain: PurchaseOrderQuantityChain;
   notes: Record<string, string>;
 }
@@ -912,6 +917,8 @@ export interface PurchaseOrderDetail {
   platformOrder: PurchaseOrderPlatformOrder | null;
   prepayment: PurchaseOrderPrepayment | null;
   fulfillmentBoundary: PurchaseOrderFulfillmentBoundary;
+  shipmentBatches: PurchaseOrderShipmentBatch[];
+  shipmentSummary: PurchaseOrderShipmentSummary;
   lines: PurchaseOrderLine[];
   quantityChain: PurchaseOrderQuantityChain;
   dataSourceLegend: DataSourceLegendItem[];
@@ -995,6 +1002,51 @@ export interface PurchaseOrderPlatformActionResult {
   purchaseOrder: PurchaseOrderDetail;
   auditEventId: number;
   idempotent: boolean;
+  message: string;
+}
+
+/* ------------------------------ T7 模拟供应商分批发货 ------------------------------ */
+
+/** 模拟供应商发货批次：只表示供应商声明发货（模拟）与在途，不代表仓库实收或真实物流。 */
+export interface PurchaseOrderShipmentBatch {
+  shipmentBatchId: string;
+  shipmentBatchNo: string;
+  purchaseOrderId: string;
+  lineId: number;
+  lineNo: number;
+  skuCode: string;
+  skuName: string;
+  warehouseId: string;
+  warehouseName: string;
+  supplierDeclaredQuantity: number;
+  status: string;
+  statusLabel: string;
+  simulated: boolean;
+  simulationLabel: string;
+  simulatedCarrier: string;
+  simulatedTrackingNo: string;
+  logisticsNote: string | null;
+  declaredAt: string;
+  declaredBy: PurchaseOrderOperator;
+  dataSource: string;
+  dataSourceLabel: string;
+  note: string;
+}
+
+export interface PurchaseOrderShipmentSummary {
+  declaredShippedQuantity: number;
+  inTransitQuantity: number;
+  unshippedRemainingQuantity: number;
+  batchCount: number;
+  dataSource: string;
+  dataSourceLabel: string;
+  note: string;
+}
+
+export interface PurchaseOrderShipmentActionResult {
+  purchaseOrder: PurchaseOrderDetail;
+  shipmentBatch: PurchaseOrderShipmentBatch;
+  auditEventId: number;
   message: string;
 }
 

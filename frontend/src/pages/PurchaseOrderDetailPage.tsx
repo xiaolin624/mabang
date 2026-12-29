@@ -14,13 +14,15 @@ import { DataSourceTag } from '../components/DataSourceTag';
 import { ErrorBlock, LoadingBlock } from '../components/PageStates';
 import { ProductImage } from '../components/ProductImage';
 import { QuantityChainPanel } from '../components/QuantityChain';
+import { ShipmentBatchesPanel } from '../components/ShipmentBatchesPanel';
 import { useOperator } from '../context/OperatorContext';
 import { formatDateTime } from '../utils/format';
 
 /**
- * T5/T6 采购单详情：采购单头、冻结货源的采购行、仓库分配、补货建议/覆盖依据与独立数量口径；
- * T6 增加模拟下单、订单拉取（模拟视为已支付）、预付款与财务只读视图。
- * 阶段由服务端从事实派生（待模拟下单/待拉取订单/待发货）；平台订单、预付款与所有金额均由服务端计算。
+ * T5/T6/T7 采购单详情：采购单头、冻结货源的采购行、仓库分配、补货建议/覆盖依据与独立数量口径；
+ * T6 增加模拟下单、订单拉取（模拟视为已支付）、预付款与财务只读视图；
+ * T7 增加模拟供应商分批发货：采购按采购行创建批次并指定目的仓，展示模拟物流、仓配余量与未发余量。
+ * 阶段由服务端从事实派生（待模拟下单/待拉取订单/待发货/履约中）；所有数量与金额均由服务端计算。
  */
 export default function PurchaseOrderDetailPage() {
   const { purchaseOrderId } = useParams<{ purchaseOrderId: string }>();
@@ -37,6 +39,7 @@ export default function PurchaseOrderDetailPage() {
 
   const canSimulate = me?.permissions.includes('SIMULATE_PLATFORM_ORDER') === true;
   const canPull = me?.permissions.includes('PULL_PLATFORM_ORDER') === true;
+  const canCreateShipment = me?.permissions.includes('CREATE_SHIPMENT_BATCH') === true;
   const isPurchaser = me?.role === 'PURCHASER';
 
   async function runPlatformAction(kind: 'simulate' | 'pull') {
@@ -90,12 +93,12 @@ export default function PurchaseOrderDetailPage() {
   const pageHead = (
     <div className="page-head">
       <div>
-        <div className="page-eyebrow">采购单详情 · 独立数量链 · 模拟下单/订单拉取/预付款 · 冻结货源与来源快照</div>
+        <div className="page-eyebrow">采购单详情 · 独立数量链 · 模拟下单/订单拉取/预付款 · 模拟供应商分批发货 · 冻结货源与来源快照</div>
         <h1 className="page-title">采购单 {purchaseOrderId}</h1>
         <p className="page-subtitle">
           采购单只对应一个供应商；下单量、平台已付量、供应商声明发货量、在途、仓库实收、验收合格、上架可卖、残次、
           已取消未发与已结算各自独立。阶段是从事实派生的显示摘要，不是覆盖数量的唯一状态。
-          模拟下单与订单拉取是采购执行的模拟平台动作，不代表真实交易、真实付款或真实物流。
+          模拟下单、订单拉取与模拟供应商分批发货是采购执行的模拟平台动作，不代表真实交易、真实付款或真实物流。
         </p>
         <div className="page-crumbs">
           <Link to="/purchase-orders">
@@ -378,6 +381,19 @@ export default function PurchaseOrderDetailPage() {
 
       <QuantityChainPanel chain={order.quantityChain} title="采购单独立数量口径" />
 
+      <ShipmentBatchesPanel
+        order={order}
+        canCreateShipment={canCreateShipment}
+        operatorId={operatorId}
+        roleLabel={me?.roleLabel ?? ''}
+        readOnly={me?.readOnly ?? false}
+        onUpdated={(updatedOrder, message) => {
+          setOrder(updatedOrder);
+          setActionMessage(message);
+          setActionError(null);
+        }}
+      />
+
       {replenishmentLines.length > 0 && (
         <section className="panel po-replenishment" aria-label="补货建议与覆盖依据">
           <div className="panel-head">
@@ -555,6 +571,10 @@ export default function PurchaseOrderDetailPage() {
                       >
                         <span className="po-alloc-name">{allocation.warehouseName}</span>
                         <strong>{allocation.quantity} 个</strong>
+                        <span className="mini-note">
+                          已声明发货 <strong>{allocation.declaredShippedQuantity}</strong> 个 · 仓配余量{' '}
+                          <strong>{allocation.shippableRemainingQuantity}</strong> 个
+                        </span>
                         <span className="mini-note mono">{allocation.warehouseId}</span>
                       </div>
                     ))}
