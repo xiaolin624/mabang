@@ -75,6 +75,9 @@ public class OperatorController {
             permissions.add("CONFIRM_WAREHOUSE_ACCEPTANCE");
             permissions.add("CONFIRM_WAREHOUSE_LISTING");
         }
+        if (operator.role() == Role.FINANCE) {
+            permissions.add("CONFIRM_REFUND_ARRIVAL");
+        }
         body.put("permissions", permissions);
         body.put("roleSource", "SERVER_DERIVED_FROM_OPERATOR");
         return body;

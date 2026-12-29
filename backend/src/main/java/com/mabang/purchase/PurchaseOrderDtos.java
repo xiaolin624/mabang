@@ -238,8 +238,8 @@ public final class PurchaseOrderDtos {
     }
 
     /**
-     * 财务只读视图：展示预付款、平台已付数量、已验收成本/明细，以及由已处理为「退款、不补发」的
-     * 差异事实派生的供应商待退与明细。本视图不确认退款到账（由 T12 交付）。
+     * 财务视图：展示预付款、平台已付数量、已验收成本/明细、由已处理为「退款、不补发」的差异事实派生的
+     * 供应商待退与明细；T12 起增加退款到账事实、关闭条件与关闭派生结果，并支持财务确认退款到账。
      */
     public record FinancePurchaseOrderView(
             String purchaseOrderId,
@@ -259,11 +259,25 @@ public final class PurchaseOrderDtos {
             int defectiveQuantity,
             int pendingListingQuantity,
             int listedSellableQuantity,
+            int receivableRemainingQuantity,
+            int unshippedRemainingQuantity,
+            int cancelledUnshippedQuantity,
             List<AcceptedCostLineView> acceptedCostLines,
             String supplierPendingRefund,
             int supplierPendingRefundQuantity,
             List<SupplierRefundLineView> supplierRefundLines,
             String supplierPendingRefundNote,
+            String refundArrivedAmount,
+            int refundArrivedQuantity,
+            String supplierRefundOutstandingAmount,
+            String refundStatus,
+            String refundStatusLabel,
+            RefundArrivalView refundArrival,
+            List<RefundArrivalView> refundArrivals,
+            boolean canConfirmRefundArrival,
+            List<String> refundConfirmationBlockedReasons,
+            CloseReadinessView closeReadiness,
+            OperatorView closedBy,
             boolean closed,
             String closedAt,
             String prepaymentStatus,
@@ -308,6 +322,52 @@ public final class PurchaseOrderDtos {
             OperatorView processedBy,
             String sourceAcceptanceId,
             String note) {
+    }
+
+    /**
+     * T12 退款到账事实：财务确认本单当前全部供应商待退的模拟到账记录。
+     * 每次确认结清截至当时的全部未到账待退；重复确认不新增记录（幂等）。
+     */
+    public record RefundArrivalView(
+            String refundArrivalId,
+            String purchaseOrderId,
+            String amount,
+            String currency,
+            int refundQuantity,
+            String status,
+            String statusLabel,
+            boolean simulated,
+            String simulationLabel,
+            String dataSource,
+            String dataSourceLabel,
+            String recordedAt,
+            OperatorView recordedBy,
+            String note) {
+    }
+
+    /** 采购单关闭条件逐项结果：由服务端按真实事实派生，用于采购单详情与财务视图（禁用原因）。 */
+    public record CloseConditionView(
+            String code,
+            String label,
+            boolean satisfied,
+            String detail) {
+    }
+
+    /** 关闭派生结果：allSatisfied 为 true 时最后一个动作完成后自动关闭，无需额外“关闭”按钮。 */
+    public record CloseReadinessView(
+            boolean closed,
+            boolean allSatisfied,
+            List<CloseConditionView> conditions,
+            List<String> blockingReasons) {
+    }
+
+    /** T12 退款到账结果：返回最新财务视图、本次到账事实、审计事件与是否幂等。 */
+    public record RefundArrivalActionResult(
+            FinancePurchaseOrderView finance,
+            RefundArrivalView refundArrival,
+            long auditEventId,
+            boolean idempotent,
+            String message) {
     }
 
     public record PurchaseOrderLineView(
@@ -359,6 +419,7 @@ public final class PurchaseOrderDtos {
             List<ShipmentBatchView> shipmentBatches,
             ShipmentSummaryView shipmentSummary,
             ShortReservationView shortReservation,
+            int receivableRemainingQuantity,
             String acceptedCost,
             String acceptedCostNote,
             List<AcceptedCostLineView> acceptedCostLines,
@@ -370,6 +431,15 @@ public final class PurchaseOrderDtos {
             int supplierPendingRefundQuantity,
             List<SupplierRefundLineView> supplierRefundLines,
             String supplierPendingRefundNote,
+            String refundArrivedAmount,
+            int refundArrivedQuantity,
+            String supplierRefundOutstandingAmount,
+            String refundStatus,
+            String refundStatusLabel,
+            RefundArrivalView refundArrival,
+            List<RefundArrivalView> refundArrivals,
+            CloseReadinessView closeReadiness,
+            OperatorView closedBy,
             List<PurchaseOrderLineView> lines,
             QuantityChainView quantityChain,
             List<DataSourceLegendItem> dataSourceLegend,

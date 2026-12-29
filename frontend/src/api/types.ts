@@ -925,6 +925,7 @@ export interface PurchaseOrderDetail {
   shipmentBatches: PurchaseOrderShipmentBatch[];
   shipmentSummary: PurchaseOrderShipmentSummary;
   shortReservation: PurchaseOrderShortReservation;
+  receivableRemainingQuantity: number;
   acceptedCost: string;
   acceptedCostNote: string;
   acceptedCostLines: PurchaseOrderAcceptedCostLine[];
@@ -936,6 +937,15 @@ export interface PurchaseOrderDetail {
   supplierPendingRefundQuantity: number;
   supplierRefundLines: SupplierRefundLine[];
   supplierPendingRefundNote: string;
+  refundArrivedAmount: string;
+  refundArrivedQuantity: number;
+  supplierRefundOutstandingAmount: string;
+  refundStatus: string;
+  refundStatusLabel: string;
+  refundArrival: PurchaseOrderRefundArrival | null;
+  refundArrivals: PurchaseOrderRefundArrival[];
+  closeReadiness: PurchaseOrderCloseReadiness;
+  closedBy: PurchaseOrderOperator | null;
   lines: PurchaseOrderLine[];
   quantityChain: PurchaseOrderQuantityChain;
   dataSourceLegend: DataSourceLegendItem[];
@@ -1117,7 +1127,50 @@ export interface SupplierRefundLine {
   note: string;
 }
 
-/** 财务只读视图：预付款、已验收成本、供应商待退与明细；本票不确认退款到账。 */
+/** T12 退款到账事实：财务确认本单当前全部供应商待退的模拟到账记录；重复确认幂等、不新增记录。 */
+export interface PurchaseOrderRefundArrival {
+  refundArrivalId: string;
+  purchaseOrderId: string;
+  amount: string;
+  currency: string;
+  refundQuantity: number;
+  status: string;
+  statusLabel: string;
+  simulated: boolean;
+  simulationLabel: string;
+  dataSource: string;
+  dataSourceLabel: string;
+  recordedAt: string;
+  recordedBy: PurchaseOrderOperator;
+  note: string;
+}
+
+/** 采购单关闭条件逐项结果：由服务端按真实事实派生（T12）。 */
+export interface PurchaseOrderCloseCondition {
+  code: string;
+  label: string;
+  satisfied: boolean;
+  detail: string;
+}
+
+/** 关闭派生结果：allSatisfied 为 true 时最后一个动作完成后自动关闭，无需额外“关闭”按钮。 */
+export interface PurchaseOrderCloseReadiness {
+  closed: boolean;
+  allSatisfied: boolean;
+  conditions: PurchaseOrderCloseCondition[];
+  blockingReasons: string[];
+}
+
+/** T12 退款到账结果：最新财务视图、本次到账事实、审计事件与是否幂等。 */
+export interface RefundArrivalActionResult {
+  finance: FinancePurchaseOrder;
+  refundArrival: PurchaseOrderRefundArrival;
+  auditEventId: number;
+  idempotent: boolean;
+  message: string;
+}
+
+/** 财务视图：预付款、已验收成本、供应商待退与明细、退款到账与关闭条件（T12）。 */
 export interface FinancePurchaseOrder {
   purchaseOrderId: string;
   supplierId: string;
@@ -1136,11 +1189,25 @@ export interface FinancePurchaseOrder {
   defectiveQuantity: number;
   pendingListingQuantity: number;
   listedSellableQuantity: number;
+  receivableRemainingQuantity: number;
+  unshippedRemainingQuantity: number;
+  cancelledUnshippedQuantity: number;
   acceptedCostLines: PurchaseOrderAcceptedCostLine[];
   supplierPendingRefund: string;
   supplierPendingRefundQuantity: number;
   supplierRefundLines: SupplierRefundLine[];
   supplierPendingRefundNote: string;
+  refundArrivedAmount: string;
+  refundArrivedQuantity: number;
+  supplierRefundOutstandingAmount: string;
+  refundStatus: string;
+  refundStatusLabel: string;
+  refundArrival: PurchaseOrderRefundArrival | null;
+  refundArrivals: PurchaseOrderRefundArrival[];
+  canConfirmRefundArrival: boolean;
+  refundConfirmationBlockedReasons: string[];
+  closeReadiness: PurchaseOrderCloseReadiness;
+  closedBy: PurchaseOrderOperator | null;
   closed: boolean;
   closedAt: string | null;
   prepaymentStatus: string;

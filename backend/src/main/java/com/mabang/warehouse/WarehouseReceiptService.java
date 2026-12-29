@@ -11,6 +11,7 @@ import com.mabang.identity.OperatorContext;
 import com.mabang.identity.Role;
 import com.mabang.purchase.PurchaseOrderDtos.OperatorView;
 import com.mabang.purchase.PurchaseOrderDtos.PurchaseOrderDetailView;
+import com.mabang.purchase.PurchaseOrderCloseService;
 import com.mabang.purchase.PurchaseOrderRepository.OrderRow;
 import com.mabang.purchase.PurchaseOrderRepository;
 import com.mabang.purchase.PurchaseOrderService;
@@ -72,6 +73,7 @@ public class WarehouseReceiptService {
     private final WarehouseListingRepository listingRepository;
     private final PurchaseOrderRepository purchaseOrderRepository;
     private final PurchaseOrderService purchaseOrderService;
+    private final PurchaseOrderCloseService closeService;
     private final AuditService auditService;
     private final DemoClock clock;
     private final TransactionTemplate transactionTemplate;
@@ -81,6 +83,7 @@ public class WarehouseReceiptService {
                                    WarehouseListingRepository listingRepository,
                                    PurchaseOrderRepository purchaseOrderRepository,
                                    PurchaseOrderService purchaseOrderService,
+                                   PurchaseOrderCloseService closeService,
                                    AuditService auditService,
                                    DemoClock clock,
                                    PlatformTransactionManager transactionManager) {
@@ -89,6 +92,7 @@ public class WarehouseReceiptService {
         this.listingRepository = listingRepository;
         this.purchaseOrderRepository = purchaseOrderRepository;
         this.purchaseOrderService = purchaseOrderService;
+        this.closeService = closeService;
         this.auditService = auditService;
         this.clock = clock;
         this.transactionTemplate = new TransactionTemplate(transactionManager);
@@ -212,7 +216,8 @@ public class WarehouseReceiptService {
         notes.put("acceptance", "仓库验收（T9）：仓库在实收批次未验收数量内分次录入验收合格量与残次品量，二者之和不得超过"
                 + "该批次未验收量；验收合格进入本仓验收合格待上架库存桶，残次进入残次品库存桶并自动生成待处理到货破损差异；"
                 + "验收不写可卖库存、不触发店铺恢复、不改变预付款。待处理的到货破损差异不退款、不取消、不补发，"
-                + "由采购在采购单详情处理为「退款、不补发」（T11）；上架由仓库在本仓把待上架转为可卖库存，退款到账由 T12 交付。");
+                + "由采购在采购单详情处理为「退款、不补发」（T11）；上架由仓库在本仓把待上架转为可卖库存，"
+                + "退款到账由财务确认（T12），全部关闭条件满足后采购单自动关闭。");
         notes.put("listing", "仓库上架（T10）：只有仓库角色可以在当前仓库上下文内，把本仓已验收合格且未上架的数量分批上架；"
                 + "上架在同一仓库把 PENDING_LISTING 转为 SELLABLE，未验收、残次品、跨仓与超过待上架数量的请求被 409 拒绝。"
                 + "待上架数量来自本仓 PENDING_LISTING 库存桶，已上架可卖来自本仓上架记录合计，可卖库存只统计 SELLABLE 桶；"
@@ -415,6 +420,8 @@ public class WarehouseReceiptService {
                 context.role().name(),
                 auditEventId);
         repository.insertReceipt(receiptRow, auditEventId);
+        // T12：统一评估关闭条件（实收通常不会直接满足，但最后动作也可能由任何受支持写入触发）。
+        closeService.closeIfEligible(context, batch.purchaseOrderId(), "CONFIRM_WAREHOUSE_RECEIPT");
 
         PurchaseOrderDetailView purchaseOrder = purchaseOrderService.detail(batch.purchaseOrderId());
         WarehouseRow warehouse = repository.findWarehouse(batch.warehouseId())

@@ -28,6 +28,8 @@ public final class DataSourceKinds {
     public static final String WAREHOUSE_LISTING_ACTION = "WAREHOUSE_LISTING_ACTION";
     /** 采购差异处理动作（T11）：采购创建未发（SHORT）差异并把 SHORT/DAMAGED 处理为退款、不补发。 */
     public static final String PURCHASER_DISCREPANCY_ACTION = "PURCHASER_DISCREPANCY_ACTION";
+    /** 财务退款到账动作（T12）：财务确认本单当前全部供应商待退退款到账，只记录模拟到账事实。 */
+    public static final String FINANCE_REFUND_ACTION = "FINANCE_REFUND_ACTION";
 
     public static final String LABEL_REAL_1688_SNAPSHOT = "真实 1688 快照";
     public static final String LABEL_INTERNAL_CATALOG = "内部目录主数据";
@@ -49,6 +51,7 @@ public final class DataSourceKinds {
             case WAREHOUSE_ACCEPTANCE_ACTION -> "仓库验收动作";
             case WAREHOUSE_LISTING_ACTION -> "仓库上架动作";
             case PURCHASER_DISCREPANCY_ACTION -> "采购差异处理动作";
+            case FINANCE_REFUND_ACTION -> "财务退款到账动作";
             default -> key;
         };
     }
