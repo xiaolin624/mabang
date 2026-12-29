@@ -7,6 +7,7 @@ import {
   ExportOutlined,
   InfoCircleOutlined,
   ShopOutlined,
+  SwapOutlined,
   WarningOutlined,
 } from '@ant-design/icons';
 import { apiGet, asApiError, type ApiRequestError } from '../api/client';
@@ -170,6 +171,9 @@ export default function SkuDetailPage() {
         <Button icon={<ArrowLeftOutlined />} onClick={() => window.history.back()}>
           返回上一页
         </Button>
+        <Link to={`/sourcing?sku=${encodeURIComponent(sku.skuCode)}`} className="text-link">
+          <SwapOutlined /> 供应商比较与确认货源
+        </Link>
         <Link to="/catalog" className="text-link">返回货源目录</Link>
       </div>
 

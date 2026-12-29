@@ -527,3 +527,250 @@ export interface ReplenishmentOverrideResult {
   auditEventId: number;
   message: string;
 }
+
+/* ------------------------------ T3 供应商比较与内部 SKU 建档 ------------------------------ */
+
+export interface SourcingWeights {
+  price: number;
+  leadTime: number;
+  quality: number;
+  platformYears: number;
+}
+
+export interface SourcingPriceField {
+  value: string | null;
+  display: string;
+  currency: string;
+  missing: boolean;
+  priceBasis: string;
+  priceNote: string;
+  dataSource: string;
+  dataSourceLabel: string;
+}
+
+export interface SourcingMoqField {
+  quantity: number | null;
+  display: string;
+  missing: boolean;
+  rawDisplay: string;
+  text: string | null;
+  unit: string | null;
+  note: string | null;
+  dataSource: string;
+  dataSourceLabel: string;
+}
+
+export interface SourcingPlatformYearsField {
+  value: number | null;
+  display: string;
+  missing: boolean;
+  rawDisplay: string;
+  note: string;
+  dataSource: string;
+  dataSourceLabel: string;
+}
+
+export interface SourcingSnapshotFields {
+  listPrice: SourcingPriceField;
+  moq: SourcingMoqField;
+  platformYears: SourcingPlatformYearsField;
+}
+
+export interface SourcingCustomizationEvidence {
+  evidenced: boolean;
+  status: 'EVIDENCED' | 'UNVERIFIED' | string;
+  label: string;
+  keyword: string;
+  evidenceText: string;
+  note: string;
+  basis: string;
+  dataSource: string;
+  dataSourceLabel: string;
+}
+
+export interface SourcingMoqAssessment {
+  requestedQuantity: number | null;
+  status: 'NOT_EVALUATED' | 'SATISFIED' | 'NOT_SATISFIED' | 'MOQ_MISSING' | string;
+  label: string;
+  satisfied: boolean | null;
+  detail: string;
+  dataSource: string;
+  dataSourceLabel: string;
+}
+
+export interface SourcingInternalMetrics {
+  leadTimeDays: number | null;
+  leadTimeDisplay: string;
+  leadTimeMissing: boolean;
+  qualificationRate: string | null;
+  qualificationRateDisplay: string;
+  qualificationRateMissing: boolean;
+  sampleSize: number | null;
+  dataSource: string;
+  dataSourceLabel: string;
+  note: string;
+}
+
+export interface SourcingRecommendationFactor {
+  key: string;
+  label: string;
+  valueDisplay: string;
+  available: boolean;
+  missing: boolean;
+  score: number | null;
+  weight: number;
+  normalizedWeight: number | null;
+  contribution: number | null;
+  formula: string | null;
+  explanation: string;
+  dataSource: string;
+  dataSourceLabel: string;
+}
+
+export interface SourcingDataCompleteness {
+  availableFields: number;
+  totalFields: number;
+  ratio: number;
+  percent: string;
+  label: string;
+  missingFields: string[];
+  note: string;
+}
+
+export interface SourcingHardConstraint {
+  key: string;
+  label: string;
+  valueDisplay: string;
+  status: string;
+  statusLabel: string;
+  satisfied: boolean | null;
+  detail: string;
+  dataSource: string;
+  dataSourceLabel: string;
+}
+
+export interface SourcingRecommendationReason {
+  key: string;
+  label: string;
+  text: string;
+  dataSource: string;
+  dataSourceLabel: string;
+}
+
+export interface SourcingSourceData {
+  dataSource: string;
+  dataSourceLabel: string;
+  snapshotId: string;
+  capturedAt: string;
+  rawFile: string;
+  rawSha256: string;
+  channelKeyword: string;
+  channelUrl: string;
+  extraction: string;
+  sourceUrl: string;
+  sourceImageUrl: string;
+}
+
+export interface ComparisonOffer {
+  rank: number;
+  recommended: boolean;
+  recommendationLabel: string;
+  offer: Offer;
+  snapshotFields: SourcingSnapshotFields;
+  customization: SourcingCustomizationEvidence;
+  moqAssessment: SourcingMoqAssessment;
+  internalMetrics: SourcingInternalMetrics;
+  score: number | null;
+  scoreDisplay: string;
+  dataCompleteness: SourcingDataCompleteness;
+  factors: SourcingRecommendationFactor[];
+  reasons: SourcingRecommendationReason[];
+  hardConstraints: SourcingHardConstraint[];
+  sourceData: SourcingSourceData;
+  rankingDataSource: string;
+  rankingDataSourceLabel: string;
+}
+
+export interface SourcingRecommendation {
+  offerId: string;
+  offerTitle: string;
+  score: number | null;
+  label: string;
+  dataSource: string;
+  dataSourceLabel: string;
+  note: string;
+  autoSelected: boolean;
+  summaryReasons: string[];
+}
+
+export interface ConfirmedSource {
+  confirmationId: number;
+  skuCode: string;
+  offerId: string;
+  offerTitle: string;
+  supplierName: string;
+  listPrice: string | null;
+  moqDisplay: string;
+  imagePath: string;
+  url: string;
+  operatorId: string;
+  operatorName: string;
+  role: string;
+  roleLabel: string;
+  confirmedAt: string;
+  dataSource: string;
+  dataSourceLabel: string;
+  note: string;
+}
+
+export interface SupplierComparison {
+  skuCode: string;
+  skuName: string;
+  category: string;
+  isMainSku: boolean;
+  offerCount: number;
+  generatedAt: string;
+  weights: SourcingWeights;
+  defaultWeights: SourcingWeights;
+  weightsSource: string;
+  weightsNote: string;
+  requestedQuantity: number | null;
+  requestedQuantityNote: string;
+  offers: ComparisonOffer[];
+  recommendation: SourcingRecommendation | null;
+  confirmedSource: ConfirmedSource | null;
+  notes: Record<string, string>;
+  dataSourceLegend: DataSourceLegendItem[];
+}
+
+export interface SourceConfirmationResult {
+  comparison: SupplierComparison;
+  confirmedSource: ConfirmedSource;
+  auditEventId: number;
+  message: string;
+}
+
+export interface OfferBindingResult {
+  comparison: SupplierComparison;
+  binding: {
+    skuCode: string;
+    offerId: string;
+    primary: boolean;
+    offerCount: number;
+    offerTitle: string;
+    supplierName: string;
+  };
+  auditEventId: number;
+  message: string;
+}
+
+export interface SkuCreationResult {
+  skuCode: string;
+  skuName: string;
+  category: string;
+  primaryOfferId: string;
+  offer: Offer;
+  comparison: SupplierComparison;
+  auditEventId: number;
+  message: string;
+}

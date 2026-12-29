@@ -1,11 +1,14 @@
 # mabang — 马帮跨境采供协同工作台
 
-面向跨境电商的采购、收货、入库与结算演示系统。当前交付 **T1：可运行的真实货源目录**、**T2：本地 AI 以图找货** 与 **T4：店铺断货与补货建议**：
+面向跨境电商的采购、收货、入库与结算演示系统。当前交付 **T1：可运行的真实货源目录**、**T2：本地 AI 以图找货**、**T3：供应商比较、选择与内部 SKU 建档** 与 **T4：店铺断货与补货建议**：
 可切换老板、采购、仓库、财务、店铺五个演示身份，浏览由 120 条真实 1688 货源形成的 117 个内部 SKU，
 查看真实来源链接、采集时间、列表价格口径、起订量与原始采集证据；店铺只读页展示主杯子的真实商品图、
 最近 7 个完整日模拟销量、已断货 2 天与可卖库存 0；采购可查看补货建议 100 的完整公式与输入，并覆盖数量
 （必填原因、进入审计、不自动生成采购单）；采购还可上传商品照片，由本机 Chinese-CLIP 模型返回 Top-5 内部 SKU 与
-Top-5 真实 1688 货源候选及可追溯证据。采购单、收货、验收、上架、差异、财务结算等后续流程不在当前交付范围内。
+Top-5 真实 1688 货源候选及可追溯证据；在“供应商比较”页可比较同一内部 SKU 下的真实 1688 货源（单价、起订量、平台年限、
+来源链接与来源数据），查看明确标注的内部模拟交期/历史合格率、缺失值“未提供”、定制证据与可配置权重的确定性推荐排序，
+由采购人工确认货源、为同一内部 SKU 绑定多个真实货源，或从真实货源创建新的内部 SKU（完整保留来源字段，不修改原货源）。
+采购单、收货、验收、上架、差异、财务结算等后续流程不在当前交付范围内。
 
 术语以 [GLOSSARY.md](GLOSSARY.md) 为准，数据与 AI 边界见 [docs/adr](docs/adr/)。
 
@@ -64,8 +67,9 @@ npm run dev:frontend    # http://localhost:5173
   - `V2__demo_operators.sql`：五个固定演示操作人
   - `V3__seed_catalog.sql`：由真实快照生成的 120 条货源、117 个内部 SKU、117 个供应商与绑定关系
   - `V101__ai_image_search.sql`（T2）：本地 AI 嵌入索引缓存表（`ai_index_state`、`ai_offer_embeddings`）；不写业务表
-  - `V121__t4_store_replenishment_schema.sql`：仓库、库存余额/不可变流水、模拟店铺、模拟销量、补货策略/覆盖与店铺库存恢复事件表
-  - `V122__t4_store_replenishment_seed.sql`：两仓、主 SKU 模拟销量与初始可卖 0、内部模拟交期 7 天/覆盖 13 天，以及其余 116 个 SKU 的确定性背景库存
+   - `V121__t4_store_replenishment_schema.sql`：仓库、库存余额/不可变流水、模拟店铺、模拟销量、补货策略/覆盖与店铺库存恢复事件表
+   - `V122__t4_store_replenishment_seed.sql`：两仓、主 SKU 模拟销量与初始可卖 0、内部模拟交期 7 天/覆盖 13 天，以及其余 116 个 SKU 的确定性背景库存
+   - `V141__t3_sourcing_schema_and_seed.sql`（T3）：`offer_internal_metrics` 内部模拟交期/历史合格率（全部 120 条真实货源，明确标识 `INTERNAL_SIMULATION`）、`sku_source_confirmations` 采购人工确认历史，以及 `internal_skus.created_from_offer_id`（仅 T3 从货源新建的 SKU 记录来源，用于防止同一货源重复建档）；不新增任何采购单、库存、财务表或数据
 - 迁移只应用一次；再次启动同一数据库不会重复播种。删除数据库文件后重启会得到完全相同的数据（种子固定编码与排序）。
 - 重置演示数据：**先停止后端**，执行 `npm run reset:demo`（只删除 `data/mabang-demo*.db`），再启动即可。
 - 测试与浏览器端到端使用独立的内存 H2（`application-test.yml` / `application-e2e.yml`），不会触碰本地演示库。
@@ -115,7 +119,8 @@ npm run dev:frontend    # http://localhost:5173
   真实标题、来源链接、本地图片、列表展示价、起订量（缺失时显示“平台列表未展示”）、供应商、频道、采集证据与逐字段 `dataSource` 标识。
 - 可靠性：余弦相似分 ≥ 阈值（默认 `0.90`，可配置）才标记“已可靠匹配”；低于阈值标记“未可靠匹配”，全部低于阈值时整体状态为 `NO_RELIABLE_MATCH`，
   仍返回原始候选供人工核对，不强行给出确定 SKU。pHash 仅作近重复辅助证据，不替代阈值。
-- 检索只提供 AI 候选与证据：不自动创建内部 SKU、采购单，不写库存或财务；上传与检索入口没有自动确认按钮，确认与建档留给 T3。
+- 检索只提供 AI 候选与证据：不自动创建内部 SKU、采购单，不写库存或财务；上传与检索入口没有自动确认按钮。
+  未可靠匹配时，T3 在候选卡片提供“从此真实货源创建新的内部 SKU”的人工入口（需采购明确点击并确认），仍不由 AI 自动完成。
   成功检索追加 `AI_IMAGE_SEARCH` 审计事件（查询图 SHA-256、模型/阈值、Top 候选摘要、耗时、来源 `AI_SUGGESTION`）；越权尝试记录 `PERMISSION_DENIED_ACTION`。
 - 模型与索引：默认 `mabang.ai.provider=chinese-clip`（权重不在仓库）；启动时按固定清单校验 9 个模型文件的大小与 SHA-256，
   首次检索时顺序推理 119 张已缓存真实货源图并写入 H2 索引缓存（目标机约 12 秒），预热后单次查询约 0.3 秒。第 120 张 `1043822428588` 源 CDN 404，
@@ -126,6 +131,20 @@ npm run dev:frontend    # http://localhost:5173
   角色无权限说明、人工确认边界提示、候选不足时浏览目录入口），1366×768 与 1920×1080 可用。
 - 测试与质量：业务 API/浏览器使用显式确定性 AI 替身（`MABANG_AI_PROVIDER=deterministic`，固定向量，仅测试）；真实模型质量单独通过同一 HTTP 检索接口运行
   `scripts/ai-quality-eval.mjs` 并产出 [docs/evaluation/T2-ai-image-search-quality.md](docs/evaluation/T2-ai-image-search-quality.md)。
+
+## T3 交付内容
+
+- **供应商比较**（`/sourcing`，`GET /api/sourcing/skus/{skuCode}/comparison`）：同一内部 SKU 下全部已绑定真实 1688 货源（主 SKU 为 4 个杯子货源）的单价、起订量、平台年限、来源链接、供应商、快照/原始页/SHA-256 与来源频道；缺失字段显示“未提供”（并保留 `平台列表未展示` 原始口径），不推定、不用其他字段补齐。`quantity` 可选（1–1,000,000），提供后评估起订量是否满足；未提供时标记“未指定（未评估）”，缺失起订量永远不能视为满足。
+- **定制证据**：只依据真实 1688 标题是否明确包含“定制”。主 SKU 只有 `962583634459` 为“标题明确含‘定制’”，`1055156460227`、`1080236710938`、`1091495901844` 一律显示“未证实”，不推断为支持定制，也不视为满足定制要求。
+- **内部模拟指标**：`offer_internal_metrics` 为交期与历史合格率（主 SKU 四货源分别为 7 天/98.00%、11 天/95.00%、9 天/90.00%、13 天/92.00%，样本量 50/30/24/28），在接口 `internalMetrics.dataSource=INTERNAL_SIMULATION` 与页面“内部模拟数据”标签中与真实快照字段分开标识。
+- **确定性、可解释的推荐排序**：因子为单价（真实快照，越低越好）、交期（内部模拟，越短越好）、历史合格率（内部模拟，越高越好）、平台年限（真实快照，越长越好）。主场景默认权重为单价 40 / 交期 25 / 质量 25 / 平台年限 10；可通过 `mabang.sourcing.weights.*`（或环境变量 `MABANG_SOURCING_WEIGHT_*`）配置默认值，也可用比较接口查询参数 `weightPrice`、`weightLeadTime`、`weightQuality`、`weightPlatformYears` 做请求级覆盖（每项 0–100，总和大于 0，否则 422 `INVALID_RECOMMENDATION_WEIGHTS`）。默认权重下主货源 `962583634459` 得分 95.73 排第 1；权重只影响建议排序，不改变真实快照字段。
+- **缺失值不按 0 分补值**：缺失因子不参与评分并显示 `score=null`，权重在其余可用因子间重新分配；响应返回逐因子公式/解释/权重/归一化权重/贡献、逐项推荐理由（每个理由带 dataSource）与数据完整度（单价、起订量、平台年限、交期、历史合格率 5 个字段；例如 `1080236710938` 缺平台年限时完整度 80.00%）。排序按综合分降序、完整度降序、货源 ID 升序稳定确定；评分规则为确定性规则，不是在线模型学习。
+- **绝不自动选中**：比较/推荐接口只读（不写审计，不创建任何业务记录）；响应 `recommendation.autoSelected=false`，初始 `confirmedSource=null`。页面明确显示“系统优先推荐主货源，但绝不自动选中”，不预选、不自动确认。
+- **采购人工确认**（`POST /api/sourcing/skus/{skuCode}/confirm`，`{"offerId":"..."}`）：仅采购可写；货源必须已绑定到该 SKU；记录人工确认历史（最新一条生效）并写审计 `SOURCE_CONFIRMED`（对象 `INTERNAL_SKU`、来源 `PURCHASER_DECISION`，含所选与系统推荐对照、操作人/角色、货源标题/链接/价格/起订量/供应商）；重复确认同一货源返回 409 `SOURCE_ALREADY_CONFIRMED`，可确认其他已绑定货源改选，历史审计保留。确认不创建采购单、不修改库存、预付款、成本或退款。确认记录供后续采购流程引用。
+- **多货源绑定**（`POST /api/sourcing/skus/{skuCode}/offers/{offerId}/bind`）：仅采购可写；同一内部 SKU 可绑定多个真实货源（新绑定为非主货源关系）；已绑定到同一 SKU 时返回 409 `DUPLICATE_BINDING`；未知 SKU/货源 404；不可用于新采购的货源 409 `OFFER_INACTIVE_FOR_NEW_PURCHASE`；写审计 `OFFER_BOUND_TO_SKU`。
+- **从真实货源创建内部 SKU**（`POST /api/sourcing/skus/from-offer`，body `offerId` 必填、`name`/`category` 可选）：仅采购可写；新 SKU 编码按现有最大 `SKU-xxxx` 递增（初始为 `SKU-0118`），默认名称保留真实货源标题、默认分类“待分类”，并绑定为主货源；原货源的标题、来源链接、图片、价格、起订量（含缺失原文）与供应商完整保留，不修改原货源；写审计 `INTERNAL_SKU_CREATED_FROM_OFFER`。同一真实货源经本流程只能建档一次（重复 409 `OFFER_ALREADY_HAS_INTERNAL_SKU`，并返回已建 SKU 编码）；仍可通过绑定接口把该货源关联到其他内部 SKU。非法 offerId/名称/分类分别返回 422 `INVALID_OFFER_ID` / `INVALID_SKU_NAME` / `INVALID_SKU_CATEGORY`。
+- **入口与角色**：导航“供应商比较”默认 `SKU-0001`；内部 SKU 详情有“供应商比较与确认货源”入口；1688 货源详情有“从此真实货源创建新的内部 SKU”入口；T2 未可靠匹配的货源候选卡片也提供该人工建档入口（弹窗要求采购明确点击“确认创建内部 SKU”）。老板/店铺只读，仓库/财务对确认、绑定、建档均被服务端 403 拒绝并写审计；`/api/me` 新增所有角色可读的 `SOURCING_VIEW`，采购另有 `SOURCE_CONFIRM`、`OFFER_BIND`、`SKU_CREATE_FROM_OFFER`。
+- **边界**：比较、确认、绑定、从货源建档只改目录/货源关系并写审计，均不写采购单、库存、预付款、成本或退款，不触发店铺/补货数据变化。新 SKU 与确认记录可被后续采购流程使用；T3 不提供修改/删除已有绑定、快照刷新或自动选源接口。
 
 ## 数据与来源
 
@@ -164,7 +183,7 @@ npm run dev:frontend    # http://localhost:5173
 | --- | --- |
 | `GET /api/health` | 公开。服务状态、服务名、版本、+08:00 时间 |
 | `GET /api/operators` | 公开。五个固定演示操作人及其角色、只读标记 |
-| `GET /api/me` | 当前操作人、服务端推导的角色、只读标记与服务端权限（含 `STORE_VIEW`、`REPLENISHMENT_VIEW`；采购另有 `REPLENISHMENT_OVERRIDE` 与 `AI_IMAGE_SEARCH`） |
+| `GET /api/me` | 当前操作人、服务端推导的角色、只读标记与服务端权限（所有角色含 `STORE_VIEW`、`REPLENISHMENT_VIEW`、`SOURCING_VIEW`；采购另有 `REPLENISHMENT_OVERRIDE`、`AI_IMAGE_SEARCH`、`SOURCE_CONFIRM`、`OFFER_BIND`、`SKU_CREATE_FROM_OFFER`） |
 | `GET /api/catalog/summary` | 统计（120/117/4/10/52/0/119 cached/1 missing/117）、快照、来源证据、分面、数据来源图例 |
 | `GET /api/catalog/skus` | 参数 `keyword`、`category`、`source`、`page`（默认 1）、`size`（默认 20，1–100）；按主 SKU 优先、SKU 编码稳定排序 |
 | `GET /api/catalog/skus/{skuCode}` | 内部 SKU 详情、全部关联货源与口径说明 |
@@ -173,6 +192,10 @@ npm run dev:frontend    # http://localhost:5173
 | `GET /api/audit-events` | 审计事件分页（`page`、`size`），按时间/ID 倒序 |
 | `GET /api/ai/status` | T2。模型提供方/版本/权重哈希/许可证、阈值、Top-K、索引状态（119/120 与跳过货源）、JVM 内存；不返回候选 |
 | `POST /api/ai/image-search` | T2。multipart `image`；仅采购可调用。返回 Top-5 SKU/货源候选、证据、可靠性、模型/索引/查询信息；不写业务状态 |
+| `GET /api/sourcing/skus/{skuCode}/comparison` | T3。同一内部 SKU 下全部真实 1688 货源比较、缺失值、定制证据、内部模拟指标、逐项推荐理由与数据完整度；可选 `quantity`、`weightPrice`、`weightLeadTime`、`weightQuality`、`weightPlatformYears`；只读且不自动确认 |
+| `POST /api/sourcing/skus/{skuCode}/confirm` | T3。仅采购。人工确认某个已绑定货源（body `offerId`），写 `SOURCE_CONFIRMED` 审计，不创建采购单或修改库存/财务 |
+| `POST /api/sourcing/skus/{skuCode}/offers/{offerId}/bind` | T3。仅采购。为内部 SKU 绑定真实 1688 货源，写 `OFFER_BOUND_TO_SKU` 审计；重复绑定 409 |
+| `POST /api/sourcing/skus/from-offer` | T3。仅采购。从真实 1688 货源创建新的内部 SKU 并绑定主货源（body `offerId`、可选 `name`/`category`），保留来源字段并写 `INTERNAL_SKU_CREATED_FROM_OFFER` 审计 |
 | `GET /api/store/overview` | T4。模拟店铺只读概览：主推商品与真实主图、可卖库存（全仓 SELLABLE）、断货状态/天数、最近 7 个完整日模拟销量、恢复事件 |
 | `GET /api/replenishment/suggestions` | T4。监控中内部 SKU（当前仅 SKU-0001）的补货建议列表、公式输入/展开、覆盖与来源说明 |
 | `GET /api/replenishment/suggestions/{skuCode}` | T4。单个内部 SKU 的补货建议；未监控 SKU 返回 409 |
@@ -198,6 +221,8 @@ npm run dev:frontend    # http://localhost:5173
 | 405 | `METHOD_NOT_ALLOWED` | `METHOD_NOT_ALLOWED` | 可写角色对只读端点使用不支持的方法 |
 | 422 | `INVALID_PARAMETER` | `INPUT` | 分页越界、非数字参数、未知分类/来源、超长关键词 |
 | 422 | `INVALID_REPLENISHMENT_QUANTITY` / `REASON_REQUIRED` / `INVALID_REQUEST_BODY` | `INPUT` | T4 覆盖补货数量非正整数、原因为空/缺失或请求体损坏 |
+| 422 | `INVALID_RECOMMENDATION_WEIGHTS` / `INVALID_OFFER_ID` / `INVALID_SKU_NAME` / `INVALID_SKU_CATEGORY` | `INPUT` | T3 权重不在 0–100 或总和为 0、offerId 缺失/非字符串/空/超长、SKU 名称或分类非法 |
+| 409 | `DUPLICATE_BINDING` / `OFFER_NOT_BOUND_TO_SKU` / `SOURCE_ALREADY_CONFIRMED` / `OFFER_ALREADY_HAS_INTERNAL_SKU` / `OFFER_INACTIVE_FOR_NEW_PURCHASE`（T3） | `BUSINESS_STATE` | T3 重复绑定、确认未绑定货源、重复确认同一货源、从同一货源重复建档、货源不可用于新采购 |
 | 422 | `IMAGE_REQUIRED` / `EMPTY_IMAGE` / `INVALID_IMAGE` / `UNSUPPORTED_IMAGE_FORMAT` / `IMAGE_TOO_LARGE` / `INVALID_UPLOAD` | `INPUT` | T2 上传缺失/为空、损坏/非图片、非 JPEG/PNG/WebP、超过 10MB 或声明尺寸过大、非 multipart 等；均不返回候选 |
 | 409 | `REPLENISHMENT_NOT_MONITORED`（T4） | `BUSINESS_STATE` | 已知内部 SKU 不在当前补货告警范围；后续流程继续使用同一契约 |
 | 503 | `AI_MODEL_UNAVAILABLE` / `AI_MODEL_INTEGRITY_FAILED` / `AI_INDEX_BUILD_FAILED` / `AI_INFERENCE_FAILED` / `AI_BUSY` | `UNAVAILABLE` | T2 模型缺失/加载失败、文件校验失败、索引/推理失败或并发繁忙；不返回假候选 |
@@ -233,11 +258,14 @@ npm test
   （建议 100/公式输入/权限与输入/状态错误/覆盖审计/不生成采购单）、`ReplenishmentClockApiTest`（固定演示日期下最近 7 个完整日窗口）。
 - T2 新增 `AiImageSearchApiTest`（HTTP 契约、Top-5/证据/pHash、未可靠匹配、角色/审计/无业务写入、422 上传防护）、
   `AiModelMissingApiTest` 与 `AiModelIntegrityApiTest`（真实 provider 的缺失/校验失败 503）；业务测试使用测试 profile 的确定性 AI 替身。
+- T3 新增 `SupplierComparisonApiTest`（独立内存库，避免写入影响共享测试数据）：四个真实货源比较/来源证据/缺失值“未提供”/内部模拟指标/定制证据/权重与推荐理由、权重请求覆盖与非法输入、老板/店铺/仓库/财务越权审计、人工确认与自由改选/重复确认、多货源绑定与重复绑定、从货源创建内部 SKU/来源字段保留/重复建档/非法名称分类；全部通过公开 HTTP 接口断言，不 mock 领域服务、不直接查库。另验证 `/api/me` 的 T3 权限；`SourcingWeightConfigApiTest` 用独立配置验证服务端默认权重（交期 100、其余 0）驱动排序；`/sourcing` SPA 深链回退由浏览器测试验证。
 - 浏览器测试：`frontend/e2e/catalog.spec.ts`（T1 目录概览与来源证据、五角色切换与刷新持久化、SKU/货源详情、
   关键词/分类/来源筛选与分页、缺失图片明确标识、1366×768 与 1920×1080 无横向溢出）与
-  `frontend/e2e/store-replenishment.spec.ts`（T4 店铺断货、补货建议 100 与公式、覆盖/空原因/非法数量、审计可见、
+   `frontend/e2e/store-replenishment.spec.ts`（T4 店铺断货、补货建议 100 与公式、覆盖/空原因/非法数量、审计可见、
   非采购禁用说明与 1920 宽屏）与 `frontend/e2e/image-search.spec.ts`（T2 采购上传与识别状态、Top-5 候选与证据、未可靠匹配、
-  角色边界与结果清空、非法/过大图片错误提示、1920×1080 无横向溢出）。
+  角色边界与结果清空、非法/过大图片错误提示、1920×1080 无横向溢出）与 `frontend/e2e/sourcing.spec.ts`（T3 四货源比较、
+  缺失值“未提供”、内部模拟/定制证据/AI 推荐理由、采购数量与权重配置、人工确认与自由改选、多货源绑定与重复错误、
+  未可靠匹配时从 T2 候选人工创建内部 SKU 并保留来源字段、目录入口、审计可见与 1920×1080 无横向溢出）。
 - Playwright 配置 `frontend/playwright.config.ts`：自动启动已打包的 jar（`--spring.profiles.active=e2e`，内存 H2，端口 18080）。
   默认使用本机 Chrome；如只有 Edge，可设 `PLAYWRIGHT_CHANNEL=msedge`，或安装 Playwright Chromium 后设 `PLAYWRIGHT_CHANNEL=chromium`。
 - 后端测试与浏览器测试使用同一套迁移与种子；浏览器测试通过界面点击、角色切换与可见文字走通，不用 API 替代用户点击。
@@ -268,9 +296,12 @@ node scripts/ai-quality-eval.mjs --base-url http://127.0.0.1:18090 --server-pid 
 ## 已知限制与非目标
 
 - `1043822428588` 的真实商品图源 CDN 404，无法缓存；这是唯一缺失图片，界面与接口均明确标注，未使用替代图。
-- 本分支已包含 T4 店铺断货与补货建议与 T2 本地 AI 以图找货；不包含创建采购单、模拟下单/拉取/预付款、发货、实收、验收、上架、
+- 本分支已包含 T1 目录、T2 本地 AI 以图找货、T3 供应商比较/货源确认/建档与 T4 店铺断货与补货建议；不包含创建采购单、模拟下单/拉取/预付款、发货、实收、验收、上架、
   差异、退款到账、快照刷新、老板总览与统一时间线、最终一键打包与离线分发；这些由后续 ticket 交付。
-- T2 只交付本地 AI 以图找货；候选只能人工确认，确认/绑定/建档动作留给 T3，本仓库没有自动确认接口。
+- T2 只交付本地 AI 以图找货；候选只能人工确认。T3 提供人工确认/绑定/建档接口与页面，但仍没有自动确认、自动选源或 AI 直接建档接口。
+- T3 的推荐排序是确定性规则（不是在线训练模型），交期与历史合格率为内部模拟演示数据，不代表真实供应商履约表现；权重默认值来自服务端配置，请求级覆盖不持久化。
+- T3 从货源创建内部 SKU 时允许真实货源已存在于历史种子 SKU 的其他绑定中（多对多绑定）；为防止误重复建档，同一货源经 T3 建档一次后再次创建返回 409；历史种子 SKU 未回填 `created_from_offer_id`。新建 SKU 默认分类为“待分类”，采购可在建档时填写名称与分类，T3 不提供后续改名接口。
+- T3 仅验证真实标题是否明确包含“定制”字样；未出现时显示“未证实”，不推断其他定制能力，也不代表该供应商不能定制。
 - T2 真实模型阈值 `0.90` 只在主杯子 + 4 个相近杯子困难负例 + 1 个分布外噪声探针上校准；服装、灯具、饰品等其他品类的阈值需在真实样本上重新评估。
 - T2 模型权重不在仓库；Chinese-CLIP 上游代码为 MIT，但 HF 权重卡与 Xenova 转换卡未显式声明权重许可证，对外分发前需与上游确认。
   ONNX Runtime 固定 `1.20.0`（1.21–1.32 在本机原生初始化失败/崩溃，升级前须在目标机做最小 smoke test）。DINOv2 回退已探路验证但 T2 未启用。
