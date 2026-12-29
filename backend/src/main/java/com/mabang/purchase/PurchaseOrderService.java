@@ -58,6 +58,8 @@ import com.mabang.warehouse.WarehouseAcceptanceRepository;
 import com.mabang.warehouse.WarehouseAcceptanceRepository.AcceptanceQuantityRow;
 import com.mabang.warehouse.WarehouseAcceptanceRepository.DiscrepancyRow;
 import com.mabang.warehouse.WarehouseAcceptanceViews;
+import com.mabang.warehouse.WarehouseListingRepository;
+import com.mabang.warehouse.WarehouseListingRepository.ListingQuantityRow;
 import com.mabang.warehouse.WarehouseReceiptDtos.DiscrepancyItemView;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -157,6 +159,7 @@ public class PurchaseOrderService {
     private final ReplenishmentService replenishmentService;
     private final WarehouseReceiptRepository warehouseReceiptRepository;
     private final WarehouseAcceptanceRepository warehouseAcceptanceRepository;
+    private final WarehouseListingRepository warehouseListingRepository;
     private final AuditService auditService;
     private final DemoClock clock;
     private final ObjectMapper objectMapper;
@@ -166,6 +169,7 @@ public class PurchaseOrderService {
                                 SourcingRepository sourcingRepository, ReplenishmentService replenishmentService,
                                 WarehouseReceiptRepository warehouseReceiptRepository,
                                 WarehouseAcceptanceRepository warehouseAcceptanceRepository,
+                                WarehouseListingRepository warehouseListingRepository,
                                 AuditService auditService, DemoClock clock, ObjectMapper objectMapper,
                                 PlatformTransactionManager transactionManager) {
         this.repository = repository;
@@ -174,6 +178,7 @@ public class PurchaseOrderService {
         this.replenishmentService = replenishmentService;
         this.warehouseReceiptRepository = warehouseReceiptRepository;
         this.warehouseAcceptanceRepository = warehouseAcceptanceRepository;
+        this.warehouseListingRepository = warehouseListingRepository;
         this.auditService = auditService;
         this.clock = clock;
         this.objectMapper = objectMapper;
@@ -1695,13 +1700,18 @@ public class PurchaseOrderService {
                     "只按验收合格量确认已验收成本；残次品、未验收与未发数量不计入成本。"));
         }
         int receivedNotAccepted = Math.max(0, receivedQuantity - acceptedQualified - defective);
+        int listedSellable = warehouseListingRepository.listedQuantityByOrder(order.purchaseOrderId());
+        int pendingListing = Math.max(0, acceptedQualified - listedSellable);
         boolean orderPaid = platformOrder != null && PLATFORM_ORDER_STATUS_PAID.equals(platformOrder.status());
         Map<String, String> notes = new LinkedHashMap<>();
         notes.put("prepayment", "财务只读视图：预付款在订单拉取时生成且只生成一笔，金额等于平台订单整单金额，平台已付数量等于整单数量；"
                 + "预付款为系统内的模拟平台动作，不代表真实付款，也不代表货物已验收或可卖。");
         notes.put("scope", "T9 起在预付款基础上展示由验收事实派生的已验收成本及合格/残次数量；"
+                + "T10 起展示由上架事实派生的已上架可卖与待上架数量；"
                 + "T11 起展示由已处理为「退款、不补发」的差异事实派生的供应商待退与明细；"
-                + "本票不确认退款到账，退款到账与采购单关闭由 T12 交付。");
+                + "本视图不确认退款到账，退款到账与采购单关闭由 T12 交付。");
+        notes.put("listing", "已上架可卖来自仓库上下文内的上架记录，待上架 = 验收合格 - 已上架可卖；"
+                + "上架只在同一仓库把验收合格待上架转为可卖库存，不改变已验收成本、预付款或残次品数量。");
         notes.put("acceptedCost", "已验收成本只按验收合格数量 × 采购行冻结单价确认，使用十进制两位小数；"
                 + "残次品、未验收与未发数量不计入成本；仓库实收本身不形成已验收成本。预付款是整单已付，"
                 + "不因验收数量变化而改变。");
@@ -1724,7 +1734,8 @@ public class PurchaseOrderService {
                 receivedNotAccepted,
                 acceptedQualified,
                 defective,
-                acceptedQualified,
+                pendingListing,
+                listedSellable,
                 acceptedCostLines,
                 formatMoney(supplierPendingRefund),
                 supplierPendingRefundQuantity,
@@ -1789,6 +1800,14 @@ public class PurchaseOrderService {
             acceptedQualifiedQuantity += acceptance.acceptedQualifiedQuantity();
             defectiveQuantity += acceptance.defectiveQuantity();
         }
+        List<ListingQuantityRow> listingRows = warehouseListingRepository
+                .findListingQuantitiesByOrder(order.purchaseOrderId());
+        Map<Long, Integer> listedByLine = new LinkedHashMap<>();
+        int listedSellableQuantity = 0;
+        for (ListingQuantityRow listing : listingRows) {
+            listedByLine.merge(listing.lineId(), listing.listedQuantity(), Integer::sum);
+            listedSellableQuantity += listing.listedQuantity();
+        }
         Map<Long, LineRow> lineById = new LinkedHashMap<>();
         for (LineRow line : lines) {
             lineById.put(line.lineId(), line);
@@ -1830,7 +1849,8 @@ public class PurchaseOrderService {
                         receivedByLine.getOrDefault(line.lineId(), 0), receivedByBatch,
                         acceptedQualifiedByLine.getOrDefault(line.lineId(), 0),
                         defectiveByLine.getOrDefault(line.lineId(), 0),
-                        acceptedQualifiedByBatch, defectiveByBatch))
+                        acceptedQualifiedByBatch, defectiveByBatch,
+                        listedByLine.getOrDefault(line.lineId(), 0)))
                 .toList();
         List<ShipmentBatchView> batchViews = shipmentBatches.stream()
                 .map(batch -> {
@@ -1851,7 +1871,8 @@ public class PurchaseOrderService {
                 + "平台已付量仅在完成订单拉取（模拟平台订单视为已支付）后等于下单数量，未拉取为 0；供应商声明发货量与在途来自模拟发货批次（T7），"
                 + "未发余量 = 下单数量 - 已声明发货量 - 已取消未发数量；在途 = 供应商声明发货量 - 仓库实收量；"
                 + "仓库实收量来自仓库按上下文确认的实收记录（T8）；未验收数量 = 仓库实收量 - 验收合格量 - 残次品量；"
-                + "验收合格与残次来自仓库验收记录（T9），验收合格进入待上架库存桶（上架可卖由 T10 写入，当前为 0），"
+                + "验收合格与残次来自仓库验收记录（T9），验收合格进入待上架库存桶；上架（T10）在仓库上下文内"
+                + "把验收合格待上架转为同仓可卖库存，待上架 = 验收合格 - 已上架可卖，上架可卖来自上架事实；"
                 + "残次进入残次品库存桶并自动生成待处理到货破损差异；已取消未发来自已处理为「退款、不补发」的 SHORT 差异"
                 + "（待处理 SHORT 不计入），已结算为 0（T12 交付）。"
                 + "已验收成本只按验收合格量 × 采购行冻结单价确认，不计入残次或未验收数量。");
@@ -1861,8 +1882,9 @@ public class PurchaseOrderService {
                 + "未完成订单拉取不可视为已支付，不可发货或收货；只有完成拉取的采购单才允许后续发货：由采购在明确标注「模拟」的操作区创建模拟供应商发货批次（T7），"
                 + "只产生供应商声明发货与在途，不代表仓库实收；仓库实收（T8）由仓库在所选仓库上下文内按批次确认，只记录已实收未验收；"
                 + "验收（T9）由仓库在实收未验收数量内分批录入合格量与残次品量，合格进入待上架库存桶、残次进入残次品库存桶并自动生成待处理破损差异，"
-                + "不写可卖库存、不触发店铺恢复、不改变预付款；差异由采购创建未发（SHORT）或处理为退款、不补发（T11），"
-                + "上架由 T10 交付，退款到账与采购单关闭由 T12 交付。");
+                + "验收不写可卖库存、不触发店铺恢复、不改变预付款；上架（T10）由仓库在当前仓库上下文内分批把验收合格待上架转为同仓可卖库存，"
+                + "首次使主推 SKU 全仓可卖库存由 0 变正时写入一条店铺库存恢复事件，上架不改变残次品、已验收成本或预付款；"
+                + "差异由采购创建未发（SHORT）或处理为退款、不补发（T11），退款到账与采购单关闭由 T12 交付。");
         notes.put("simulatedPlatform", "1688 平台订单与预付款均为系统内的模拟平台动作，不代表真实交易、真实付款或真实物流；"
                 + "订单拉取仅将模拟平台订单视为已支付并只生成一笔预付款，金额等于整单总额。");
         notes.put("shipment", "模拟供应商分批发货（T7）：仅采购可创建发货批次；每批属于一个采购行并指定一个已分配给该行的目的仓库，"
@@ -1877,8 +1899,12 @@ public class PurchaseOrderService {
         notes.put("acceptance", "仓库验收（T9）：仅仓库角色可在当前仓库上下文内对发往本仓的批次分批验收；"
                 + "每次验收合格量与残次品量之和不得超过该批次未验收的实收量。验收合格进入对应仓库验收合格待上架库存桶，"
                 + "残次进入对应仓库残次品库存桶并自动生成一条待处理到货破损差异（数量 = 本次残次品量）；"
-                + "不写可卖库存、不触发店铺恢复、不改变预付款。差异处理为退款、不补发由 T11 交付，上架由 T10 交付，"
-                + "退款到账与关闭由 T12 交付。");
+                + "验收不写可卖库存、不触发店铺恢复、不改变预付款。上架由仓库在当前仓库上下文内完成，"
+                + "差异处理为退款、不补发由 T11 交付，退款到账与关闭由 T12 交付。");
+        notes.put("listing", "仓库上架（T10）：仅仓库角色可在当前仓库上下文内，把本仓验收合格且未上架的数量分批上架；"
+                + "上架只在同一仓库把 PENDING_LISTING 转为 SELLABLE，未验收、残次品、跨仓与超过待上架数量的请求被 409 拒绝。"
+                + "本单已上架可卖 " + listedSellableQuantity + " 个，待上架 " + Math.max(0, acceptedQualifiedQuantity
+                - listedSellableQuantity) + " 个；上架不改变残次品、已验收成本或预付款，店铺只读展示不占用、不扣减库存。");
         notes.put("discrepancy", "差异事项只有未发（SHORT）与到货破损（DAMAGED）两类；采购只能对未发余量创建 SHORT，"
                 + "DAMAGED 由验收残次自动生成。两类差异都只能由采购处理为「退款、不补发」：SHORT 确认后对应数量记为已取消未发，"
                 + "DAMAGED 确认后数量仍保留在残次品库存桶；金额 = 差异数量 × 采购行冻结单价，确认后不能撤回或重复处理；"
@@ -1918,6 +1944,9 @@ public class PurchaseOrderService {
                 discrepancyRows.stream()
                         .map(WarehouseAcceptanceViews::toDiscrepancyView)
                         .toList(),
+                warehouseListingRepository.findListingsByOrder(order.purchaseOrderId()).stream()
+                        .map(WarehouseAcceptanceViews::toListingView)
+                        .toList(),
                 pendingDiscrepancyCount,
                 formatMoney(supplierPendingRefund),
                 supplierPendingRefundQuantity,
@@ -1925,7 +1954,7 @@ public class PurchaseOrderService {
                 supplierPendingRefundNote,
                 lineViews,
                 quantityChain(order.totalQuantity(), platformOrder, declaredShipped, receivedQuantity,
-                        acceptedQualifiedQuantity, defectiveQuantity, cancelledUnshipped),
+                        acceptedQualifiedQuantity, defectiveQuantity, cancelledUnshipped, listedSellableQuantity),
                 DataSourceKinds.legend(),
                 notes);
     }
@@ -1940,6 +1969,7 @@ public class PurchaseOrderService {
         int acceptedQualifiedQuantity = warehouseAcceptanceRepository
                 .acceptedQualifiedByOrder(order.purchaseOrderId());
         int defectiveQuantity = warehouseAcceptanceRepository.defectiveByOrder(order.purchaseOrderId());
+        int listedSellableQuantity = warehouseListingRepository.listedQuantityByOrder(order.purchaseOrderId());
         List<DiscrepancyRow> discrepancyRows = warehouseAcceptanceRepository
                 .findDiscrepancyItemsByOrder(order.purchaseOrderId());
         int pendingDiscrepancyCount = pendingDiscrepancyCount(discrepancyRows);
@@ -1956,7 +1986,7 @@ public class PurchaseOrderService {
                 order.totalQuantity(),
                 order.lineCount(),
                 quantityChain(order.totalQuantity(), platformOrder, declaredShipped, receivedQuantity,
-                        acceptedQualifiedQuantity, defectiveQuantity, cancelledUnshipped),
+                        acceptedQualifiedQuantity, defectiveQuantity, cancelledUnshipped, listedSellableQuantity),
                 platformOrderView(platformOrder),
                 prepaymentView(prepayment, platformOrder),
                 skuCodes,
@@ -1972,7 +2002,8 @@ public class PurchaseOrderService {
                                              Map<String, Integer> receivedByBatch,
                                              int acceptedQualifiedQuantity, int defectiveQuantity,
                                              Map<String, Integer> acceptedQualifiedByBatch,
-                                             Map<String, Integer> defectiveByBatch) {
+                                             Map<String, Integer> defectiveByBatch,
+                                             int listedSellableQuantity) {
         Map<String, Integer> declaredByWarehouse = new LinkedHashMap<>();
         for (ShipmentBatchRow batch : lineBatches) {
             declaredByWarehouse.merge(batch.warehouseId(), batch.supplierDeclaredQuantity(), Integer::sum);
@@ -2028,6 +2059,7 @@ public class PurchaseOrderService {
         int lineReceivableRemaining = Math.max(0,
                 line.orderedQuantity() - receivedQuantity - cancelledUnshipped);
         int receivedNotAccepted = Math.max(0, receivedQuantity - acceptedQualifiedQuantity - defectiveQuantity);
+        int pendingListingQuantity = Math.max(0, acceptedQualifiedQuantity - listedSellableQuantity);
         notes.put("quantityChain", "本行独立数量口径：下单量 " + line.orderedQuantity() + "，平台已付量 "
                 + platformPaidQuantity + "（" + (orderPaid ? "订单已拉取，平台订单视为已支付（模拟）"
                 : platformOrder != null ? "模拟下单后尚未拉取订单" : "尚未模拟下单") + "），供应商声明发货量 "
@@ -2037,8 +2069,9 @@ public class PurchaseOrderService {
                 + "）；仓库实收量 " + receivedQuantity + "，未验收 " + receivedNotAccepted
                 + "（实收 - 验收合格 - 残次），采购行可收余量 " + lineReceivableRemaining
                 + "；验收合格 " + acceptedQualifiedQuantity + "、残次 " + defectiveQuantity
-                + "（来自仓库验收记录），待上架 " + acceptedQualifiedQuantity
-                + "（T9 尚未上架，上架由 T10 交付），上架可卖为 0（T10 尚未上架），已取消未发 " + cancelledUnshipped
+                + "（来自仓库验收记录），待上架 " + pendingListingQuantity
+                + "（验收合格 - 已上架可卖），上架可卖 " + listedSellableQuantity
+                + "（仓库上下文内上架事实），已取消未发 " + cancelledUnshipped
                 + "（来自已处理为退款、不补发的 SHORT 差异），已结算为 0（T12 交付）；"
                 + "本行已验收成本 = 验收合格 " + acceptedQualifiedQuantity + " × ¥"
                 + formatMoney(line.unitPrice()) + " = ¥" + formatMoney(lineCost(line, acceptedQualifiedQuantity))
@@ -2083,7 +2116,7 @@ public class PurchaseOrderService {
                                 defectiveByBatch.getOrDefault(batch.shipmentBatchId(), 0)))
                         .toList(),
                 quantityChain(line.orderedQuantity(), platformOrder, declaredShipped, receivedQuantity,
-                        acceptedQualifiedQuantity, defectiveQuantity, cancelledUnshipped),
+                        acceptedQualifiedQuantity, defectiveQuantity, cancelledUnshipped, listedSellableQuantity),
                 notes);
     }
 
@@ -2472,16 +2505,15 @@ public class PurchaseOrderService {
     private QuantityChainView quantityChain(int orderedQuantity, PlatformOrderRow platformOrder,
                                             int declaredShipped, int receivedQuantity,
                                             int acceptedQualifiedQuantity, int defectiveQuantity,
-                                            int cancelledUnshipped) {
+                                            int cancelledUnshipped, int listedSellableQuantity) {
         boolean orderPaid = platformOrder != null
                 && PLATFORM_ORDER_STATUS_PAID.equals(platformOrder.status());
         int platformPaidQuantity = orderPaid ? orderedQuantity : 0;
         int inTransitQuantity = Math.max(0, declaredShipped - receivedQuantity);
         int receivedNotAcceptedQuantity = Math.max(0, receivedQuantity - acceptedQualifiedQuantity
                 - defectiveQuantity);
-        // T9 尚无上架事实：验收合格待上架数量等于验收合格累计量；T10 上架后由上架事实扣减。
-        int pendingListingQuantity = acceptedQualifiedQuantity;
-        int listedSellableQuantity = 0;
+        // 待上架 = 验收合格累计量 - 已上架可卖（上架事实来自 T10 goods_listings）。
+        int pendingListingQuantity = Math.max(0, acceptedQualifiedQuantity - listedSellableQuantity);
         int unshippedQuantity = Math.max(0, orderedQuantity - declaredShipped - cancelledUnshipped);
         String platformNote;
         if (platformOrder == null) {
@@ -2515,8 +2547,9 @@ public class PurchaseOrderService {
                         + "（实收 - 验收合格 - 残次），验收合格 " + acceptedQualifiedQuantity + "、待上架 "
                         + pendingListingQuantity + "、残次 " + defectiveQuantity + "、上架可卖 "
                         + listedSellableQuantity + "、已结算 0。验收合格进入待上架库存桶，残次进入残次品库存桶"
-                        + "并自动生成待处理破损差异；上架可卖只由 T10 上架写入，当前为 0；已取消未发只来自已处理为"
-                        + "退款、不补发的 SHORT 差异；已验收成本另由验收合格量 × "
+                        + "并自动生成待处理破损差异；上架只由仓库在当前仓库上下文把验收合格待上架转为同仓可卖库存，"
+                        + "待上架 = 验收合格 - 已上架可卖；已取消未发只来自已处理为退款、不补发的 SHORT 差异；"
+                        + "已验收成本另由验收合格量 × "
                         + "采购行冻结单价派生，残次、未验收与未发不计入成本。"
                         + "供应商声明发货与在途仅为模拟平台/物流声明；收货与验收都不增加可卖库存或改变预付款。");
     }

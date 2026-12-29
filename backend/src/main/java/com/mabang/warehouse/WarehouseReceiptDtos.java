@@ -2,13 +2,14 @@ package com.mabang.warehouse;
 
 import com.mabang.purchase.PurchaseOrderDtos.OperatorView;
 import com.mabang.purchase.PurchaseOrderDtos.PurchaseOrderDetailView;
+import com.mabang.store.StoreDtos.StoreEventView;
 
 import java.util.List;
 import java.util.Map;
 
 /**
- * T8/T9 仓库实收与验收接口响应模型：当前仓库上下文、待收/已收批次、实收记录、验收记录、
- * 待验收/待上架/残次品库存桶、差异事项与不可变库存流水。
+ * T8/T9/T10 仓库实收、验收与上架接口响应模型：当前仓库上下文、待收/已收批次、实收记录、验收记录、
+ * 上架记录、待验收/待上架/残次品库存桶、差异事项与不可变库存流水。
  * 所有数量与金额由服务端根据发货批次、实收、验收与库存事实计算；客户端不能提交结果。
  */
 public final class WarehouseReceiptDtos {
@@ -68,6 +69,8 @@ public final class WarehouseReceiptDtos {
             int defectiveQuantity,
             int acceptedQuantity,
             int pendingAcceptanceQuantity,
+            int listedSellableQuantity,
+            int pendingListingQuantity,
             String acceptanceStatus,
             String acceptanceStatusLabel,
             String receiptStatus,
@@ -80,6 +83,30 @@ public final class WarehouseReceiptDtos {
             String logisticsNote,
             String declaredAt,
             OperatorView declaredBy,
+            String dataSource,
+            String dataSourceLabel,
+            String note) {
+    }
+
+    /** T10 上架记录：把某批次已验收合格且未上架的数量在同一仓库转为可卖库存。 */
+    public record WarehouseListingView(
+            String listingId,
+            String listingNo,
+            String purchaseOrderId,
+            long lineId,
+            int lineNo,
+            String skuCode,
+            String skuName,
+            String shipmentBatchId,
+            String shipmentBatchNo,
+            String warehouseId,
+            String warehouseName,
+            int listedQuantity,
+            String status,
+            String statusLabel,
+            String listedAt,
+            OperatorView listedBy,
+            Long storeRecoveryEventId,
             String dataSource,
             String dataSourceLabel,
             String note) {
@@ -148,7 +175,7 @@ public final class WarehouseReceiptDtos {
             Long processAuditEventId) {
     }
 
-    /** 仓库 × 内部 SKU 的库存桶余额：验收合格进入 PENDING_LISTING，残次进入 DEFECTIVE；SELLABLE 只由上架（T10）写入。 */
+    /** 仓库 × 内部 SKU 的库存桶余额：验收合格进入 PENDING_LISTING，上架转为 SELLABLE，残次进入 DEFECTIVE。 */
     public record InventoryBucketView(
             String skuCode,
             String skuName,
@@ -201,10 +228,12 @@ public final class WarehouseReceiptDtos {
             String acceptedCost,
             int receiptCount,
             int acceptanceCount,
+            int listingCount,
             int pendingDiscrepancyCount,
             List<WarehouseReceiptBatchView> batches,
             List<GoodsReceiptView> receipts,
             List<WarehouseAcceptanceView> acceptances,
+            List<WarehouseListingView> listings,
             List<DiscrepancyItemView> discrepancies,
             List<InventoryBucketView> inventoryBuckets,
             List<InventoryMovementView> inventoryMovements,
@@ -227,6 +256,17 @@ public final class WarehouseReceiptDtos {
             WarehouseReceiptBatchView shipmentBatch,
             WarehouseAcceptanceView acceptance,
             DiscrepancyItemView createdDiscrepancy,
+            WarehouseReceiptWorklistView worklist,
+            long auditEventId,
+            String message) {
+    }
+
+    /** 上架结果：返回本次上架记录、店铺首次恢复事件（如有）、当前批次/工作台与最新采购单数量链。 */
+    public record WarehouseListingActionResult(
+            PurchaseOrderDetailView purchaseOrder,
+            WarehouseReceiptBatchView shipmentBatch,
+            WarehouseListingView listing,
+            StoreEventView storeRecoveryEvent,
             WarehouseReceiptWorklistView worklist,
             long auditEventId,
             String message) {
