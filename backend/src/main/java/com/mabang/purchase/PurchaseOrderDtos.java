@@ -180,6 +180,14 @@ public final class PurchaseOrderDtos {
             String message) {
     }
 
+    /** T11 差异处理结果：返回最新采购单详情、本次差异事项与审计事件。 */
+    public record DiscrepancyActionResult(
+            PurchaseOrderDetailView purchaseOrder,
+            DiscrepancyItemView discrepancy,
+            long auditEventId,
+            String message) {
+    }
+
     /** 预付款：仅订单拉取时生成一笔，金额等于平台订单（采购单）整单金额；仅模拟记录，不代表真实付款。 */
     public record PrepaymentView(
             String prepaymentId,
@@ -217,7 +225,10 @@ public final class PurchaseOrderDtos {
             String message) {
     }
 
-    /** 财务只读视图：展示预付款、平台已付数量与由验收事实派生的已验收成本/明细；供应商待退与退款到账由后续流程交付。 */
+    /**
+     * 财务只读视图：展示预付款、平台已付数量、已验收成本/明细，以及由已处理为「退款、不补发」的
+     * 差异事实派生的供应商待退与明细。本视图不确认退款到账（由 T12 交付）。
+     */
     public record FinancePurchaseOrderView(
             String purchaseOrderId,
             String supplierId,
@@ -237,6 +248,12 @@ public final class PurchaseOrderDtos {
             int pendingListingQuantity,
             int listedSellableQuantity,
             List<AcceptedCostLineView> acceptedCostLines,
+            String supplierPendingRefund,
+            int supplierPendingRefundQuantity,
+            List<SupplierRefundLineView> supplierRefundLines,
+            String supplierPendingRefundNote,
+            boolean closed,
+            String closedAt,
             String prepaymentStatus,
             String prepaymentStatusLabel,
             List<DataSourceLegendItem> dataSourceLegend,
@@ -253,6 +270,31 @@ public final class PurchaseOrderDtos {
             int acceptedQualifiedQuantity,
             String acceptedCost,
             String formula,
+            String note) {
+    }
+
+    /**
+     * 供应商待退明细：只来自已处理为「退款、不补发」的差异事项。
+     * 金额 = 差异数量 × 采购行冻结单价（服务端十进制两位小数计算，不接受客户端提交或人工调整）。
+     */
+    public record SupplierRefundLineView(
+            String discrepancyId,
+            String discrepancyType,
+            String typeLabel,
+            long lineId,
+            int lineNo,
+            String skuCode,
+            String skuName,
+            int quantity,
+            String unitPrice,
+            String currency,
+            String refundAmount,
+            String formula,
+            String processingType,
+            String processingTypeLabel,
+            String processedAt,
+            OperatorView processedBy,
+            String sourceAcceptanceId,
             String note) {
     }
 
@@ -309,6 +351,11 @@ public final class PurchaseOrderDtos {
             List<WarehouseAcceptanceView> acceptances,
             List<DiscrepancyItemView> discrepancyItems,
             List<WarehouseListingView> listings,
+            int pendingDiscrepancyCount,
+            String supplierPendingRefund,
+            int supplierPendingRefundQuantity,
+            List<SupplierRefundLineView> supplierRefundLines,
+            String supplierPendingRefundNote,
             List<PurchaseOrderLineView> lines,
             QuantityChainView quantityChain,
             List<DataSourceLegendItem> dataSourceLegend,

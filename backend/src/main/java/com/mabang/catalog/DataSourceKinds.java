@@ -26,6 +26,8 @@ public final class DataSourceKinds {
     public static final String WAREHOUSE_ACCEPTANCE_ACTION = "WAREHOUSE_ACCEPTANCE_ACTION";
     /** 仓库上架动作（T10）：仓库把验收合格待上架数量在同一仓库转为可卖库存，驱动店铺可卖与首次恢复事件。 */
     public static final String WAREHOUSE_LISTING_ACTION = "WAREHOUSE_LISTING_ACTION";
+    /** 采购差异处理动作（T11）：采购创建未发（SHORT）差异并把 SHORT/DAMAGED 处理为退款、不补发。 */
+    public static final String PURCHASER_DISCREPANCY_ACTION = "PURCHASER_DISCREPANCY_ACTION";
 
     public static final String LABEL_REAL_1688_SNAPSHOT = "真实 1688 快照";
     public static final String LABEL_INTERNAL_CATALOG = "内部目录主数据";
@@ -46,6 +48,7 @@ public final class DataSourceKinds {
             case WAREHOUSE_ACTION -> "仓库实收（未验收）";
             case WAREHOUSE_ACCEPTANCE_ACTION -> "仓库验收动作";
             case WAREHOUSE_LISTING_ACTION -> "仓库上架动作";
+            case PURCHASER_DISCREPANCY_ACTION -> "采购差异处理动作";
             default -> key;
         };
     }

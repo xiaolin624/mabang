@@ -929,6 +929,11 @@ export interface PurchaseOrderDetail {
   acceptances: WarehouseAcceptance[];
   discrepancyItems: DiscrepancyItem[];
   listings: WarehouseListing[];
+  pendingDiscrepancyCount: number;
+  supplierPendingRefund: string;
+  supplierPendingRefundQuantity: number;
+  supplierRefundLines: SupplierRefundLine[];
+  supplierPendingRefundNote: string;
   lines: PurchaseOrderLine[];
   quantityChain: PurchaseOrderQuantityChain;
   dataSourceLegend: DataSourceLegendItem[];
@@ -1068,7 +1073,37 @@ export interface PurchaseOrderShipmentActionResult {
   message: string;
 }
 
-/** 财务只读视图：当前仅展示预付款与平台已付数量。 */
+/** T11 差异处理结果：返回最新采购单详情、本次差异事项与审计事件。 */
+export interface PurchaseOrderDiscrepancyActionResult {
+  purchaseOrder: PurchaseOrderDetail;
+  discrepancy: DiscrepancyItem;
+  auditEventId: number;
+  message: string;
+}
+
+/** 供应商待退明细：只来自已处理为退款、不补发的差异；金额由服务端按数量 × 冻结单价计算。 */
+export interface SupplierRefundLine {
+  discrepancyId: string;
+  discrepancyType: string;
+  typeLabel: string;
+  lineId: number;
+  lineNo: number;
+  skuCode: string;
+  skuName: string;
+  quantity: number;
+  unitPrice: string;
+  currency: string;
+  refundAmount: string;
+  formula: string;
+  processingType: string | null;
+  processingTypeLabel: string | null;
+  processedAt: string | null;
+  processedBy: PurchaseOrderOperator | null;
+  sourceAcceptanceId: string | null;
+  note: string;
+}
+
+/** 财务只读视图：预付款、已验收成本、供应商待退与明细；本票不确认退款到账。 */
 export interface FinancePurchaseOrder {
   purchaseOrderId: string;
   supplierId: string;
@@ -1088,6 +1123,12 @@ export interface FinancePurchaseOrder {
   pendingListingQuantity: number;
   listedSellableQuantity: number;
   acceptedCostLines: PurchaseOrderAcceptedCostLine[];
+  supplierPendingRefund: string;
+  supplierPendingRefundQuantity: number;
+  supplierRefundLines: SupplierRefundLine[];
+  supplierPendingRefundNote: string;
+  closed: boolean;
+  closedAt: string | null;
   prepaymentStatus: string;
   prepaymentStatusLabel: string;
   dataSourceLegend: DataSourceLegendItem[];
@@ -1351,7 +1392,7 @@ export interface WarehouseAcceptance {
   note: string;
 }
 
-/** 差异事项：T9 只自动生成验收残次对应的待处理到货破损（DAMAGED）。 */
+/** 差异事项：未发（SHORT）由采购创建，到货破损（DAMAGED）由验收残次自动生成；只能处理为退款、不补发。 */
 export interface DiscrepancyItem {
   discrepancyId: string;
   discrepancyNo: string;
@@ -1378,6 +1419,12 @@ export interface DiscrepancyItem {
   dataSource: string;
   dataSourceLabel: string;
   note: string;
+  processingType: string | null;
+  processingTypeLabel: string | null;
+  refundAmount: string | null;
+  processedAt: string | null;
+  processedBy: PurchaseOrderOperator | null;
+  processAuditEventId: number | null;
 }
 
 /** 仓库 × 内部 SKU 的库存桶余额：验收合格进入待上架，残次进入残次品；可卖只由上架（T10）写入。 */

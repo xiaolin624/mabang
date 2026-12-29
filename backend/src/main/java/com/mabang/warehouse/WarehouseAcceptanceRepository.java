@@ -43,7 +43,10 @@ public class WarehouseAcceptanceRepository {
             String shipmentBatchNo, String warehouseId, String warehouseName, String discrepancyType,
             int quantity, BigDecimal unitPrice, String currency, String status, String sourceAcceptanceId,
             String dataSource, OffsetDateTime createdAt, String createdByOperatorId,
-            String createdByOperatorName, String createdByRoleCode, long auditEventId) {
+            String createdByOperatorName, String createdByRoleCode, long auditEventId,
+            String processingType, BigDecimal refundAmount, OffsetDateTime processedAt,
+            String processedByOperatorId, String processedByOperatorName, String processedByRoleCode,
+            Long processAuditEventId) {
     }
 
     public record InventoryBucketRow(String skuCode, String skuName, String warehouseId, String warehouseName,
@@ -226,7 +229,9 @@ public class WarehouseAcceptanceRepository {
                    b.shipment_batch_no, d.warehouse_id, w.name AS warehouse_name, d.discrepancy_type,
                    d.quantity, d.unit_price, d.currency, d.status, d.source_acceptance_id,
                    d.data_source, d.created_at, d.created_by_operator_id, d.created_by_operator_name,
-                   d.created_by_role_code, d.audit_event_id
+                   d.created_by_role_code, d.audit_event_id, d.processing_type, d.refund_amount,
+                   d.processed_at, d.processed_by_operator_id, d.processed_by_operator_name,
+                   d.processed_by_role_code, d.process_audit_event_id
             FROM discrepancy_items d
             JOIN purchase_order_lines l ON l.line_id = d.line_id
             LEFT JOIN shipment_batches b ON b.shipment_batch_id = d.shipment_batch_id
@@ -241,6 +246,54 @@ public class WarehouseAcceptanceRepository {
     public List<DiscrepancyRow> findDiscrepancyItemsByWarehouse(String warehouseId) {
         return jdbc.query(DISCREPANCY_SELECT + " WHERE d.warehouse_id = ? ORDER BY d.discrepancy_pk ASC",
                 (rs, rowNum) -> mapDiscrepancy(rs), warehouseId);
+    }
+
+    public Optional<DiscrepancyRow> findDiscrepancy(String purchaseOrderId, String discrepancyId) {
+        return jdbc.query(DISCREPANCY_SELECT
+                        + " WHERE d.purchase_order_id = ? AND d.discrepancy_id = ?",
+                (rs, rowNum) -> mapDiscrepancy(rs), purchaseOrderId, discrepancyId).stream().findFirst();
+    }
+
+    /**
+     * 已取消未发数量：只统计已处理为「退款、不补发」的 SHORT 差异；待处理（PENDING）不计入。
+     * 与 T5/T7/T8/T9 的数量链、发货上限、可收余量、在途与补货查询使用同一事实。
+     */
+    public int processedShortQuantityByLine(long lineId) {
+        Integer total = jdbc.queryForObject("""
+                        SELECT COALESCE(SUM(quantity), 0)
+                        FROM discrepancy_items
+                        WHERE line_id = ? AND discrepancy_type = 'SHORT' AND status = 'PROCESSED'
+                        """,
+                Integer.class, lineId);
+        return total == null ? 0 : total;
+    }
+
+    public int processedShortQuantityByOrder(String purchaseOrderId) {
+        Integer total = jdbc.queryForObject("""
+                        SELECT COALESCE(SUM(quantity), 0)
+                        FROM discrepancy_items
+                        WHERE purchase_order_id = ? AND discrepancy_type = 'SHORT' AND status = 'PROCESSED'
+                        """,
+                Integer.class, purchaseOrderId);
+        return total == null ? 0 : total;
+    }
+
+    /**
+     * 条件更新差异为已处理（退款、不补发）：仅 PENDING 可转换为 PROCESSED；
+     * 返回受影响行数，0 表示已被其他请求处理，调用方据此 409 且不重复形成待退或取消。
+     */
+    public int markDiscrepancyProcessed(String discrepancyId, String processingType, BigDecimal refundAmount,
+                                        OffsetDateTime processedAt, String operatorId, String operatorName,
+                                        String roleCode, long processAuditEventId) {
+        return jdbc.update("""
+                        UPDATE discrepancy_items
+                        SET status = 'PROCESSED', processing_type = ?, refund_amount = ?, processed_at = ?,
+                            processed_by_operator_id = ?, processed_by_operator_name = ?,
+                            processed_by_role_code = ?, process_audit_event_id = ?
+                        WHERE discrepancy_id = ? AND status = 'PENDING'
+                        """,
+                processingType, refundAmount, processedAt, operatorId, operatorName, roleCode,
+                processAuditEventId, discrepancyId);
     }
 
     /**
@@ -471,6 +524,13 @@ public class WarehouseAcceptanceRepository {
                 rs.getString("created_by_operator_id"),
                 rs.getString("created_by_operator_name"),
                 rs.getString("created_by_role_code"),
-                rs.getLong("audit_event_id"));
+                rs.getLong("audit_event_id"),
+                rs.getString("processing_type"),
+                rs.getBigDecimal("refund_amount"),
+                rs.getObject("processed_at", OffsetDateTime.class),
+                rs.getString("processed_by_operator_id"),
+                rs.getString("processed_by_operator_name"),
+                rs.getString("processed_by_role_code"),
+                rs.getObject("process_audit_event_id") == null ? null : rs.getLong("process_audit_event_id"));
     }
 }

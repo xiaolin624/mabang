@@ -323,7 +323,7 @@ public class WarehouseAcceptanceService {
             String discrepancySummary = "验收残次自动生成待处理到货破损差异 " + damagedDiscrepancyId + "：采购单 "
                     + batch.purchaseOrderId() + "，批次 " + batch.shipmentBatchId() + "，" + batch.warehouseName()
                     + "，数量 " + request.defectiveQuantity() + " 个，来源验收 " + acceptanceId
-                    + "；仅创建待处理记录，不退款、不取消、不补发（差异处理由 T11 交付）。";
+                    + "；仅创建待处理记录，不退款、不取消、不补发；待采购在采购单详情处理为「退款、不补发」（T11）。";
             long discrepancyAuditEventId = auditService.record(context, ACTION_DAMAGED_DISCREPANCY_CREATED,
                     "DISCREPANCY_ITEM", damagedDiscrepancyId, discrepancySummary, discrepancyDetails,
                     DataSourceKinds.WAREHOUSE_ACCEPTANCE_ACTION);
@@ -351,7 +351,14 @@ public class WarehouseAcceptanceService {
                     context.operator().id(),
                     context.operator().name(),
                     context.role().name(),
-                    discrepancyAuditEventId);
+                    discrepancyAuditEventId,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null);
             acceptanceRepository.insertDiscrepancy(discrepancyRow);
         }
 
@@ -384,7 +391,7 @@ public class WarehouseAcceptanceService {
                 + WarehouseAcceptanceViews.formatMoney(unitPrice) + " 增加 ¥"
                 + WarehouseAcceptanceViews.formatMoney(acceptedCostDelta)
                 + "；不写可卖库存、不触发店铺恢复、不改变预付款；上架由仓库在本仓按待上架数量另行完成，"
-                + "差异处理由 T11 交付。";
+                + "差异由采购在采购单详情处理为「退款、不补发」（T11），退款到账由 T12 交付。";
         return new WarehouseAcceptanceActionResult(purchaseOrder, batchView, acceptanceView, createdDiscrepancy,
                 worklist, auditEventId, message);
     }
