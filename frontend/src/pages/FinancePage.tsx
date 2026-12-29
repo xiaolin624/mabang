@@ -7,19 +7,23 @@ import {
   LockOutlined,
   ReloadOutlined,
 } from '@ant-design/icons';
-import { apiGet, asApiError, type ApiRequestError } from '../api/client';
-import type { FinancePurchaseOrder, Page } from '../api/types';
+import { apiGet, apiPost, asApiError, type ApiRequestError } from '../api/client';
+import type {
+  FinancePurchaseOrder,
+  Page,
+  RefundArrivalActionResult,
+} from '../api/types';
 import { DataSourceTag } from '../components/DataSourceTag';
 import { ErrorBlock, LoadingBlock } from '../components/PageStates';
 import { useOperator } from '../context/OperatorContext';
 import { formatDateTime } from '../utils/format';
 
 /**
- * T6 财务对账（预付款只读视图）：展示订单拉取后生成的模拟预付款与平台已付数量。
- * 财务可读取预付款及金额，但不能执行模拟下单或订单拉取；本页没有任何写操作。
- * T9 起展示由验收事实派生的已验收成本（只按验收合格量 × 采购行冻结单价）、验收合格/残次/待上架数量与成本明细；
+ * T6 财务对账视图：展示订单拉取后生成的模拟预付款与平台已付数量。
+ * T9 起展示由验收事实派生的已验收成本、验收合格/残次/待上架数量与成本明细；
  * T11 起展示由已处理为「退款、不补发」的差异事实派生的供应商待退金额与明细（未发 SHORT、到货破损 DAMAGED）；
- * 本票不确认退款到账，也不关闭采购单（由 T12 交付），因此本页仍无任何写操作。
+ * T12 起财务可在此确认退款到账（仅 FINANCE 可写，其他角色 403），显示待退/到账状态与幂等提示，
+ * 并展示采购单关闭条件与关闭状态。确认本身只结清待退，其他关闭条件不满足时采购单保持打开。
  */
 export default function FinancePage() {
   const { me, operatorId } = useOperator();
@@ -28,6 +32,9 @@ export default function FinancePage() {
   const [page, setPage] = useState(1);
   const [size, setSize] = useState(10);
   const [reloadTick, setReloadTick] = useState(0);
+  const [actionBusy, setActionBusy] = useState<string | null>(null);
+  const [actionMessage, setActionMessage] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<ApiRequestError | null>(null);
 
   useEffect(() => {
     if (!operatorId) {
@@ -50,6 +57,39 @@ export default function FinancePage() {
       cancelled = true;
     };
   }, [operatorId, page, size, reloadTick]);
+
+  async function confirmRefundArrival(item: FinancePurchaseOrder) {
+    if (!operatorId || actionBusy) {
+      return;
+    }
+    setActionBusy(item.purchaseOrderId);
+    setActionError(null);
+    setActionMessage(null);
+    try {
+      const result = await apiPost<RefundArrivalActionResult>(
+        `/api/finance/purchase-orders/${encodeURIComponent(item.purchaseOrderId)}/refund-arrival`,
+        operatorId,
+        {},
+      );
+      setData((current) => (current
+        ? {
+          ...current,
+          items: current.items.map((existing) => (
+            existing.purchaseOrderId === item.purchaseOrderId ? result.finance : existing
+          )),
+        }
+        : current));
+      setActionMessage(
+        result.idempotent
+          ? `幂等确认：${result.message}`
+          : result.message,
+      );
+    } catch (requestError: unknown) {
+      setActionError(asApiError(requestError));
+    } finally {
+      setActionBusy(null);
+    }
+  }
 
   const columns: ColumnsType<FinancePurchaseOrder> = [
     {
@@ -91,14 +131,22 @@ export default function FinancePage() {
       ),
     },
     {
-      title: '阶段',
+      title: '阶段 / 关闭状态',
       key: 'stage',
-      width: 130,
+      width: 150,
       render: (_, item) => (
         <div className="stack-cell">
           <span className="pill pill-amber">{item.stage.label}</span>
           <span className="mini-note mono">{item.stage.code}</span>
-          <span className="mini-note">{item.closed ? '采购单已关闭' : '采购单未关闭'}</span>
+          <span className="mini-note">
+            {item.closed ? '采购单已关闭' : '采购单未关闭'}
+          </span>
+          {item.closed && item.closedAt && (
+            <span className="mini-note">
+              关闭时间 {formatDateTime(item.closedAt)}
+              {item.closedBy ? ` · ${item.closedBy.operatorName}（${item.closedBy.roleLabel}）` : ''}
+            </span>
+          )}
         </div>
       ),
     },
@@ -199,7 +247,7 @@ export default function FinancePage() {
     {
       title: '供应商待退（退款、不补发）',
       key: 'supplierPendingRefund',
-      width: 300,
+      width: 320,
       render: (_, item) => (
         <div className="stack-cell">
           <strong className="mono po-price" aria-label={`供应商待退 ${item.supplierPendingRefund}`}>
@@ -218,9 +266,93 @@ export default function FinancePage() {
               </span>
             ))
           )}
-          <span className="mini-note">
-            尚未确认退款到账（T12 交付）；采购单仍未关闭，本页无确认到账动作。
+          <span className="mini-note" aria-label="供应商待退口径说明">
+            {item.supplierPendingRefundNote}
           </span>
+        </div>
+      ),
+    },
+    {
+      title: '退款到账',
+      key: 'refundArrival',
+      width: 330,
+      render: (_, item) => {
+        const isFinance = me?.role === 'FINANCE';
+        const reasons = [
+          ...(isFinance ? [] : [`仅财务可确认退款到账；当前角色「${me?.roleLabel ?? '—'}」无权操作。`]),
+          ...(item.refundConfirmationBlockedReasons ?? []),
+        ];
+        const disabled = !isFinance || !item.canConfirmRefundArrival || actionBusy !== null;
+        return (
+          <div className="stack-cell" aria-label={`退款到账 ${item.purchaseOrderId}`}>
+            <span className={item.refundStatus === 'ARRIVED' ? 'pill pill-ok' : 'pill pill-amber'}>
+              {item.refundStatusLabel}
+            </span>
+            <span className="mini-note mono">{item.refundStatus}</span>
+            <span className="mini-note">
+              已到账 <strong>¥{item.refundArrivedAmount}</strong>（{item.refundArrivedQuantity} 个）· 待退余额{' '}
+              <strong>¥{item.supplierRefundOutstandingAmount}</strong>
+            </span>
+            {item.refundArrival ? (
+              <>
+                <span className="mini-note">
+                  到账记录 <span className="mono">{item.refundArrival.refundArrivalId}</span> · ¥
+                  {item.refundArrival.amount}（{item.refundArrival.refundQuantity} 个）·{' '}
+                  {item.refundArrival.statusLabel}
+                </span>
+                <span className="mini-note">
+                  {formatDateTime(item.refundArrival.recordedAt)} · {item.refundArrival.recordedBy.operatorName}（
+                  {item.refundArrival.recordedBy.roleLabel}）
+                </span>
+                <DataSourceTag
+                  kind={item.refundArrival.dataSource}
+                  label={item.refundArrival.dataSourceLabel}
+                />
+              </>
+            ) : (
+              <span className="mini-note">尚无退款到账记录</span>
+            )}
+            <Button
+              size="small"
+              type="primary"
+              disabled={disabled}
+              loading={actionBusy === item.purchaseOrderId}
+              aria-label={`确认退款到账 ${item.purchaseOrderId}`}
+              onClick={() => void confirmRefundArrival(item)}
+            >
+              确认退款到账
+            </Button>
+            {reasons.length > 0 && (
+              <span className="mini-note" role="note" aria-label={`确认退款到账禁用原因 ${item.purchaseOrderId}`}>
+                {reasons.join(' ')}
+              </span>
+            )}
+            {item.closed && (
+              <span className="mini-note">采购单已关闭：终态，不能再确认退款到账或执行其他写入。</span>
+            )}
+          </div>
+        );
+      },
+    },
+    {
+      title: '关闭条件',
+      key: 'closeReadiness',
+      width: 320,
+      render: (_, item) => (
+        <div className="stack-cell" aria-label={`关闭条件 ${item.purchaseOrderId}`}>
+          <span className={item.closeReadiness.allSatisfied ? 'pill pill-ok' : 'pill pill-ghost'}>
+            {item.closeReadiness.allSatisfied ? '全部关闭条件已满足' : '关闭条件未全部满足'}
+          </span>
+          {(item.closeReadiness.conditions ?? []).map((condition) => (
+            <span className="mini-note" key={condition.code}>
+              {condition.satisfied ? '✓' : '✗'} {condition.label}：{condition.detail}
+            </span>
+          ))}
+          {item.closeReadiness.blockingReasons.length > 0 && (
+            <span className="mini-note" role="note" aria-label={`关闭阻塞原因 ${item.purchaseOrderId}`}>
+              保持打开：{item.closeReadiness.blockingReasons.join('；')}
+            </span>
+          )}
         </div>
       ),
     },
@@ -238,14 +370,14 @@ export default function FinancePage() {
     <div className="page">
       <div className="page-head">
         <div>
-          <div className="page-eyebrow">财务对账 · 预付款只读视图 · 模拟平台动作 · 已验收成本 · 上架可卖 · 供应商待退</div>
+          <div className="page-eyebrow">财务对账 · 预付款 · 已验收成本 · 上架可卖 · 供应商待退 · 退款到账 · 采购单关闭</div>
           <h1 className="page-title">财务对账</h1>
           <p className="page-subtitle">
-            财务可只读查看订单拉取后生成的模拟预付款与平台已付数量。模拟下单与订单拉取仅采购可执行，
-            财务不能执行模拟下单或订单拉取。已验收成本只按验收合格数量 × 采购行冻结单价确认，
-            残次品、未验收与未发数量不计入成本；预付款仍为整单已付，不因验收变化。上架可卖与待上架由仓库上架事实派生，
-            上架不改变已验收成本或预付款。供应商待退只来自已处理为「退款、不补发」的未发与到货破损差异，
-            财务可只读查看金额与明细；本票不确认退款到账。
+            财务可查看订单拉取后生成的模拟预付款与平台已付数量、只按验收合格数量 × 采购行冻结单价确认的已验收成本、
+            供应商待退与退款到账。供应商待退只来自已处理为「退款、不补发」的未发与到货破损差异；
+            存在待处理差异时不能确认退款到账。财务确认一次退款到账即结清本单当前全部待退，重复确认幂等且不新增记录；
+            确认本身不等于无条件关闭采购单：只有可收余量为 0、未发全部取消、实收全部验收、合格全部上架、
+            无待处理差异且供应商待退全部到账时才自动关闭。
           </p>
         </div>
         <div className="page-actions">
@@ -259,11 +391,35 @@ export default function FinancePage() {
         <div className="readonly-notice po-readonly-note" role="note" aria-label="财务视图只读提示">
           <LockOutlined />
           <span>
-            当前角色「{me.roleLabel}」只读查看财务预付款视图；模拟下单与订单拉取仅采购可执行
-            {me.role === 'FINANCE' ? '，财务不能执行模拟下单或订单拉取' : ''}。
-            T9 起展示已验收成本、验收合格/残次/待上架与未验收数量；
-            T11 起展示供应商待退金额及未发/到货破损明细；退款到账确认与采购单关闭由 T12 交付，本页无确认到账动作。
+            当前角色「{me.roleLabel}」只读查看财务预付款视图；模拟下单与订单拉取仅采购可执行，
+            财务不能执行模拟下单或订单拉取。
+            {me.role === 'FINANCE'
+              ? '财务可在本页确认退款到账（仅结清待退；全部关闭条件满足后采购单自动关闭）。'
+              : '只有财务可以确认退款到账，其他角色确认返回 403。'}
+            验收/上架仅仓库可执行，差异处理仅采购可执行。
+            退款到账为模拟财务记录，不代表真实银行流水；采购单关闭为终态，关闭后所有写入拒绝。
           </span>
+        </div>
+      )}
+
+      {actionMessage && (
+        <div className="po-success" role="status" aria-label="退款到账结果">
+          {actionMessage}
+        </div>
+      )}
+      {actionError && (
+        <div className="po-action-error" role="alert" aria-label="退款到账错误">
+          <strong>
+            {actionError.status === 403
+              ? '退款到账因角色无权被拒绝'
+              : actionError.status === 409
+                ? '退款到账因业务状态被拒绝'
+                : actionError.status === 422
+                  ? '退款到账因输入字段被拒绝'
+                  : '退款到账被拒绝'}
+            （{actionError.code} · HTTP {actionError.status}）
+          </strong>
+          <span>{actionError.message}</span>
         </div>
       )}
 
@@ -271,7 +427,7 @@ export default function FinancePage() {
         <div className="panel-head">
           <h2 className="panel-title">
             <AccountBookOutlined />
-            预付款列表
+            预付款与退款对账列表
             <span className="count-chip">{data?.total ?? '—'} 张采购单</span>
             <DataSourceTag kind="SIMULATED_PLATFORM_ACTION" label="模拟平台动作" />
           </h2>
@@ -283,13 +439,13 @@ export default function FinancePage() {
         {error && !data ? (
           <ErrorBlock error={error} onRetry={() => setReloadTick((tick) => tick + 1)} />
         ) : !data ? (
-          <LoadingBlock text="正在读取财务预付款视图…" />
+          <LoadingBlock text="正在读取财务预付款与退款对账视图…" />
         ) : (
           <Table<FinancePurchaseOrder>
             rowKey="purchaseOrderId"
             columns={columns}
             dataSource={data.items}
-            scroll={{ x: 1640 }}
+            scroll={{ x: 2500 }}
             pagination={{
               current: data.page,
               pageSize: size,
@@ -312,7 +468,7 @@ export default function FinancePage() {
                   <div className="empty-title">暂无预付款记录</div>
                   <div className="empty-note">
                     采购需先在采购单详情执行“模拟下单”和“订单拉取”，模拟平台订单视为已支付后才会生成一笔预付款；
-                    财务视图随后可看到预付款金额与平台已付数量。
+                    财务视图随后可看到预付款金额与平台已付数量、供应商待退与退款到账。
                   </div>
                 </div>
               ),
@@ -327,13 +483,18 @@ export default function FinancePage() {
           未拉取订单不视为已支付，不生成预付款，平台已付量为 0。
         </p>
         <p>
-          边界：预付款是系统内的模拟平台动作记录，不代表真实交易或真实付款；本页展示预付款、平台已付量、
-          已验收成本（只按验收合格量 × 采购行冻结单价，残次/未验收/未发不计入）、验收合格、待上架、残次与未验收数量；
-          供应商待退只来自已处理为「退款、不补发」的差异（未发 SHORT、到货破损 DAMAGED），金额 = 差异数量 ×
-          采购行冻结单价，由服务端计算；确认退款到账与采购单关闭由 T12 交付，本页不生成到账或已退款记录。
+          退款到账：只结清本单供应商待退，不改变已验收成本、预付款或库存；确认前必须没有任何待处理（PENDING）差异；
+          每次确认按已处理差异形成的未到账待退金额一次性入账，重复确认幂等且不新增到账记录与审计。
+          退款到账是财务确认的模拟记录，不代表真实银行流水。
         </p>
         <p>
-          角色：五个角色均可只读查看本页；模拟下单与订单拉取只能由采购执行，财务不能执行模拟下单或订单拉取。
+          采购单关闭：必须同时满足所有采购行可收余量为 0、未发余量全部取消、全部仓库实收完成验收、
+          全部验收合格量完成上架、无待处理差异、供应商待退全部退款到账；满足后由最后一个动作自动关闭，
+          关闭为终态，关闭后所有写入均返回 409。
+        </p>
+        <p>
+          角色：五个角色均可只读查看本页；模拟下单与订单拉取只能由采购执行，验收与上架只能由仓库执行，
+          差异处理只能由采购执行，确认退款到账只能由财务执行（其他角色 403）。
         </p>
       </div>
     </div>

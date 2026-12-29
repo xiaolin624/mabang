@@ -1514,7 +1514,8 @@ export default function WarehouseReceiptsPage() {
               </h2>
               <span className="panel-hint">
                 验收残次自动生成数量等于本次残次品量的到货破损差异；待处理时不退款、不取消、不补发，
-                由采购在采购单详情处理为「退款、不补发」（T11）；本页只读，上架由 T10 交付，退款到账由 T12 交付
+                 由采购在采购单详情处理为「退款、不补发」（T11）；本页只读，上架由 T10 交付，
+                 退款到账由财务确认（T12），全部关闭条件满足后采购单自动关闭
               </span>
             </div>
             {worklist.discrepancies.length === 0 ? (

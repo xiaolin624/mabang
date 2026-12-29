@@ -525,9 +525,13 @@ class WarehouseListingApiTest extends ApiTestSupport {
         assertThat(storeOverview().path("inventory").path("sellableStock").asInt()).isEqualTo(93);
         assertThat(list(storeOverview().path("recoveryEvents"))).hasSize(1);
 
-        // 再上架剩余 1 个；第三次 409 BATCH_ALREADY_LISTED，无副作用。
+        // 再上架剩余 1 个：这是全部关闭条件中的最后一项（本单无差异、无未发、无待退），采购单自动关闭；
+        // 关闭后第三次上架由 409 PURCHASE_ORDER_CLOSED 拒绝，无副作用（T12 更新原 BATCH_ALREADY_LISTED 断言）。
         ResponseEntity<String> second = list("op-warehouse", "SHIP-0003", "WH-SZ", 1);
         assertThat(second.getStatusCode()).as("分批上架第 2 批：%s", second.getBody()).isEqualTo(HttpStatus.OK);
+        assertThat(json(second).path("purchaseOrder").path("closed").asBoolean()).isTrue();
+        assertThat(json(second).path("purchaseOrder").path("stage").path("label").asText()).isEqualTo("已关闭");
+        assertThat(detail("PO-0002", "op-owner").path("closed").asBoolean()).isTrue();
         JsonNode afterSecond = worklist("op-warehouse", "WH-SZ");
         assertThat(batch(afterSecond, "SHIP-0003").path("pendingListingQuantity").asInt()).isZero();
         assertThat(bucket(afterSecond, "SKU-0007").path("sellableQuantity").asInt()).isEqualTo(initialSellable + 2);
@@ -535,8 +539,8 @@ class WarehouseListingApiTest extends ApiTestSupport {
         int auditsAfter = auditEventsByAction("WAREHOUSE_LISTING_RECORDED").size();
 
         JsonNode alreadyError = assertError(list("op-warehouse", "SHIP-0003", "WH-SZ", 1),
-                HttpStatus.CONFLICT, "BUSINESS_STATE", "BATCH_ALREADY_LISTED");
-        assertThat(alreadyError.path("message").asText()).contains("待上架").contains("已上架");
+                HttpStatus.CONFLICT, "BUSINESS_STATE", "PURCHASE_ORDER_CLOSED");
+        assertThat(alreadyError.path("message").asText()).contains("已关闭");
         JsonNode afterThird = worklist("op-warehouse", "WH-SZ");
         assertThat(bucket(afterThird, "SKU-0007").path("sellableQuantity").asInt()).isEqualTo(initialSellable + 2);
         assertThat(movementsOfSku(afterThird, "SKU-0007")).hasSize(movementsAfter);

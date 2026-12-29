@@ -9,6 +9,7 @@ import com.mabang.common.ErrorCategory;
 import com.mabang.identity.OperatorContext;
 import com.mabang.identity.Role;
 import com.mabang.purchase.PurchaseOrderDtos.PurchaseOrderDetailView;
+import com.mabang.purchase.PurchaseOrderCloseService;
 import com.mabang.purchase.PurchaseOrderRepository;
 import com.mabang.purchase.PurchaseOrderRepository.LineRow;
 import com.mabang.purchase.PurchaseOrderRepository.OrderRow;
@@ -61,6 +62,7 @@ public class WarehouseAcceptanceService {
     private final WarehouseReceiptService receiptService;
     private final PurchaseOrderRepository purchaseOrderRepository;
     private final PurchaseOrderService purchaseOrderService;
+    private final PurchaseOrderCloseService closeService;
     private final AuditService auditService;
     private final DemoClock clock;
     private final TransactionTemplate transactionTemplate;
@@ -70,6 +72,7 @@ public class WarehouseAcceptanceService {
                                       WarehouseReceiptService receiptService,
                                       PurchaseOrderRepository purchaseOrderRepository,
                                       PurchaseOrderService purchaseOrderService,
+                                      PurchaseOrderCloseService closeService,
                                       AuditService auditService,
                                       DemoClock clock,
                                       PlatformTransactionManager transactionManager) {
@@ -78,6 +81,7 @@ public class WarehouseAcceptanceService {
         this.receiptService = receiptService;
         this.purchaseOrderRepository = purchaseOrderRepository;
         this.purchaseOrderService = purchaseOrderService;
+        this.closeService = closeService;
         this.auditService = auditService;
         this.clock = clock;
         this.transactionTemplate = new TransactionTemplate(transactionManager);
@@ -362,6 +366,8 @@ public class WarehouseAcceptanceService {
             acceptanceRepository.insertDiscrepancy(discrepancyRow);
         }
 
+        // T12：统一评估关闭条件（验收通常不会直接满足，但最后动作也可能由任何受支持写入触发）。
+        closeService.closeIfEligible(context, batch.purchaseOrderId(), "RECORD_WAREHOUSE_ACCEPTANCE");
         PurchaseOrderDetailView purchaseOrder = purchaseOrderService.detail(batch.purchaseOrderId());
         WarehouseReceiptWorklistView worklist = receiptService.worklist(batch.warehouseId());
         WarehouseReceiptBatchView batchView = worklist.batches().stream()
@@ -391,7 +397,8 @@ public class WarehouseAcceptanceService {
                 + WarehouseAcceptanceViews.formatMoney(unitPrice) + " 增加 ¥"
                 + WarehouseAcceptanceViews.formatMoney(acceptedCostDelta)
                 + "；不写可卖库存、不触发店铺恢复、不改变预付款；上架由仓库在本仓按待上架数量另行完成，"
-                + "差异由采购在采购单详情处理为「退款、不补发」（T11），退款到账由 T12 交付。";
+                + "差异由采购在采购单详情处理为「退款、不补发」（T11），退款到账由财务确认（T12），"
+                + "全部关闭条件满足后采购单自动关闭。";
         return new WarehouseAcceptanceActionResult(purchaseOrder, batchView, acceptanceView, createdDiscrepancy,
                 worklist, auditEventId, message);
     }

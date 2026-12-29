@@ -25,7 +25,7 @@ import org.springframework.web.bind.annotation.RestController;
  * 订单拉取把模拟平台订单视为已支付并只生成一笔预付款（均为模拟平台动作，不代表真实交易或真实付款）。
  * T7 增加模拟供应商分批发货（仅采购，且仅已完成订单拉取视为已支付的采购单）：每批属于一个采购行并指定一个目的仓，
  * 记录供应商声明发货量与模拟物流信息；只产生声明发货与在途，不增加库存、已验收成本或预付款，不自动生成未发差异。
- * 不提供收货、验收、上架、差异或退款入口（由后续 ticket 交付）。
+ * T11 增加未发差异创建与差异退款处理；T12 的退款到账确认入口位于 FinanceController（仅财务）。
  */
 @RestController
 @RequestMapping("/api/purchase-orders")

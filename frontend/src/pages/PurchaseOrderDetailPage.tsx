@@ -416,6 +416,156 @@ export default function PurchaseOrderDetailPage() {
         </div>
       </section>
 
+      <section className="panel po-closing" aria-label="采购单关闭与最终对账">
+        <div className="panel-head">
+          <h2 className="panel-title">
+            采购单关闭与最终对账（T12）
+            <span
+              className={order.closed ? 'pill pill-ok' : 'pill pill-amber'}
+              aria-label="采购单关闭状态"
+            >
+              {order.closed ? '已关闭' : '未关闭'}
+            </span>
+            <DataSourceTag kind="SERVER_DERIVED" label="服务端派生" />
+          </h2>
+          <span className="panel-hint">
+            关闭条件全部由服务端按真实事实派生；全部满足后由最后一个动作自动关闭，无需额外“关闭”按钮；
+            关闭为终态，关闭后所有写入均返回 409
+          </span>
+        </div>
+
+        <div className="po-shipment-summary" role="list" aria-label="采购单最终对账">
+          <div role="listitem" className="po-shipment-summary-item">
+            <span>已付（预付款，模拟）</span>
+            <strong>¥{prepayment?.amount ?? '0.00'} · {order.quantityChain.platformPaidQuantity} 个</strong>
+          </div>
+          <div role="listitem" className="po-shipment-summary-item">
+            <span>已验收成本</span>
+            <strong>¥{order.acceptedCost}</strong>
+          </div>
+          <div role="listitem" className="po-shipment-summary-item">
+            <span>供应商待退</span>
+            <strong>¥{order.supplierPendingRefund}（{order.supplierPendingRefundQuantity} 个）</strong>
+          </div>
+          <div role="listitem" className="po-shipment-summary-item">
+            <span>已退款到账</span>
+            <strong>¥{order.refundArrivedAmount}（{order.refundArrivedQuantity} 个）</strong>
+          </div>
+          <div role="listitem" className="po-shipment-summary-item">
+            <span>待退余额</span>
+            <strong>¥{order.supplierRefundOutstandingAmount}</strong>
+          </div>
+          <div role="listitem" className="po-shipment-summary-item">
+            <span>可收余量</span>
+            <strong>{order.receivableRemainingQuantity} 个</strong>
+          </div>
+          <div role="listitem" className="po-shipment-summary-item">
+            <span>待上架</span>
+            <strong>{order.quantityChain.pendingListingQuantity} 个</strong>
+          </div>
+          <div role="listitem" className="po-shipment-summary-item">
+            <span>上架可卖</span>
+            <strong>{order.quantityChain.listedSellableQuantity} 个</strong>
+          </div>
+          <div role="listitem" className="po-shipment-summary-item">
+            <span>残次品</span>
+            <strong>{order.quantityChain.defectiveQuantity} 个</strong>
+          </div>
+          <div role="listitem" className="po-shipment-summary-item">
+            <span>未发已取消</span>
+            <strong>{order.quantityChain.cancelledUnshippedQuantity} 个（未发余量 {order.shipmentSummary.unshippedRemainingQuantity} 个）</strong>
+          </div>
+        </div>
+
+        <div className="po-meta-grid">
+          <div className="po-meta-item">
+            <span className="po-meta-label">阶段</span>
+            <strong>{order.stage.label}</strong>
+            <span className="mini-note mono">{order.stage.code}</span>
+          </div>
+          <div className="po-meta-item">
+            <span className="po-meta-label">关闭时间</span>
+            <strong>{order.closedAt ? formatDateTime(order.closedAt) : '尚未关闭'}</strong>
+            <span className="mini-note mono">{order.closedAt ?? '—'}</span>
+          </div>
+          <div className="po-meta-item">
+            <span className="po-meta-label">关闭触发操作人（最后一个动作）</span>
+            <strong>
+              {order.closedBy
+                ? `${order.closedBy.operatorName}（${order.closedBy.roleLabel}）`
+                : '—'}
+            </strong>
+            <span className="mini-note">{order.closed ? '全部关闭条件满足后自动写入' : '采购单保持打开'}</span>
+          </div>
+          <div className="po-meta-item">
+            <span className="po-meta-label">退款到账状态</span>
+            <strong>{order.refundStatusLabel}</strong>
+            <span className="mini-note mono">{order.refundStatus}</span>
+          </div>
+        </div>
+
+        {order.closed ? (
+          <div className="readonly-notice" role="note" aria-label="采购单已关闭终态提示">
+            <LockOutlined />
+            <span>
+              采购单已关闭（终态）：不能创建发货批次、确认实收、录入验收、上架、创建或处理差异，
+              也不能确认退款到账；关闭后所有写入均返回 409 并保持终态。
+            </span>
+          </div>
+        ) : (
+          <div className="readonly-notice" role="note" aria-label="采购单关闭阻塞原因">
+            <LockOutlined />
+            <span>
+              采购单保持打开：仍有 {order.closeReadiness.blockingReasons.length} 项关闭条件未满足。
+              {order.closeReadiness.blockingReasons.length > 0
+                ? order.closeReadiness.blockingReasons.join('；')
+                : '关闭条件已全部满足，等待最后一个写入动作触发自动关闭。'}
+            </span>
+          </div>
+        )}
+
+        <h3 className="po-subtitle">关闭条件（服务端逐项派生）</h3>
+        <ul className="po-order-notes" aria-label="采购单关闭条件">
+          {order.closeReadiness.conditions.map((condition) => (
+            <li key={condition.code}>
+              <strong>{condition.satisfied ? '✓ 已满足' : '✗ 未满足'} · {condition.label}</strong>：
+              {condition.detail}
+            </li>
+          ))}
+        </ul>
+
+        {order.refundArrival ? (
+          <div className="po-reason" role="note" aria-label="退款到账记录">
+            <span>退款到账记录：</span>
+            <strong className="mono">{order.refundArrival.refundArrivalId}</strong>
+            <span>
+              ¥{order.refundArrival.amount}（{order.refundArrival.refundQuantity} 个）·
+              {order.refundArrival.statusLabel} · {formatDateTime(order.refundArrival.recordedAt)} ·{' '}
+              {order.refundArrival.recordedBy.operatorName}（{order.refundArrival.recordedBy.roleLabel}）
+            </span>
+            <DataSourceTag
+              kind={order.refundArrival.dataSource}
+              label={order.refundArrival.dataSourceLabel}
+            />
+          </div>
+        ) : (
+          <p className="mini-note" role="note">尚无退款到账记录：已处理差异形成的供应商待退需由财务确认退款到账。</p>
+        )}
+
+        {me?.role !== 'FINANCE' && (
+          <p className="mini-note" role="note">
+            只有财务可在<Link to="/finance">财务确认页</Link>确认退款到账；当前角色「{me?.roleLabel ?? ''}」
+            只读查看退款到账与关闭状态。
+          </p>
+        )}
+        {me?.role === 'FINANCE' && (
+          <p className="mini-note" role="note">
+            退款到账确认入口在<Link to="/finance">财务确认页</Link>：确认前必须没有待处理差异；
+            确认只结清待退，其他关闭条件不满足时采购单保持打开。
+          </p>
+        )}
+      </section>
+
       <section className="panel po-platform" aria-label="模拟平台订单与预付款">
         <div className="panel-head">
           <h2 className="panel-title">
@@ -431,7 +581,7 @@ export default function PurchaseOrderDetailPage() {
         <div className="po-platform-actions" role="group" aria-label="模拟平台动作">
           <Button
             type="primary"
-            disabled={!canSimulate || actionBusy !== null || platformOrder !== null}
+            disabled={!canSimulate || actionBusy !== null || platformOrder !== null || order.closed}
             loading={actionBusy === 'simulate'}
             onClick={() => void runPlatformAction('simulate')}
           >
@@ -439,7 +589,7 @@ export default function PurchaseOrderDetailPage() {
           </Button>
           <Button
             type={platformOrder && platformOrder.status === 'PENDING_PULL' ? 'primary' : 'default'}
-            disabled={!canPull || actionBusy !== null || platformOrder === null}
+            disabled={!canPull || actionBusy !== null || platformOrder === null || order.closed}
             loading={actionBusy === 'pull'}
             onClick={() => void runPlatformAction('pull')}
           >
@@ -565,7 +715,8 @@ export default function PurchaseOrderDetailPage() {
             <p className="mini-note" aria-label="预付款尚未生成说明">
               尚未生成预付款：需由采购完成订单拉取后才会在模拟平台订单视为已支付时生成一笔预付款；未拉取订单不视为已支付，
               平台已付量为 0。本区仅展示预付款；已验收成本只按验收合格量确认，与预付款相互独立；
-              供应商待退由已处理为退款、不补发的差异派生（T11），退款到账由 T12 交付。
+              供应商待退由已处理为退款、不补发的差异派生（T11）；退款到账由财务在财务对账页确认（T12），
+              全部关闭条件满足后采购单自动关闭。
             </p>
           )}
         </div>
@@ -610,7 +761,8 @@ export default function PurchaseOrderDetailPage() {
           <span className="panel-hint">
             验收只能由仓库角色在仓库作业页按当前仓库上下文录入；验收合格进入对应仓库待上架库存桶，
             残次进入残次品库存桶并自动生成待处理到货破损差异；上架由仓库在仓库作业页按当前仓库上下文完成，
-            差异处理（退款、不补发）由采购在下方差异区完成（T11），退款到账与采购单关闭由 T12 交付
+             差异处理（退款、不补发）由采购在下方差异区完成（T11），退款到账由财务确认，
+             采购单在全部关闭条件满足后自动关闭（T12）
           </span>
         </div>
 

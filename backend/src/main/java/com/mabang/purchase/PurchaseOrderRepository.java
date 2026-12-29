@@ -356,6 +356,21 @@ public class PurchaseOrderRepository {
                 purchaseOrderId);
     }
 
+    /**
+     * 采购单关闭（T12 终态）：仅当尚未关闭时写入关闭时间与触发动作的操作人；返回受影响行数。
+     * 已关闭的采购单不会再次更新（不能重开、不能改关闭事实）。
+     */
+    public int markOrderClosed(String purchaseOrderId, OffsetDateTime closedAt, String operatorId,
+                               String operatorName, String roleCode) {
+        return jdbc.update("""
+                        UPDATE purchase_orders
+                        SET closed_at = ?, closed_by_operator_id = ?, closed_by_operator_name = ?,
+                            closed_by_role_code = ?
+                        WHERE purchase_order_id = ? AND closed_at IS NULL
+                        """,
+                closedAt, operatorId, operatorName, roleCode, purchaseOrderId);
+    }
+
     /** 锁定采购单行以串行化同一采购单的模拟下单/订单拉取，避免并发产生重复平台订单或重复预付款。 */
     public Optional<OrderRow> lockOrder(String purchaseOrderId) {
         return jdbc.query("""

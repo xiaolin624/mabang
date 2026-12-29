@@ -10,6 +10,7 @@ import com.mabang.common.TimeSupport;
 import com.mabang.identity.OperatorContext;
 import com.mabang.identity.Role;
 import com.mabang.purchase.PurchaseOrderDtos.PurchaseOrderDetailView;
+import com.mabang.purchase.PurchaseOrderCloseService;
 import com.mabang.purchase.PurchaseOrderRepository;
 import com.mabang.purchase.PurchaseOrderRepository.OrderRow;
 import com.mabang.purchase.PurchaseOrderService;
@@ -60,6 +61,7 @@ public class WarehouseListingService {
     private final WarehouseReceiptService receiptService;
     private final PurchaseOrderRepository purchaseOrderRepository;
     private final PurchaseOrderService purchaseOrderService;
+    private final PurchaseOrderCloseService closeService;
     private final StoreRepository storeRepository;
     private final AuditService auditService;
     private final DemoClock clock;
@@ -71,6 +73,7 @@ public class WarehouseListingService {
                                    WarehouseReceiptService receiptService,
                                    PurchaseOrderRepository purchaseOrderRepository,
                                    PurchaseOrderService purchaseOrderService,
+                                   PurchaseOrderCloseService closeService,
                                    StoreRepository storeRepository,
                                    AuditService auditService,
                                    DemoClock clock,
@@ -81,6 +84,7 @@ public class WarehouseListingService {
         this.receiptService = receiptService;
         this.purchaseOrderRepository = purchaseOrderRepository;
         this.purchaseOrderService = purchaseOrderService;
+        this.closeService = closeService;
         this.storeRepository = storeRepository;
         this.auditService = auditService;
         this.clock = clock;
@@ -305,6 +309,8 @@ public class WarehouseListingService {
                 context.operator().id(), WarehouseAcceptanceViews.LISTING_MOVEMENT_SOURCE,
                 DataSourceKinds.WAREHOUSE_LISTING_ACTION);
 
+        // T12：上架常是最后一个关闭条件（全部验收合格量完成上架）；统一在同一事务内评估并自动关闭。
+        closeService.closeIfEligible(context, batch.purchaseOrderId(), "RECORD_WAREHOUSE_LISTING");
         PurchaseOrderDetailView purchaseOrder = purchaseOrderService.detail(batch.purchaseOrderId());
         WarehouseReceiptWorklistView worklist = receiptService.worklist(batch.warehouseId());
         WarehouseReceiptBatchView batchView = worklist.batches().stream()
@@ -323,7 +329,11 @@ public class WarehouseListingService {
                 + (storeRecoveryEventId == null
                 ? "；店铺已在此前恢复，本次不重复写恢复事件"
                 : "；首次触发店铺库存恢复事件（可卖 " + sellableAfter + " 个），店铺由断货变为在售")
-                + "；未改变残次品、已验收成本或预付款，店铺不占用、不扣减库存。";
+                + "；未改变残次品、已验收成本或预付款，店铺不占用、不扣减库存。"
+                + (purchaseOrder.closed()
+                ? "本次上架后全部关闭条件均已满足，采购单 " + batch.purchaseOrderId()
+                + " 已自动关闭（终态），关闭后所有写入拒绝。"
+                : "");
         return new WarehouseListingActionResult(purchaseOrder, batchView, listingView, storeRecoveryEvent,
                 worklist, auditEventId, message);
     }
