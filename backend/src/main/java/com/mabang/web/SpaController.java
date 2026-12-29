@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 public class SpaController {
 
     @GetMapping({"/catalog", "/catalog/**", "/sources", "/sources/**", "/store", "/store/**",
+            "/overview", "/overview/**", "/timeline", "/timeline/**",
             "/replenishment", "/replenishment/**",
             "/ai-search", "/ai-search/**", "/sourcing", "/sourcing/**", "/audit", "/audit/**",
             "/purchase-orders", "/purchase-orders/**", "/finance", "/finance/**",

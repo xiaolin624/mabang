@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { Button, Table } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import {
@@ -21,6 +21,8 @@ import { formatDateTime } from '../utils/format';
  */
 export default function PurchaseOrdersPage() {
   const { me, operatorId } = useOperator();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const stage = searchParams.get('stage') ?? '';
   const [data, setData] = useState<Page<PurchaseOrderListItem> | null>(null);
   const [error, setError] = useState<ApiRequestError | null>(null);
   const [page, setPage] = useState(1);
@@ -33,7 +35,11 @@ export default function PurchaseOrdersPage() {
     }
     let cancelled = false;
     setError(null);
-    apiGet<Page<PurchaseOrderListItem>>('/api/purchase-orders', operatorId, { page, size })
+    apiGet<Page<PurchaseOrderListItem>>('/api/purchase-orders', operatorId, {
+      page,
+      size,
+      stage: stage || undefined,
+    })
       .then((result) => {
         if (!cancelled) {
           setData(result);
@@ -47,7 +53,7 @@ export default function PurchaseOrdersPage() {
     return () => {
       cancelled = true;
     };
-  }, [operatorId, page, size, reloadTick]);
+  }, [operatorId, page, size, stage, reloadTick]);
 
   const canCreate = me?.permissions.includes('PURCHASE_ORDER_CREATE') === true;
 
@@ -197,6 +203,25 @@ export default function PurchaseOrdersPage() {
             未人工确认的货源不能用于创建采购单，系统不会自动选源
           </span>
         </div>
+
+        {stage && (
+          <div className="timeline-applied-filters" role="status" aria-label="当前阶段筛选">
+            <span className="pill pill-amber">阶段筛选：{stage}</span>
+            <Button
+              size="small"
+              onClick={() => {
+                const next = new URLSearchParams(searchParams);
+                next.delete('stage');
+                next.set('page', '1');
+                setSearchParams(next);
+                setPage(1);
+              }}
+            >
+              清除阶段筛选
+            </Button>
+            <span className="mini-note">来自老板总览的阶段摘要下钻；只缩小列表范围，不改变采购单事实。</span>
+          </div>
+        )}
 
         {error && !data ? (
           <ErrorBlock error={error} onRetry={() => setReloadTick((tick) => tick + 1)} />

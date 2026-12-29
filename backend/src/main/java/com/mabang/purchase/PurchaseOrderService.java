@@ -205,11 +205,49 @@ public class PurchaseOrderService {
     // ---------------------------------------------------------------- reads
 
     public PageResponse<PurchaseOrderListItemView> list(int page, int size) {
+        return list(page, size, null);
+    }
+
+    /**
+     * T13 采购单列表（可选按派生阶段筛选）：stage 为空时行为与既有分页完全一致；
+     * stage 必须是七个派生阶段之一，非法值返回 422。阶段筛选只缩小列表范围，不修改任何采购单事实。
+     */
+    public PageResponse<PurchaseOrderListItemView> list(int page, int size, String stage) {
         if (page < 1) {
             throw ApiException.invalidParameter("参数 page 必须是从 1 开始的正整数。");
         }
         if (size < 1 || size > MAX_PAGE_SIZE) {
             throw ApiException.invalidParameter("参数 size 必须在 1 到 " + MAX_PAGE_SIZE + " 之间。");
+        }
+        String normalizedStage = null;
+        if (stage != null && !stage.isBlank()) {
+            normalizedStage = stage.trim().toUpperCase(java.util.Locale.ROOT);
+            Set<String> stageCodes = Set.of(
+                    STAGE_PENDING_SIMULATED_ORDER, STAGE_PENDING_ORDER_PULL, STAGE_PENDING_SHIPMENT,
+                    STAGE_PERFORMANCE_IN_PROGRESS, STAGE_PENDING_DISCREPANCY, STAGE_PENDING_REFUND_ARRIVAL,
+                    STAGE_CLOSED);
+            if (!stageCodes.contains(normalizedStage)) {
+                throw ApiException.invalidParameter("参数 stage 必须是待模拟下单、待拉取订单、待发货、履约中、"
+                        + "待处理差异、待退款到账、已关闭之一（对应 PENDING_SIMULATED_ORDER、PENDING_ORDER_PULL、"
+                        + "PENDING_SHIPMENT、PERFORMANCE_IN_PROGRESS、PENDING_DISCREPANCY、PENDING_REFUND_ARRIVAL、CLOSED）。");
+            }
+        }
+        final String stageFilter = normalizedStage;
+        if (stageFilter != null) {
+            long allOrders = repository.countOrders();
+            int limit = (int) Math.min(allOrders, Integer.MAX_VALUE);
+            List<PurchaseOrderListItemView> filtered = allOrders == 0
+                    ? List.of()
+                    : repository.findOrderPage(limit, 0).stream()
+                    .map(this::toListItem)
+                    .filter(item -> stageFilter.equals(item.stage().code()))
+                    .toList();
+            long total = filtered.size();
+            int offset = (page - 1) * size;
+            List<PurchaseOrderListItemView> items = total == 0 || offset >= total
+                    ? List.of()
+                    : List.copyOf(filtered.subList(offset, Math.min(offset + size, filtered.size())));
+            return PageResponse.of(items, page, size, total);
         }
         long total = repository.countOrders();
         int offset = (page - 1) * size;

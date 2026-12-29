@@ -1,6 +1,6 @@
 # mabang — 马帮跨境采供协同工作台
 
-面向跨境电商的采购、收货、入库与结算演示系统。当前交付 **T1：可运行的真实货源目录**、**T2：本地 AI 以图找货**、**T3：供应商比较、选择与内部 SKU 建档**、**T4：店铺断货与补货建议**、**T5：创建采购单与独立数量链**、**T6：模拟下单、订单拉取与预付款**、**T7：模拟供应商分批发货**、**T8：仓库实收与收货边界**、**T9：验收、残次与已验收成本**、**T10：上架可卖与店铺恢复**、**T11：差异退款不补发**、**T12：退款到账与采购单关闭** 与 **T14：真实快照刷新与历史价格保留**：
+面向跨境电商的采购、收货、入库与结算演示系统。当前交付 **T1：可运行的真实货源目录**、**T2：本地 AI 以图找货**、**T3：供应商比较、选择与内部 SKU 建档**、**T4：店铺断货与补货建议**、**T5：创建采购单与独立数量链**、**T6：模拟下单、订单拉取与预付款**、**T7：模拟供应商分批发货**、**T8：仓库实收与收货边界**、**T9：验收、残次与已验收成本**、**T10：上架可卖与店铺恢复**、**T11：差异退款不补发**、**T12：退款到账与采购单关闭**、**T13：老板总览、下钻与统一时间线** 与 **T14：真实快照刷新与历史价格保留**：
 可切换老板、采购、仓库、财务、店铺五个演示身份，浏览由 120 条真实 1688 货源形成的 117 个内部 SKU，
 查看真实来源链接、采集时间、列表价格口径、起订量与原始采集证据；店铺只读页展示主杯子的真实商品图、
 最近 7 个完整日模拟销量、已断货 2 天与可卖库存 0；采购可查看补货建议 100 的完整公式与输入，并覆盖数量
@@ -28,7 +28,12 @@ Top-5 真实 1688 货源候选及可追溯证据；在“供应商比较”页�
 最终仓库实收 95、验收合格 93、待上架 93、残次 2、上架可卖仍 0；已验收成本只按 93 × ¥13.80 = ¥1,283.40 确认，预付款仍 ¥1,380.00，
 主场景两仓上架 46/47 后店铺可卖 93；未发 5 与破损 2 处理为「退款、不补发」形成供应商待退 7 × ¥13.80 = ¥96.60；
 财务确认 ¥96.60 退款到账后，全部关闭条件（可收余量 0、未发取消、实收全部验收、合格全部上架、无待处理差异、待退全部到账）满足，
-采购单自动关闭，关闭后所有写入返回 409 并保持终态；店铺仍只读、在售、可卖 93。
+  采购单自动关闭，关闭后所有写入返回 409 并保持终态；店铺仍只读、在售、可卖 93。
+  T13 进一步提供**老板总览**（`/overview`）与**统一时间线**（`/timeline`）：总览从真实业务事实派生缺货/店铺状态、在途、
+  待处理差异、供应商待退/待退款、七阶段采购单摘要与时间线摘要，并随主线进展实时变化；每个摘要都可下钻到 SKU、采购单、
+  差异、批次、店铺或时间线。采购单详情内与全局时间线读取同一张只追加审计事件表，覆盖以图找货及候选来源、货源确认、
+  采购单创建、模拟下单、订单拉取与预付款、两批发货/实收/验收/上架、店铺恢复、差异创建/处理、供应商待退、退款到账与
+  采购单关闭；每个事件展示操作人、角色、时间、对象、关键数量、金额依据与来源，五个角色只读看到同一组事实。
 
 术语以 [GLOSSARY.md](GLOSSARY.md) 为准，数据与 AI 边界见 [docs/adr](docs/adr/)。
 
@@ -397,7 +402,10 @@ npm run dev:frontend    # http://localhost:5173
 | --- | --- |
 | `GET /api/health` | 公开。服务状态、服务名、版本、+08:00 时间 |
 | `GET /api/operators` | 公开。五个固定演示操作人及其角色、只读标记 |
-| `GET /api/me` | 当前操作人、服务端推导的角色、只读标记与服务端权限（所有角色含 `STORE_VIEW`、`REPLENISHMENT_VIEW`、`SOURCING_VIEW`、`PURCHASE_ORDER_VIEW`、`FINANCE_VIEW`、`WAREHOUSE_RECEIPT_VIEW`；采购另有 `REPLENISHMENT_OVERRIDE`、`AI_IMAGE_SEARCH`、`SOURCE_CONFIRM`、`OFFER_BIND`、`SKU_CREATE_FROM_OFFER`、`PURCHASE_ORDER_CREATE`、`SIMULATE_PLATFORM_ORDER`、`PULL_PLATFORM_ORDER`、`CREATE_SHIPMENT_BATCH`；仓库另有 `CONFIRM_WAREHOUSE_RECEIPT`、`CONFIRM_WAREHOUSE_ACCEPTANCE`） |
+| `GET /api/me` | 当前操作人、服务端推导的角色、只读标记与服务端权限（所有角色含 `OVERVIEW_VIEW`、`TIMELINE_VIEW`、`STORE_VIEW`、`REPLENISHMENT_VIEW`、`SOURCING_VIEW`、`PURCHASE_ORDER_VIEW`、`FINANCE_VIEW`、`WAREHOUSE_RECEIPT_VIEW`；采购另有 `REPLENISHMENT_OVERRIDE`、`AI_IMAGE_SEARCH`、`SOURCE_CONFIRM`、`OFFER_BIND`、`SKU_CREATE_FROM_OFFER`、`PURCHASE_ORDER_CREATE`、`SIMULATE_PLATFORM_ORDER`、`PULL_PLATFORM_ORDER`、`CREATE_SHIPMENT_BATCH`；仓库另有 `CONFIRM_WAREHOUSE_RECEIPT`、`CONFIRM_WAREHOUSE_ACCEPTANCE`） |
+| `GET /api/overview` | T13。老板总览：缺货/店铺状态、在途、待处理差异、供应商待退/待退款、七阶段采购单摘要与时间线摘要；全部服务端从真实事实派生，含下钻路径；五个角色只读 |
+| `GET /api/timeline` | T13。全局统一时间线（分页、按 `occurred_at` + `event_id` 升序，`order=asc\|desc`）；可选过滤 `role`、`objectType`、`objectId`、`action`、`purchaseOrderId`；与采购单时间线使用同一审计事件与同一 `TimelineEventView` |
+| `GET /api/purchase-orders/{purchaseOrderId}/timeline` | T13。采购单详情内时间线（同 `/api/timeline?purchaseOrderId=...`，未知采购单 404）；包含创建前用于该单的以图找货/货源确认/绑定/建档来源事件与仓库/差异/店铺恢复事件；支持同样的角色/对象过滤与分页 |
 | `GET /api/catalog/summary` | 统计（120/117/4/10/52/0/119 cached/1 missing/117）、快照、来源证据、分面、数据来源图例 |
 | `GET /api/catalog/skus` | 参数 `keyword`、`category`、`source`、`page`（默认 1）、`size`（默认 20，1–100）；按主 SKU 优先、SKU 编码稳定排序 |
 | `GET /api/catalog/skus/{skuCode}` | 内部 SKU 详情、全部关联货源与口径说明 |
@@ -414,7 +422,7 @@ npm run dev:frontend    # http://localhost:5173
 | `GET /api/replenishment/suggestions` | T4。监控中内部 SKU（当前仅 SKU-0001）的补货建议列表、公式输入/展开、覆盖与来源说明 |
 | `GET /api/replenishment/suggestions/{skuCode}` | T4。单个内部 SKU 的补货建议；未监控 SKU 返回 409 |
 | `POST /api/replenishment/suggestions/{skuCode}/override` | T4。采购覆盖补货数量（正整数 + 非空原因），写审计，不生成采购单 |
-| `GET /api/purchase-orders` | T5。采购单分页列表（`page`、`size`），含供应商、下单量、总金额、派生阶段、独立数量链与 SKU；五个角色均可只读查看 |
+| `GET /api/purchase-orders` | T5/T13。采购单分页列表（`page`、`size`，可选 `stage` 按七个派生阶段筛选），含供应商、下单量、总金额、派生阶段、独立数量链与 SKU；五个角色均可只读查看 |
 | `GET /api/purchase-orders/creation-options` | T5。创建选项：两仓、每个内部 SKU 最新人工确认的货源（是否可用/原因）、冻结价格/起订量/来源快照与 T4 当前补货建议/覆盖；五个角色均可只读查看 |
 | `GET /api/purchase-orders/{purchaseOrderId}` | T5。采购单详情：阶段、独立数量链（采购单与采购行两级）、冻结货源的采购行、仓库分配、T4 补货建议/覆盖原因与来源快照；五个角色均可只读查看 |
 | `POST /api/purchase-orders` | T5。仅采购。创建采购单（body `supplierId` 可选、`lines` 数组：`skuCode`、`offerId`、`quantity`、`moqMissingAcknowledged` 可选、`allocations`）；写 `PURCHASE_ORDER_CREATED` 审计，不创建平台订单、预付款、库存、验收或财务记录 |
@@ -509,6 +517,10 @@ npm run test:e2e
 #   (cd frontend && npx playwright test --config playwright.t7.config.ts)  # T7，端口 18083，独立 JVM/内存库从初始状态出发
 #   (cd frontend && npx playwright test --config playwright.t8.config.ts)  # T8 仓库实收，端口 18084，独立 JVM/内存库
 #   (cd frontend && npx playwright test --config playwright.t9.config.ts)  # T9 验收，端口 18085，独立 JVM/内存库
+#   (cd frontend && npx playwright test --config playwright.t10.config.ts) # T10 上架，端口 18110，独立 JVM/内存库
+#   (cd frontend && npx playwright test --config playwright.t11.config.ts) # T11 差异退款不补发，端口 18086，独立 JVM/内存库
+#   (cd frontend && npx playwright test --config playwright.t12.config.ts) # T12 退款到账与关闭，端口 18087，独立 JVM/内存库
+#   (cd frontend && npx playwright test --config playwright.t13.config.ts) # T13 总览/下钻/统一时间线，端口 18088，独立 JVM/内存库
 #   (cd frontend && npx playwright test --config playwright.t14.config.ts) # T14 只读来源/导入记录，端口 18083，独立 JVM/内存库
 
 # 全部（后端测试 + 浏览器测试；浏览器测试需要先有最新 jar）
@@ -538,10 +550,19 @@ npm test
 - T9 新增 `WarehouseAcceptanceApiTest`（独立内存库：主场景 46+2、47、最终合格 93/残次 2/待上架 93/可卖 0、已验收成本 ¥1,283.40、预付款不变、店铺仍断货、补货 incoming 5 与建议 95、审计）、
   `WarehouseAcceptanceBoundaryApiTest`（分批验收、超量/负输入/小数/合计 0、错误角色/仓库/批次/状态 403/404/409/422、客户端结果字段、分桶与不可变流水、失败无副作用、残次不计成本）、
   `WarehouseAcceptanceBatchApiTest`（同批次多张实收单合并验收、并发验收串行化）；全部通过公开 HTTP 接口断言，不 mock 领域服务、不直接查库。
+- T13 新增 `OwnerOverviewTimelineApiTest`（独立内存库，4 个有序场景：初始总览断货/0 在途/0 差异/0 待退/七阶段桶与五角色只读一致；
+  主线从创建采购单到关闭期间总览在途 48→95→0、待处理差异 1 条 2 个 ¥27.60→2 条 7 个 ¥96.60→0、
+  待退款 27.60→96.60→0、店铺 断货→在售 46→93、七阶段逐阶段变化与最终金额/数量；采购单详情与全局时间线同一组 20 条事件、
+  每个事件的操作人/角色/时间/对象/关键数量/金额依据/来源、跨角色逐字段一致、角色与对象过滤、分页/升降序/刷新持久与
+  422/404 契约；阶段筛选下钻与只读端点写方法 403/405）。全部通过公开 HTTP 接口断言，不 mock 领域服务、不直接查库。
+- T13 浏览器测试 `frontend/e2e-t13/overview-timeline.spec.ts`（独立配置，端口 18088、独立 JVM/内存库，4 项）：总览初始/只读/下钻、
+  以图找货→货源确认→采购单→模拟下单/拉取/两批发货→在途批次下钻、两批实收/验收/上架/差异/退款到账/关闭→总览逐阶段变化与
+  「已关闭」阶段筛选下钻、采购单详情与全局时间线 20 条事件/审计字段/跨角色一致/角色与对象过滤/刷新保持、1920×1080 无横向溢出。
 - 浏览器测试新增 `frontend/e2e/source-imports.spec.ts`（主套件：基线只读记录、无导入/上传动作、店铺只读视角、来源证据与 1366/1920 无横向溢出）与 `frontend/e2e-t14/snapshot-import.spec.ts`（独立配置：通过运维入口真实导入 + 幂等重放 + 坏快照拒绝后，只读页展示新快照版本/导入时间/货源总数/变更摘要，展开记录显示新增/更新/停用明细，目录页显示停用标识与刷新后的货源值）。
 - Playwright 配置 `frontend/playwright.config.ts`：自动启动已打包的 jar（`--spring.profiles.active=e2e`，内存 H2，端口 18080），用于 T1–T4。
   T5 使用独立配置 `frontend/playwright.t5.config.ts`（端口 18081，独立 Java 进程与内存库，从无人工确认、无采购单、建议 100 的初始状态出发），T6 使用独立配置 `frontend/playwright.t6.config.ts`（端口 18082，独立 Java 进程与内存库，从初始状态出发），T7 使用独立配置 `frontend/playwright.t7.config.ts`（端口 18083，独立 Java 进程与内存库，从初始状态出发），由 `npm run test:e2e` 在主套件之后依次运行，避免采购单/T6/T7 写入改变其他套件依赖的初始状态。
   T8 使用独立配置 `frontend/playwright.t8.config.ts`（端口 18084），T9 使用独立配置 `frontend/playwright.t9.config.ts`（端口 18085），各自启动独立 Java 进程与内存库。
+  T10/T11/T12/T13 分别使用独立配置（端口 18110 / 18086 / 18087 / 18088），各自启动独立 Java 进程与内存库。
   T14 使用独立配置 `frontend/playwright.t14.config.ts`（端口 18083，独立 Java 进程与内存库，通过受控运维入口准备快照刷新场景），由 `npm run test:e2e` 最后运行，避免一次真实快照刷新改变其他套件依赖的 120 条基线目录。
   默认使用本机 Chrome；如只有 Edge，可设 `PLAYWRIGHT_CHANNEL=msedge`，或安装 Playwright Chromium 后设 `PLAYWRIGHT_CHANNEL=chromium`。
 - 后端测试与浏览器测试使用同一套迁移与种子；浏览器测试通过界面点击、角色切换与可见文字走通，不用 API 替代用户点击。
@@ -600,19 +621,95 @@ node scripts/ai-quality-eval.mjs --base-url http://127.0.0.1:18090 --server-pid 
   Playwright `frontend/e2e-t12/refund-close.spec.ts`（独立端口 18087、独立 JVM/内存库：主场景确认到账→自动关闭→最终对账/店铺/审计/终态禁用，
   退款到账但待上架未完成保持打开与最后上架触发关闭，非财务禁用原因与 1920×1080 无横向溢出）。
 
+## T13 交付内容
+
+- **老板总览**（`GET /api/overview`，前端 `/overview`；五个演示角色均可只读查看）：
+  由服务端从真实业务事实聚合（`dataSource=SERVER_DERIVED`），随主线从初始断货到采购单关闭实时变化：
+  - `store`：缺货/店铺状态（主推 SKU `SKU-0001` 的状态、可卖库存、断货天数、缺货/在售 SKU 数、缺货 SKU 列表与图片缓存标识），
+    可下钻到 `/store` 与 `/catalog/skus/{skuCode}`；
+  - `inTransit`：在途合计、采购单数、未收完批次数与逐批次明细（采购单、SKU、仓库、声明发货/已实收/在途数量），
+    下钻到 `/purchase-orders/{id}#batch-{shipmentBatchId}`；
+  - `pendingDiscrepancies`：仍为 `PENDING` 的 SHORT/DAMAGED 差异条数、数量、金额（数量 × 采购行冻结单价）与明细，
+    下钻到 `/purchase-orders/{id}#discrepancy-{discrepancyId}` 与差异对象时间线；
+  - `pendingRefunds`：已处理差异形成的供应商待退、已到账与待退余额（按采购单与数量）、逐单明细，
+    下钻到采购单对账锚点 `#purchase-order-closing` 与 `/finance`；
+  - `purchaseOrders`：七个阶段桶（`PENDING_SIMULATED_ORDER` 待模拟下单、`PENDING_ORDER_PULL` 待拉取订单、
+    `PENDING_SHIPMENT` 待发货、`PERFORMANCE_IN_PROGRESS` 履约中、`PENDING_DISCREPANCY` 待处理差异、
+    `PENDING_REFUND_ARRIVAL` 待退款到账、`CLOSED` 已关闭），每桶含张数、数量、金额与采购单号，下钻到
+    `/purchase-orders?stage={code}`；逐单摘要含总金额、下单/平台已付/声明发货/在途/实收/验收合格/上架可卖/残次/
+    已取消未发/已结算、待处理差异数、已验收成本、供应商待退、已退款、待退余额，下钻到采购单详情与详情内时间线；
+  - `timeline`：审计事件数与最新事件时间，下钻到 `/timeline`；另有 `dataSourceLegend` 与 `notes` 口径说明。
+  总览不提供任何写操作；员工无权动作仍由各工作台按角色禁用并说明原因，服务端继续返回 403/409。
+- **统一时间线**（`GET /api/timeline` 与 `GET /api/purchase-orders/{purchaseOrderId}/timeline`，
+  兼容 `/api/timeline/purchase-orders/{id}`；前端 `/timeline` 与采购单详情内「统一时间线」区）：
+  采购单详情内与全局时间线读取**同一张只追加 `audit_events` 表**、使用同一个 `TimelineEventView` 服务端模型，
+  同一采购单在两种入口返回完全相同的事件 ID 与顺序（`/api/timeline?purchaseOrderId=PO-xxxx` 与详情内时间线一致）。
+  采购单范围由三部分组成：`object_id=采购单号` 的事件、明细中带 `purchaseOrderId` 的仓库/差异/店铺恢复事件，
+  以及创建采购单前用于该单的来源事件（按真实审计记录解析：最近一次 `SOURCE_CONFIRMED`、`OFFER_BOUND_TO_SKU`、
+  `INTERNAL_SKU_CREATED_FROM_OFFER` 与 `AI_IMAGE_SEARCH`，仅限 `occurred_at <= 采购单创建时间`，不跨单借用、不由演示脚本生成）。
+  主线覆盖：以图找货及候选来源、货源确认、采购单创建、模拟下单、订单拉取与预付款、两批发货、两批实收、两批验收
+  （含自动破损差异）、两批上架、店铺恢复、未发/破损差异创建与处理、供应商待退、退款到账与采购单关闭。
+  每个 `TimelineEventView` 展示：`id`、`occurredAt`、`operator`（id/name/role/roleLabel）、`action`/`actionLabel`、
+  `category`/`categoryLabel`、`objectType`/`objectId`/`objectLabel`、`purchaseOrderId`、`skuCode`、`summary`、
+  `source`/`sourceLabel`、`details`（原始审计明细）、`quantities`（关键数量口径）、`amount`/`amountLabel`/`amountBasis`
+  （金额与依据）、`sources`（货源链接、供应商、快照、预付款号、模拟物流、上架单等）、`simulated`/`simulationLabel`、`drillPath`。
+  时间线只看追加审计事件，不重新计算业务结果、不修改业务状态。
+- **审计补齐（仅追加，不改业务状态与既有语义）**：
+  - 店铺首次恢复在原有 `store_events.INVENTORY_RECOVERED` 与上架审计之外，追加一条
+    `STORE_INVENTORY_RECOVERED`（对象 `STORE`，`storeId=STORE-0001`，来源 `WAREHOUSE_LISTING_ACTION`），
+    记录触发上架的仓库/操作人、采购单/批次/上架单、恢复前/后可卖库存与状态变化；不新增业务写入副作用。
+  - `AI_IMAGE_SEARCH` 审计追加 `candidateOffers`（候选货源排名、offerId、标题、真实链接、列表展示价、供应商、起订量、分数、可靠性）
+    与 `candidateSkus`（候选内部 SKU 排名、编码、名称、分类、分数、可靠性），既有字段保持。
+  - `PURCHASE_ORDER_CLOSED` 审计追加 `totalQuantity`、`totalAmount`、`conditionsSatisfied`、`conditionsTotal`，
+    既有条件明细、触发动作与终态字段保持。
+  - 不新增 Flyway 迁移（本 ticket 的 `V321`–`V339` 范围不需要使用）；复用既有 `audit_events` 与业务表，不改任何存量迁移。
+- **阶段筛选下钻**：`GET /api/purchase-orders?stage={code}` 在原分页参数之外新增可选 `stage`（七个派生阶段之一；
+  非法值 422 `INVALID_PARAMETER`），前端 `/purchase-orders?stage=...` 显示当前阶段筛选与「清除阶段筛选」。
+  `stage` 为空时列表行为与既有分页完全一致。
+- **跨角色与只读边界**：总览与时间线对所有五个演示身份只读开放；`/api/me` 增加所有角色可读的 `OVERVIEW_VIEW`、`TIMELINE_VIEW`。
+  老板/店铺对总览/时间线发起写请求由授权守卫 403 `PERMISSION_DENIED` 并写审计；采购/仓库/财务对只读端点 POST 返回
+  405 `METHOD_NOT_ALLOWED`，不会产生任何半成品记录。`role`/`objectType`/`objectId`/`action`/`purchaseOrderId` 过滤只缩小显示范围，
+  默认不隐藏任何核心事件；`role` 仅接受五个业务角色或 `DEMO_OPS`，非法值 422。采购单详情内时间线与全局时间线对五个角色
+  返回完全一致的 20 条主线事件（操作人、角色、时间、对象、数量、金额依据、来源与明细逐字段一致）。
+- **前端**：左侧导航新增「决策总览」分组与「老板总览」「统一时间线」入口（`/` 默认进入老板总览）；
+  `/overview` 展示上述每个摘要与下钻链接；`/timeline` 支持角色/对象类型/对象 ID/动作代码/采购单号筛选、清除筛选与分页，
+  事件卡片展示全部审计字段并可展开原始明细；采购单详情新增「统一时间线（T13）」区，任何动作更新后自动重新读取，
+  批次行（`#batch-{id}`）、差异行（`#discrepancy-{id}`）与关闭对账区（`#purchase-order-closing`）提供下钻锚点并自动滚动；
+  审计事件页补齐 T7–T13 动作标签；SPA 深链回退新增 `/overview`、`/timeline`。保留既有页面功能、摘要下钻链接与
+  1366×768 / 1920×1080 运营指挥台视觉基线，无横向溢出。
+- **审计标签映射（T13 新增/补全）**：
+  `AI_IMAGE_SEARCH` 以图找货（AI 候选与来源，AI 建议）；`SOURCE_CONFIRMED` 采购人工确认货源；
+  `OFFER_BOUND_TO_SKU` 为内部 SKU 绑定真实 1688 货源；`INTERNAL_SKU_CREATED_FROM_OFFER` 从真实货源创建内部 SKU；
+  `PURCHASE_ORDER_CREATED` 创建采购单；`SIMULATED_PLATFORM_ORDER_PLACED` 模拟下单；
+  `SIMULATED_PLATFORM_ORDER_PULLED` 订单拉取（模拟视为已支付并记录预付款）；`SIMULATED_SUPPLIER_SHIPMENT_DECLARED` 模拟供应商发货；
+  `WAREHOUSE_RECEIPT_CONFIRMED` 仓库确认实收（未验收）；`WAREHOUSE_ACCEPTANCE_RECORDED` 仓库录入验收（合格/残次）；
+  `DAMAGED_DISCREPANCY_CREATED` 验收残次自动生成到货破损差异；`SHORT_DISCREPANCY_CREATED` 采购创建未发差异；
+  `DISCREPANCY_REFUND_NO_REPLACEMENT_CONFIRMED` 差异处理为退款、不补发；`WAREHOUSE_LISTING_RECORDED` 仓库上架；
+  `STORE_INVENTORY_RECOVERED` 店铺库存恢复（断货变在售）；`SUPPLIER_REFUND_ARRIVAL_CONFIRMED` 财务确认退款到账（模拟）；
+  `PURCHASE_ORDER_CLOSED` 采购单自动关闭（终态）。各事件的中文标签、分类、数量口径、金额依据与来源由服务端
+  `TimelinePresenter` 统一产生，前端不重复计算业务规则；事件原始 `details` 可展开核对。
+- **测试**：新增 `OwnerOverviewTimelineApiTest`（独立内存库，4 个有序场景：初始总览与七阶段桶/五角色只读一致性；
+  主线从断货到关闭期间总览在途/差异/待退/阶段/金额/数量的逐阶段变化；采购单详情与全局时间线同一组 20 条事件、
+  每个事件的操作人/角色/时间/对象/数量/金额依据/来源、跨角色逐字段一致、角色与对象过滤、分页、升降序、刷新持久与
+  422/404 错误契约；阶段筛选下钻与总览/时间线只读及写方法拒绝）。新增 Playwright
+  `frontend/e2e-t13/overview-timeline.spec.ts`（独立配置 `playwright.t13.config.ts`，端口 18088、独立 JVM/内存库，4 项：
+  总览初始/只读/下钻、以图找货→货源确认→采购单→模拟下单/拉取/两批发货与在途下钻、两批实收/验收/上架/差异/退款到账/关闭
+  与阶段下钻、时间线 20 条事件/审计字段/跨角色一致/过滤/刷新保持、1920×1080 宽屏无横向溢出）。
+  全量后端测试共 **97 项**（既有 93 + T13 4），Playwright 共 **十一套 56 项**（既有十套 52 + T13 4）。
+
 ## 测试接缝（已确认）
 
 1. **HTTP API 接缝**：真实 Spring Boot 上下文 + 版本化迁移 + 内存 H2，只通过公开 HTTP 接口创建、变更和读取状态；不直接查库断言业务结果。
-2. **Playwright 浏览器接缝**：驱动后端同源托管的构建前端，使用可访问名称与用户可见文字定位，验证目录浏览、角色切换、来源证据、店铺断货、补货建议与覆盖审计、T2 以图找货上传/候选/证据/未可靠匹配、T5 采购单创建、T6 模拟下单/订单拉取/预付款/财务可见性与角色边界，以及 T7 模拟供应商分批发货 48/47、仓配上限、未发余量、模拟标识与角色边界。
+2. **Playwright 浏览器接缝**：驱动后端同源托管的构建前端，使用可访问名称与用户可见文字定位，验证目录浏览、角色切换、来源证据、店铺断货、补货建议与覆盖审计、T2 以图找货上传/候选/证据/未可靠匹配、T5 采购单创建、T6 模拟下单/订单拉取/预付款/财务可见性与角色边界、T7 模拟供应商分批发货 48/47、仓配上限、未发余量、模拟标识与角色边界、T8–T12 仓库实收/验收/上架/差异/退款到账/关闭，以及 T13 老板总览、下钻、统一时间线与跨角色一致。
 3. **AI 质量验证**：不新增代码测试接缝；通过同一 HTTP 检索接口在真实模型配置下运行 `scripts/ai-quality-eval.mjs` 并保存报告。
 
 ## 已知限制与非目标
 
 - `1043822428588` 的真实商品图源 CDN 404，无法缓存；这是唯一缺失图片，界面与接口均明确标注，未使用替代图。
-- 本分支已包含 T1–T12 与 T14：目录、本地 AI 以图找货、供应商比较/货源确认/建档、店铺断货与补货建议、创建采购单与独立数量链、
+- 本分支已包含 T1–T13 与 T14：目录、本地 AI 以图找货、供应商比较/货源确认/建档、店铺断货与补货建议、创建采购单与独立数量链、
   模拟下单/订单拉取/预付款、模拟供应商分批发货、仓库实收、验收/残次/已验收成本、上架可卖与店铺恢复、差异退款不补发、
-  退款到账与采购单关闭，以及真实快照刷新与历史价格保留；
-  不包含老板总览与统一时间线、最终一键打包与离线分发；这些由后续 ticket 交付。
+  退款到账与采购单关闭、老板总览/下钻与统一时间线，以及真实快照刷新与历史价格保留；
+  不包含 T15 的最终一键打包、5,000 容量验证与离线分发；这些由后续 ticket 交付。
 - T2 只交付本地 AI 以图找货；候选只能人工确认。T3 提供人工确认/绑定/建档接口与页面，但仍没有自动确认、自动选源或 AI 直接建档接口。
 - T3 的推荐排序是确定性规则（不是在线训练模型），交期与历史合格率为内部模拟演示数据，不代表真实供应商履约表现；权重默认值来自服务端配置，请求级覆盖不持久化。
 - T3 从货源创建内部 SKU 时允许真实货源已存在于历史种子 SKU 的其他绑定中（多对多绑定）；为防止误重复建档，同一货源经 T3 建档一次后再次创建返回 409；历史种子 SKU 未回填 `created_from_offer_id`。新建 SKU 默认分类为“待分类”，采购可在建档时填写名称与分类，T3 不提供后续改名接口。
@@ -630,13 +727,18 @@ node scripts/ai-quality-eval.mjs --base-url http://127.0.0.1:18090 --server-pid 
   T9 起财务视图展示已验收成本与成本明细、验收合格/残次/待上架数量；T11 起展示供应商待退与明细；
   T12 起财务可确认退款到账（仅 FINANCE、重复/并发幂等，结清待退不等于无条件关闭），全部关闭条件满足后采购单自动关闭，
   关闭后所有写入 409。
-- T5–T12 与 T14 的独立 E2E 配置分别使用独立内存库端口：T5 18081、T6 18082、T7 18083、T8 18084、T9 18085、T10 18110、T11 18086、T12 18087、T14 18083，
+- T5–T13 与 T14 的独立 E2E 配置分别使用独立内存库端口：T5 18081、T6 18082、T7 18083、T8 18084、T9 18085、T10 18110、T11 18086、T12 18087、T13 18088、T14 18083，
   因此 `npm run test:e2e` 会比仅运行主套件多启动若干次演示 jar。
+- T13 老板总览通过既有 `PurchaseOrderService.detail` 与店铺只读视图聚合当前全部采购单，适合本地演示规模；它不是为海量采购单设计的报表引擎。
+  时间线角色/对象过滤只缩小显示范围，默认不隐藏核心事件；`role` 仅接受五个业务角色或 `DEMO_OPS`，该过滤不改变事件内容与审计字段。
+  采购单时间线只纳入创建前用于该单的来源事件（最近一次确认/绑定/建档/以图找货，`occurred_at <= 采购单创建时间`），
+  不追溯更早的历史重复检索，也不跨采购单借用事件；所有事件仍可通过全局时间线查看。
 - T14 的快照版本以 `snapshotId` 不可变：同一版本重复提交必须与既有文件内容一致（统一换行为 LF 并去首尾空白后比较 SHA-256），或字段语义与已导入版本一致（容错 JSON 排版/字段顺序差异）；同版本不同业务内容返回 409，需使用新版本号；不提供删除/回滚快照版本的接口。
 - T14 只刷新本地货源目录与来源元数据，不下载新图片、不访问 1688；新增货源或图片 URL 变化的货源保持 `imageCached=false` / `image_cache_stale`，页面按“未缓存/不可用”标识，AI 索引明确跳过（`IMAGE_NOT_CACHED` / `IMAGE_CACHE_STALE`），不使用替代图。
 - T14 不自动把新货源绑定到内部 SKU、不自动创建/修改采购人工确认记录；采购仍需通过 T3 绑定/确认货源，通过 T5 创建采购单。新快照缺失的货源只停用为不可用于新采购，仍保留在目录与历史引用中。
 - `/ops/snapshots/import` 的 `X-Ops-Token` 是本地演示/运维级受控入口，不是生产级认证边界；默认令牌 `local-demo-ops-token` 仅用于本地演示，可用 `MABANG_OPS_TOKEN` 覆盖。导入令牌不会出现在 `/api/me` 权限、前端页面或业务角色流程中。
-- 店铺 `INVENTORY_RECOVERED` 恢复事件表与读取已就绪；首次上架使全仓可卖库存大于 0 时由后续 T10 上架流程写入事件。
+- 店铺 `INVENTORY_RECOVERED` 恢复事件由首次上架写入；T13 起同事务追加一条只读审计 `STORE_INVENTORY_RECOVERED` 供统一时间线展示，
+  不新增业务状态或改变上架/关闭语义。
 - 目录页的价格与起订量是 1688 列表展示口径，未在详情页复核；不得当作成交价、阶梯价或当前有效报价。
 - 首版无登录：`X-Demo-Operator` 是演示身份标识而非安全认证边界。
 - 快照只有 120 条真实货源（两个公开 SEO 频道页各 60 条），没有扩充为 200 条，也没有新增任何真实采集或绕过登录/验证码的能力。

@@ -1588,3 +1588,242 @@ export interface WarehouseListingActionResult {
   auditEventId: number;
   message: string;
 }
+
+/* ------------------------------ T13 老板总览、下钻与统一时间线 ------------------------------ */
+
+export interface OverviewStoreShortageItem {
+  skuCode: string;
+  skuName: string;
+  status: string;
+  statusLabel: string;
+  sellableStock: number;
+  outOfStockDays: number;
+  imagePath: string;
+  imageCached: boolean;
+  drillPath: string;
+  skuPath: string;
+}
+
+export interface OverviewStoreStatus {
+  status: string;
+  statusLabel: string;
+  sellableStock: number;
+  outOfStockDays: number;
+  outOfStockSkuCount: number;
+  onSaleSkuCount: number;
+  outOfStockItems: OverviewStoreShortageItem[];
+  statusNote: string;
+  outOfStockNote: string;
+  drillPath: string;
+}
+
+export interface OverviewInTransitItem {
+  purchaseOrderId: string;
+  purchaseOrderPath: string;
+  supplierName: string;
+  stageCode: string;
+  stageLabel: string;
+  shipmentBatchId: string;
+  shipmentBatchNo: string;
+  lineNo: number;
+  skuCode: string;
+  skuName: string;
+  warehouseId: string;
+  warehouseName: string;
+  supplierDeclaredQuantity: number;
+  warehouseReceivedQuantity: number;
+  inTransitQuantity: number;
+  drillPath: string;
+}
+
+export interface OverviewInTransit {
+  totalQuantity: number;
+  orderCount: number;
+  batchCount: number;
+  items: OverviewInTransitItem[];
+  note: string;
+}
+
+export interface OverviewPendingDiscrepancyItem {
+  discrepancyId: string;
+  purchaseOrderId: string;
+  purchaseOrderPath: string;
+  supplierName: string;
+  lineNo: number;
+  skuCode: string;
+  skuName: string;
+  discrepancyType: string;
+  typeLabel: string;
+  quantity: number;
+  unitPrice: string;
+  amount: string;
+  amountBasis: string;
+  status: string;
+  statusLabel: string;
+  createdAt: string;
+  drillPath: string;
+}
+
+export interface OverviewPendingDiscrepancies {
+  count: number;
+  totalQuantity: number;
+  totalAmount: string;
+  items: OverviewPendingDiscrepancyItem[];
+  note: string;
+}
+
+export interface OverviewPendingRefundItem {
+  purchaseOrderId: string;
+  purchaseOrderPath: string;
+  supplierId: string;
+  supplierName: string;
+  outstandingAmount: string;
+  outstandingQuantity: number;
+  processedRefundAmount: string;
+  refundArrivedAmount: string;
+  refundArrivedQuantity: number;
+  refundStatus: string;
+  refundStatusLabel: string;
+  stageCode: string;
+  stageLabel: string;
+  drillPath: string;
+  financePath: string;
+}
+
+export interface OverviewPendingRefunds {
+  orderCount: number;
+  outstandingAmount: string;
+  outstandingQuantity: number;
+  processedRefundAmount: string;
+  refundArrivedAmount: string;
+  items: OverviewPendingRefundItem[];
+  note: string;
+}
+
+export interface OverviewStageBucket {
+  stageCode: string;
+  stageLabel: string;
+  orderCount: number;
+  totalQuantity: number;
+  totalAmount: string;
+  purchaseOrderIds: string[];
+  drillPath: string;
+}
+
+export interface OverviewOrderItem {
+  purchaseOrderId: string;
+  supplierName: string;
+  skuCodes: string[];
+  stageCode: string;
+  stageLabel: string;
+  totalAmount: string;
+  totalQuantity: number;
+  platformPaidQuantity: number;
+  supplierDeclaredShippedQuantity: number;
+  inTransitQuantity: number;
+  warehouseReceivedQuantity: number;
+  acceptedQualifiedQuantity: number;
+  listedSellableQuantity: number;
+  defectiveQuantity: number;
+  cancelledUnshippedQuantity: number;
+  settledQuantity: number;
+  pendingDiscrepancyCount: number;
+  acceptedCost: string;
+  supplierPendingRefund: string;
+  refundArrivedAmount: string;
+  supplierRefundOutstandingAmount: string;
+  closed: boolean;
+  createdAt: string;
+  drillPath: string;
+}
+
+export interface OverviewPurchaseOrders {
+  totalOrders: number;
+  openOrders: number;
+  closedOrders: number;
+  totalAmount: string;
+  totalQuantity: number;
+  stages: OverviewStageBucket[];
+  orders: OverviewOrderItem[];
+  note: string;
+}
+
+export interface OverviewTimelineSummary {
+  eventCount: number;
+  latestOccurredAt: string | null;
+  drillPath: string;
+  note: string;
+}
+
+export interface OwnerOverview {
+  generatedAt: string;
+  timeZone: string;
+  dataSource: string;
+  dataSourceLabel: string;
+  store: OverviewStoreStatus;
+  inTransit: OverviewInTransit;
+  pendingDiscrepancies: OverviewPendingDiscrepancies;
+  pendingRefunds: OverviewPendingRefunds;
+  purchaseOrders: OverviewPurchaseOrders;
+  timeline: OverviewTimelineSummary;
+  dataSourceLegend: DataSourceLegendItem[];
+  notes: Record<string, string>;
+}
+
+export interface TimelineOperator {
+  id: string;
+  name: string;
+  role: string;
+  roleLabel: string;
+}
+
+export interface TimelineQuantity {
+  label: string;
+  value: string;
+  unit: string;
+}
+
+export interface TimelineSource {
+  label: string;
+  value: string;
+  url: string | null;
+}
+
+export interface TimelineEvent {
+  id: number;
+  occurredAt: string;
+  operator: TimelineOperator;
+  action: string;
+  actionLabel: string;
+  category: string;
+  categoryLabel: string;
+  objectType: string;
+  objectId: string;
+  objectLabel: string;
+  purchaseOrderId: string | null;
+  skuCode: string | null;
+  summary: string;
+  source: string;
+  sourceLabel: string;
+  details: Record<string, unknown>;
+  quantities: TimelineQuantity[];
+  amount: string | null;
+  amountLabel: string | null;
+  amountBasis: string | null;
+  sources: TimelineSource[];
+  simulated: boolean;
+  simulationLabel: string | null;
+  drillPath: string | null;
+}
+
+export interface TimelinePage {
+  items: TimelineEvent[];
+  page: number;
+  size: number;
+  total: number;
+  totalPages: number;
+  scope: string;
+  purchaseOrderId: string | null;
+  appliedFilters: Record<string, string>;
+  notes: string[];
+}

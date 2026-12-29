@@ -40,8 +40,9 @@ public class PurchaseOrderController {
     @GetMapping
     public PageResponse<PurchaseOrderListItemView> list(
             @RequestParam(defaultValue = "1") int page,
-            @RequestParam(defaultValue = "20") int size) {
-        return purchaseOrderService.list(page, size);
+            @RequestParam(defaultValue = "20") int size,
+            @RequestParam(required = false) String stage) {
+        return purchaseOrderService.list(page, size, stage);
     }
 
     @GetMapping("/creation-options")

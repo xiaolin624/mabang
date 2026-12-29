@@ -264,6 +264,49 @@ public class WarehouseListingService {
         long auditEventId = auditService.record(context, ACTION_WAREHOUSE_LISTING_RECORDED, "SHIPMENT_BATCH",
                 batch.shipmentBatchId(), summary, details, DataSourceKinds.WAREHOUSE_LISTING_ACTION);
 
+        // T13：店铺恢复是独立主线事实，追加一条只读审计事件（与现有店铺恢复事件同事务、同来源），
+        // 供采购单详情与全局统一时间线完整展示；不改变任何业务状态或既有语义。
+        if (storeRecoveryEventId != null && primaryStore != null) {
+            Map<String, Object> recoveryDetails = new LinkedHashMap<>();
+            recoveryDetails.put("storeId", primaryStore.storeId());
+            recoveryDetails.put("storeName", primaryStore.name());
+            recoveryDetails.put("purchaseOrderId", batch.purchaseOrderId());
+            recoveryDetails.put("skuCode", batch.skuCode());
+            recoveryDetails.put("skuName", batch.skuName());
+            recoveryDetails.put("listingId", listingId);
+            recoveryDetails.put("listingNo", listingId);
+            recoveryDetails.put("shipmentBatchId", batch.shipmentBatchId());
+            recoveryDetails.put("lineId", batch.lineId());
+            recoveryDetails.put("lineNo", batch.lineNo());
+            recoveryDetails.put("warehouseId", batch.warehouseId());
+            recoveryDetails.put("warehouseName", batch.warehouseName());
+            recoveryDetails.put("storeRecoveryEventId", storeRecoveryEventId);
+            recoveryDetails.put("storeEventType", STORE_EVENT_INVENTORY_RECOVERED);
+            recoveryDetails.put("statusBefore", "OUT_OF_STOCK");
+            recoveryDetails.put("statusBeforeLabel", "断货");
+            recoveryDetails.put("statusAfter", "ON_SALE");
+            recoveryDetails.put("statusAfterLabel", "在售");
+            recoveryDetails.put("sellableBeforeQuantity", sellableBefore);
+            recoveryDetails.put("sellableAfterQuantity", sellableAfter);
+            recoveryDetails.put("listedQuantity", request.quantity());
+            recoveryDetails.put("operatorId", context.operator().id());
+            recoveryDetails.put("operatorName", context.operator().name());
+            recoveryDetails.put("operatorRole", context.role().name());
+            recoveryDetails.put("dataSource", DataSourceKinds.WAREHOUSE_LISTING_ACTION);
+            recoveryDetails.put("dataSourceLabel",
+                    DataSourceKinds.label(DataSourceKinds.WAREHOUSE_LISTING_ACTION));
+            recoveryDetails.put("doesNotWrite", List.of("STORE_OCCUPATION", "STOCK_DEDUCTION",
+                    "ACCEPTED_COST", "PREPAYMENT", "REFUND"));
+            String recoverySummary = "仓库 " + context.operator().name() + "（" + context.role().getLabel() + "）在"
+                    + batch.warehouseName() + "上架（上架单 " + listingId + "），首次使模拟店铺 "
+                    + primaryStore.storeId() + " 主推 SKU " + batch.skuCode() + " 全仓可卖库存由 " + sellableBefore
+                    + " 变为 " + sellableAfter + " 个，店铺由断货变为在售；写入店铺库存恢复事件 #"
+                    + storeRecoveryEventId + "（来源 " + STORE_EVENT_SOURCE
+                    + "）；店铺只读展示，不占用、不扣减库存，不改变已验收成本或预付款。";
+            auditService.record(context, "STORE_INVENTORY_RECOVERED", "STORE", primaryStore.storeId(),
+                    recoverySummary, recoveryDetails, DataSourceKinds.WAREHOUSE_LISTING_ACTION);
+        }
+
         WarehouseListingRepository.ListingRow listingRow = new WarehouseListingRepository.ListingRow(
                 0L,
                 listingId,

@@ -13,6 +13,7 @@ import type {
   PurchaseOrderAcceptedCostLine,
   PurchaseOrderDetail,
   PurchaseOrderPlatformActionResult,
+  TimelinePage as TimelinePageData,
   WarehouseAcceptance,
   WarehouseListing,
 } from '../api/types';
@@ -23,6 +24,7 @@ import { ErrorBlock, LoadingBlock } from '../components/PageStates';
 import { ProductImage } from '../components/ProductImage';
 import { QuantityChainPanel } from '../components/QuantityChain';
 import { ShipmentBatchesPanel } from '../components/ShipmentBatchesPanel';
+import { TimelineList } from '../components/TimelineList';
 import { useOperator } from '../context/OperatorContext';
 import { formatDateTime } from '../utils/format';
 
@@ -45,6 +47,8 @@ export default function PurchaseOrderDetailPage() {
   const [actionMessage, setActionMessage] = useState<string | null>(null);
   const [actionError, setActionError] = useState<ApiRequestError | null>(null);
   const [actionBusy, setActionBusy] = useState<'simulate' | 'pull' | null>(null);
+  const [timeline, setTimeline] = useState<TimelinePageData | null>(null);
+  const [timelineError, setTimelineError] = useState<ApiRequestError | null>(null);
   const createdMessage =
     (location.state as { createdMessage?: string } | null)?.createdMessage ?? null;
 
@@ -102,6 +106,46 @@ export default function PurchaseOrderDetailPage() {
       cancelled = true;
     };
   }, [operatorId, purchaseOrderId, reloadTick]);
+
+  // T13 统一时间线：与全局时间线使用同一组审计事件（服务端同一事件模型）；采购单任一动作更新后重新读取。
+  useEffect(() => {
+    if (!operatorId || !purchaseOrderId || !order) {
+      return undefined;
+    }
+    let cancelled = false;
+    setTimelineError(null);
+    apiGet<TimelinePageData>(
+      `/api/purchase-orders/${encodeURIComponent(purchaseOrderId)}/timeline`,
+      operatorId,
+      { page: 1, size: 100 },
+    )
+      .then((result) => {
+        if (!cancelled) {
+          setTimeline(result);
+        }
+      })
+      .catch((requestError: unknown) => {
+        if (!cancelled) {
+          setTimelineError(asApiError(requestError));
+          setTimeline(null);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [operatorId, purchaseOrderId, order]);
+
+  // 支持从总览下钻到具体差异/批次锚点与采购单时间线。
+  useEffect(() => {
+    if (!order || !location.hash) {
+      return undefined;
+    }
+    const targetId = decodeURIComponent(location.hash.replace(/^#/, ''));
+    const timer = window.setTimeout(() => {
+      document.getElementById(targetId)?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    }, 180);
+    return () => window.clearTimeout(timer);
+  }, [order, location.hash, timeline]);
 
   const pageHead = (
     <div className="page-head">
@@ -416,7 +460,7 @@ export default function PurchaseOrderDetailPage() {
         </div>
       </section>
 
-      <section className="panel po-closing" aria-label="采购单关闭与最终对账">
+      <section className="panel po-closing" id="purchase-order-closing" aria-label="采购单关闭与最终对账">
         <div className="panel-head">
           <h2 className="panel-title">
             采购单关闭与最终对账（T12）
@@ -1173,6 +1217,37 @@ export default function PurchaseOrderDetailPage() {
             </div>
           </article>
         ))}
+      </section>
+
+      <section className="panel po-timeline" id="purchase-order-timeline" aria-label="统一时间线">
+        <div className="panel-head">
+          <h2 className="panel-title">
+            统一时间线（T13）
+            <span className="count-chip">{timeline?.total ?? '—'} 条审计事件</span>
+          </h2>
+          <span className="panel-hint">
+            与全局统一时间线使用同一组审计事件：以图找货及候选来源、货源确认、采购单创建、模拟下单、订单拉取与预付款、
+            发货、实收、验收、上架、店铺恢复、差异创建/处理、退款到账与采购单关闭。采购、仓库、财务、老板、店铺
+            只读看到同一组事实；每个事件包含操作人、角色、时间、对象、关键数量、金额依据与来源。
+          </span>
+        </div>
+        <div className="po-timeline-body">
+          <div className="overview-links overview-links-bottom">
+            <Link to={`/timeline?purchaseOrderId=${encodeURIComponent(order.purchaseOrderId)}`}>
+              在全局统一时间线中查看该采购单
+            </Link>
+          </div>
+          {timelineError ? (
+            <div className="po-action-error" role="alert">
+              <strong>时间线读取失败（{timelineError.code}）</strong>
+              <span>{timelineError.message}</span>
+            </div>
+          ) : !timeline ? (
+            <LoadingBlock text="正在读取该采购单的统一时间线…" />
+          ) : (
+            <TimelineList events={timeline.items} />
+          )}
+        </div>
       </section>
 
       <section className="panel po-scope-note" aria-label="口径与边界说明">
