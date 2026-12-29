@@ -83,6 +83,30 @@ async function waitForHealth(port, child) {
   throw new Error(`等待 /api/health 超时（120 秒）：\n${serverLog.slice(-4000)}`);
 }
 
+/**
+ * T2/T15：真实模型下准备/启动流程应在第一个用户查询前预热 AI 索引。
+ * 确定性替身或模型不可用时跳过（离线/无模型缓存的生命周期验证仍可运行）；
+ * 真实模型可用时轮询状态接口直到索引 READY，不发起任何以图找货请求。
+ */
+async function assertWarmAiIndexWhenRealModel(port, label) {
+  const status = await getJson(port, '/api/ai/status', 'op-owner');
+  if (!status.available || status.model?.provider !== 'CHINESE_CLIP') {
+    console.log(`[lifecycle] ${label}：未启用真实 Chinese-CLIP 模型（provider=${status.model?.provider}），跳过启动预热索引检查。`);
+    return;
+  }
+  const deadline = Date.now() + 240_000;
+  let current = status;
+  while (Date.now() < deadline && current.index?.state !== 'READY') {
+    await sleep(500);
+    current = await getJson(port, '/api/ai/status', 'op-owner');
+  }
+  assert(current.index?.state === 'READY',
+    `${label}：真实模型下启动预热应在首个用户查询前完成，实际索引状态 ${current.index?.state}`);
+  assert(current.index?.indexedOffers === 119 && current.index?.totalOffers === 120,
+    `${label}：预热索引应覆盖 119/120 条真实货源，实际 ${current.index?.indexedOffers}/${current.index?.totalOffers}`);
+  console.log(`[lifecycle] ${label}：真实模型 AI 索引已在首次查询前预热（${current.index.indexedOffers}/${current.index.totalOffers}，buildMs=${current.index.buildMs}）。`);
+}
+
 async function stopServer(child) {
   if (!child || child.exitCode !== null) {
     return;
@@ -158,6 +182,7 @@ async function runOnce(port, label, mutate) {
   try {
     await waitForHealth(port, child);
     const before = await assertInitialState(port, label);
+    await assertWarmAiIndexWhenRealModel(port, label);
     if (mutate) {
       const response = await fetch(
         `http://127.0.0.1:${port}/api/replenishment/suggestions/SKU-0001/override`,

@@ -19,6 +19,7 @@ public class AiProperties {
     private int maxImageDimension = 8192;
     private long maxImagePixels = 24_000_000L;
     private int phashNearDuplicateMaxDistance = 10;
+    private boolean warmIndexOnStartup = true;
 
     public String getProvider() {
         return provider;
@@ -95,6 +96,19 @@ public class AiProperties {
 
     public void setPhashNearDuplicateMaxDistance(int phashNearDuplicateMaxDistance) {
         this.phashNearDuplicateMaxDistance = phashNearDuplicateMaxDistance;
+    }
+
+    /**
+     * 是否在应用启动（准备/起始流程完成时）预热并缓存 119 张真实源图的嵌入索引。
+     * 演示/真实模型默认开启，使第一个用户以图找货之前索引已经就绪；确定性测试与浏览器测试显式关闭，
+     * 避免在每个测试上下文重复构建索引。关闭后仍保留首次检索按需构建的兼容行为。
+     */
+    public boolean isWarmIndexOnStartup() {
+        return warmIndexOnStartup;
+    }
+
+    public void setWarmIndexOnStartup(boolean warmIndexOnStartup) {
+        this.warmIndexOnStartup = warmIndexOnStartup;
     }
 
     public int effectiveThreads() {

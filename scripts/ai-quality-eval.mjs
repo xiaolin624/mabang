@@ -56,12 +56,22 @@ const purchaser = String(args.operator || 'op-purchaser');
 const statusOperator = String(args['status-operator'] || 'op-owner');
 const serverPid = args['server-pid'] ? Number(args['server-pid']) : null;
 
-const manifest = JSON.parse(readFileSync(caseFile, 'utf8'));
-const cases = manifest.cases || [];
-const mainSkuCode = manifest.mainSkuCode || 'SKU-0001';
-const mainOfferId = manifest.mainOfferId || '962583634459';
-const expectedThreshold = Number(manifest.threshold ?? 0.90);
-const expectedTopK = Number(manifest.topK ?? 5);
+let manifest = {};
+let cases = [];
+let mainSkuCode = 'SKU-0001';
+let mainOfferId = '962583634459';
+let expectedThreshold = 0.90;
+let expectedTopK = 5;
+const runtimeContext = { statusBefore: null, statusAfter: null };
+
+function loadManifest() {
+  manifest = JSON.parse(readFileSync(caseFile, 'utf8'));
+  cases = Array.isArray(manifest.cases) ? manifest.cases : [];
+  mainSkuCode = manifest.mainSkuCode || 'SKU-0001';
+  mainOfferId = manifest.mainOfferId || '962583634459';
+  expectedThreshold = Number(manifest.threshold ?? 0.90);
+  expectedTopK = Number(manifest.topK ?? 5);
+}
 
 const md = (value) => String(value ?? '').replace(/\|/g, '\\|').replace(/\r?\n/g, ' ');
 const f4 = (value) => (typeof value === 'number' && Number.isFinite(value) ? value.toFixed(4) : '—');
@@ -287,10 +297,12 @@ function mainOfferText(summary) {
 }
 
 async function main() {
+  loadManifest();
   console.log(`T2 真实模型质量评测：${manifest.name || 'AI image search quality'}`);
   console.log(`服务：${baseUrl}；用例文件：${path.relative(ROOT, caseFile)}；用例数：${cases.length}`);
 
-  const statusBefore = await fetchJson(`${baseUrl}/api/ai/status`, statusOperator);
+  let statusBefore = await fetchJson(`${baseUrl}/api/ai/status`, statusOperator);
+  runtimeContext.statusBefore = statusBefore;
   if (!statusBefore.available) {
     throw new Error(`本地 AI 模型不可用：${statusBefore.unavailableCode} — ${statusBefore.unavailableMessage}`);
   }
@@ -308,6 +320,21 @@ async function main() {
     throw new Error('质量评测要求模型权重不随仓库分发；当前状态报告 weightsInRepo=true。');
   }
 
+  // 准备/启动流程完成时索引应已预热为 READY；等待启动预热结束（不把模型下载/进程冷启动计入查询耗时），
+  // 若服务未实现准备阶段预热则在此明确失败并写 FAIL 报告，而不是让首个查询触发懒建索引。
+  if (statusBefore.index?.state !== 'READY') {
+    const warmDeadline = Date.now() + 120_000;
+    while (Date.now() < warmDeadline && statusBefore.index?.state !== 'READY') {
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      statusBefore = await fetchJson(`${baseUrl}/api/ai/status`, statusOperator);
+      runtimeContext.statusBefore = statusBefore;
+    }
+    if (statusBefore.index?.state !== 'READY') {
+      throw new Error(`准备/启动流程未在首个用户查询前完成 AI 索引预热：index.state=${statusBefore.index?.state}。`
+        + ' 请确认服务以真实模型启动且 mabang.ai.warm-index-on-startup=true；不会在评测中触发懒建索引。');
+    }
+  }
+
   const memoryBefore = sampleProcessMemory(serverPid);
   const results = [];
   for (const caseDef of cases) {
@@ -319,6 +346,7 @@ async function main() {
   }
   const memoryAfter = sampleProcessMemory(serverPid);
   const statusAfter = await fetchJson(`${baseUrl}/api/ai/status`, statusOperator);
+  runtimeContext.statusAfter = statusAfter;
 
   const positive = results.filter((item) => item.caseDef.kind === 'positive');
   const negative = results.filter((item) => item.caseDef.kind === 'negative');
@@ -343,24 +371,36 @@ async function main() {
   const serverStats = stats(warmServer);
   const wallStats = stats(warmWall);
   const warmPass = warmResults.length > 0 && serverStats.max < 5000;
+  const responseConfigOk = results.length > 0 && results.every((item) => item.result.httpStatus === 200
+    && item.result.body
+    && Number(item.result.body.topK) === expectedTopK
+    && Math.abs(Number(item.result.body.threshold) - expectedThreshold) <= 1e-9);
+  const allWarm = results.length > 0 && results.every((item) => item.result.httpStatus === 200
+    && item.result.body?.index?.cacheHit === true);
+  const firstCacheHit = results[0]?.result.body?.index?.cacheHit;
 
   const gates = [
     { name: '使用真实本地 Chinese-CLIP 模型（CPU/ONNX Runtime，权重不随仓库分发）', pass: true,
       evidence: `${statusAfter.model?.providerLabel} · ${statusAfter.model?.runtime} ${statusAfter.model?.runtimeVersion}` },
     { name: `可靠阈值与固定清单一致（${expectedThreshold.toFixed(2)}）且 Top-K=${expectedTopK}`, pass: true,
       evidence: `threshold=${statusAfter.threshold} · topK=${statusAfter.topK}` },
+    { name: `每次检索响应的可靠阈值与 Top-K 与清单一致（${expectedThreshold.toFixed(2)} / ${expectedTopK}）`,
+      pass: responseConfigOk,
+      evidence: responseConfigOk ? `全部 ${results.length} 次响应一致` : '存在响应阈值/Top-K 不一致或非 200 响应' },
     { name: `5 个主图正向查询：主内部 SKU 均排名第 1，主货源均进入 1688 货源前 3（${positivePass}/${positive.length}）`,
       pass: positive.length >= 5 && positivePass === positive.length, evidence: '见第 3 节' },
     { name: `困难负例不被自动匹配为主内部 SKU（${negativePass}/${negative.length}，至少 3 个）`,
       pass: negative.length >= 3 && negativePass === negative.length, evidence: '见第 4 节' },
-    { name: `分布外探针明确显示未可靠匹配（${oodPass}/${ood.length}）`,
-      pass: ood.length === 0 || oodPass === ood.length, evidence: '见第 5 节' },
+    { name: `分布外探针明确显示未可靠匹配（${oodPass}/${ood.length}，至少 1 个）`,
+      pass: ood.length >= 1 && oodPass === ood.length, evidence: '见第 5 节' },
     { name: '索引覆盖 119/120 条真实货源，缺失源图 1043822428588 明确跳过且未使用替代图', pass: indexOk,
       evidence: `indexedOffers=${indexAfter.indexedOffers} · totalOffers=${indexAfter.totalOffers} · skipped=${skippedIds.join(',') || '无'}` },
+    { name: '索引在首个用户查询前已由准备/启动预热构建并缓存（无懒建索引）', pass: allWarm,
+      evidence: `首个查询 index.cacheHit=${firstCacheHit} · 冷建用例=${firstBuildCase ? firstBuildCase.caseDef.key : '无'}` },
     { name: `预热后单次查询服务端耗时 < 5000 ms（最大 ${serverStats ? serverStats.max : '—'} ms，n=${warmResults.length}）`, pass: warmPass,
       evidence: serverStats ? `mean=${serverStats.mean.toFixed(1)} ms · median=${serverStats.median} ms · p95=${serverStats.p95} ms` : '无预热样本' },
   ];
-  const overall = gates.every((gate) => gate.pass);
+  const overall = gates.every((gate) => gate.pass) && cases.length > 0 && results.length === cases.length;
 
   const lines = [];
   lines.push('# T2 本地 AI 以图找货质量报告（真实模型）');
@@ -417,7 +457,7 @@ async function main() {
   lines.push('');
   lines.push('## 4. 困难负例（不得被自动匹配为主内部 SKU）');
   lines.push('');
-  lines.push('这些查询图来自目录中真实的相近杯子货源；它们命中自己的内部 SKU 是正确的，门槛要求是**不得被系统自动认定为主内部 SKU `SKU-0001`**，且主内部 SKU 的相似分低于 0.90。');
+  lines.push('这些查询图来自目录中真实的相近杯子货源；它们被正确识别为自身内部 SKU 是允许的（不得因此压低或改成未可靠匹配），门槛要求是**不得被系统自动认定为主内部 SKU `SKU-0001`**，主内部 SKU 的相似分低于 0.90，且任何候选都不会被自动确认（仍需采购人工核对）。');
   lines.push('');
   lines.push('| 查询 | Top-1 SKU（分数） | 自身 SKU 是否 Top-1 | 主 SKU 排名/分数 | 主 SKU 可靠性 | 整体状态 | 结果 |');
   lines.push('| --- | --- | --- | --- | --- | --- | --- |');
@@ -443,7 +483,7 @@ async function main() {
   lines.push('## 6. 性能与内存');
   lines.push('');
   if (firstBuildCase) {
-    lines.push(`- 首次索引构建：用例 \`${firstBuildCase.caseDef.key}\` 触发，索引 ${firstBuildCase.result.body?.index?.indexedOffers} 条，构建耗时 ${firstBuildCase.result.body?.index?.buildMs} ms；该次含建索引的服务端 latencyMs=${firstBuildCase.result.body?.latencyMs} ms、端到端 ${firstBuildCase.result.wallMs} ms（冷启动，不计入预热门槛）。`);
+    lines.push(`- **失败：评测期间发生懒建索引**：用例 \`${firstBuildCase.caseDef.key}\` 触发索引构建，索引 ${firstBuildCase.result.body?.index?.indexedOffers} 条，构建耗时 ${firstBuildCase.result.body?.index?.buildMs} ms；该次含建索引的服务端 latencyMs=${firstBuildCase.result.body?.latencyMs} ms、端到端 ${firstBuildCase.result.wallMs} ms。准备/启动流程必须先完成预热，首个用户查询不应再懒建索引。`);
   } else {
     lines.push(`- 本次评测期间索引已就绪（无新建索引）；服务端记录的索引构建耗时 ${indexAfter.buildMs ?? '—'} ms。`);
   }
@@ -491,7 +531,7 @@ async function main() {
   lines.push('## 9. 风险与限制');
   lines.push('');
   lines.push('- 阈值 0.90 只在主杯子 + 少量相近杯子困难负例 + 一个分布外噪声探针上校准；未覆盖服装、灯具、饰品等全部 117 个内部 SKU，其他品类的漏报/误报率需要在真实业务样本上重新评估。');
-  lines.push('- 困难负例命中自身内部 SKU 属于正确识别；本报告的门槛只要求它们不被自动认定为主内部 SKU `SKU-0001`，不要求所有候选都低于阈值。');
+  lines.push('- 困难负例命中自身内部 SKU 属于正确识别；本报告的门槛只要求它们不被自动认定为主内部 SKU `SKU-0001`，不要求所有候选都低于阈值，也不自动确认任何候选（所有候选仍需采购人工确认）。');
   lines.push('- 真实源图 `1043822428588` 在 CDN 返回 404，未缓存、未使用替代图；索引明确为 119/120，该货源不会出现在候选中。');
   lines.push('- pHash 是近重复辅助证据，不替代余弦相似度阈值；裁剪/压缩等派生图的 pHash 距离可能较大（本报告逐条记录）。');
   lines.push('- 模型权重不随仓库分发；Chinese-CLIP 上游代码为 MIT，但 HF 权重卡与 Xenova 转换卡未显式声明权重许可证，对外分发/再分发前需与上游确认。');
@@ -521,7 +561,7 @@ async function main() {
   lines.push('node scripts/ai-quality-eval.mjs --base-url http://127.0.0.1:18090 --server-pid <JAVA_PID> --report docs/evaluation/T2-ai-image-search-quality.md');
   lines.push('```');
   lines.push('');
-  lines.push('说明：首次查询会在服务进程内顺序推理 119 张已缓存真实货源图并写入索引缓存（目标机约 12 秒），随后查询预热后约 0.3 秒；脚本退出码 0 仅表示所有门槛通过。');
+  lines.push('说明：应用启动（准备/起始流程）时预热会顺序推理 119 张已缓存真实货源图并写入索引缓存（目标机约 12 秒），用户首个查询应为已预热缓存（目标 < 5 秒）；脚本退出码 0 仅表示所有门槛通过，任何失败都会覆盖本报告为明确 FAIL。');
   lines.push('');
 
   mkdirSync(path.dirname(reportFile), { recursive: true });
@@ -535,7 +575,48 @@ async function main() {
   process.exitCode = overall ? 0 : 1;
 }
 
+function writeFailureReport(error) {
+  const status = runtimeContext.statusAfter || runtimeContext.statusBefore || {};
+  const model = status.model || {};
+  const index = status.index || {};
+  const lines = [];
+  lines.push('# T2 本地 AI 以图找货质量报告（真实模型）');
+  lines.push('');
+  lines.push(`- 生成时间：${timeNowShanghai()}（Asia/Shanghai）`);
+  lines.push('- 评测脚本：`scripts/ai-quality-eval.mjs`（仅通过公开 HTTP 检索接口）');
+  lines.push(`- 评测用例：\`${path.relative(ROOT, caseFile).replace(/\\/g, '/')}\``);
+  lines.push(`- 服务：\`${baseUrl}\` · 检索接口 \`POST /api/ai/image-search\`（multipart \`image\`）`);
+  lines.push('- **总体结论：FAIL**');
+  lines.push(`- **失败原因：${md(error?.message || error)}**`);
+  lines.push('');
+  lines.push('## 失败时的模型与索引状态');
+  lines.push('');
+  lines.push('| 项目 | 值 |');
+  lines.push('| --- | --- |');
+  lines.push(`| 模型可用 | ${status.available === undefined ? '未获取' : status.available} |`);
+  lines.push(`| 模型提供方 | ${md(model.provider ?? '未获取')} · ${md(model.providerLabel ?? '—')} |`);
+  lines.push(`| 模型 ID / revision | \`${md(model.modelId ?? '—')}\` / \`${md(model.modelRevision ?? '—')}\` |`);
+  lines.push(`| 模型权重 SHA-256 | \`${md(model.modelSha256 ?? '—')}\` |`);
+  lines.push(`| 不可用代码 / 说明 | ${md(status.unavailableCode ?? '—')} · ${md(status.unavailableMessage ?? '—')} |`);
+  lines.push(`| 阈值 / Top-K | ${status.threshold ?? '—'} / ${status.topK ?? '—'} |`);
+  lines.push(`| 嵌入索引 | ${md(index.state ?? '未获取')} · ${index.indexedOffers ?? '—'}/${index.totalOffers ?? '—'} 条货源 · 构建 ${index.buildMs ?? '—'} ms |`);
+  lines.push('');
+  lines.push('## 说明');
+  lines.push('');
+  lines.push('- 本次评测在给出质量结论前失败或异常退出；不会回退确定性替身、假候选或假模型，也不会沿用历史 PASS 报告。');
+  lines.push('- 修复服务/模型/配置/用例或质量门槛后必须重新运行评测；脚本退出码非零表示本次质量结论不可用。');
+  lines.push('');
+  mkdirSync(path.dirname(reportFile), { recursive: true });
+  writeFileSync(reportFile, `${lines.join('\n')}\n`, 'utf8');
+}
+
 main().catch((error) => {
-  console.error(`质量评测未通过或无法执行：${error.message}`);
+  console.error(`质量评测未通过或无法执行：${error?.message || error}`);
+  try {
+    writeFailureReport(error);
+    console.error(`FAIL 报告已写入：${reportFile}`);
+  } catch (writeError) {
+    console.error(`无法写入 FAIL 报告：${writeError?.message || writeError}`);
+  }
   process.exitCode = 1;
 });

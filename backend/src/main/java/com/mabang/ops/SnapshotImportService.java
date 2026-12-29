@@ -29,6 +29,7 @@ import java.security.MessageDigest;
 import java.time.OffsetDateTime;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
@@ -572,12 +573,17 @@ public class SnapshotImportService {
 
     private SnapshotImportResult importInTransaction(ParsedSnapshot snapshot, String contentHash,
                                                      String sourceName) {
+        String semanticHash = semanticHash(snapshot);
         Optional<ImportRow> existing = repository.findImportBySnapshotId(snapshot.snapshotId());
         if (existing.isPresent()) {
             ImportRow row = existing.get();
             // 同一 snapshotId 的重复提交：文件内容一致，或按字段语义与已导入版本一致（仅 JSON 排版/序列化差异），
-            // 都视为幂等重放；同版本不同业务内容才返回版本冲突，避免误报。
-            if (!row.contentSha256().equals(contentHash) && !semanticallyMatches(snapshot, row.snapshotId())) {
+            // 都视为幂等重放；优先比较导入时保存的规范化语义哈希，即使后续更高版本已把 offers.snapshot_id
+            // 移到新版本，旧版本语义等价的重新提交仍能幂等成功。同版本不同业务内容才返回版本冲突。
+            boolean sameSemantics = row.semanticSha256() != null
+                    ? row.semanticSha256().equals(semanticHash)
+                    : semanticallyMatches(snapshot, row.snapshotId());
+            if (!row.contentSha256().equals(contentHash) && !sameSemantics) {
                 throw versionConflict(snapshot.snapshotId(),
                         "该快照版本已导入过，但本次文件内容与既有记录不一致；快照版本不可覆盖，请使用新的 snapshotId。");
             }
@@ -715,7 +721,7 @@ public class SnapshotImportService {
         OffsetDateTime now = clock.now();
         String note = "变更摘要：新增 " + added + " 条，更新 " + updated + " 条，停用 " + deactivated + " 条，未变 "
                 + unchanged + " 条；货源总数 " + totalAfter + "。停用仅表示不可用于新采购，不删除货源、绑定、来源证据或历史采购单引用。";
-        repository.insertImport(snapshot.snapshotId(), contentHash, now,
+        repository.insertImport(snapshot.snapshotId(), contentHash, semanticHash, now,
                 AuditService.SnapshotOperationsIdentity.OPERATOR_ID,
                 AuditService.SnapshotOperationsIdentity.OPERATOR_NAME, sourceName, snapshot.capturedAt(),
                 snapshot.offerCount(), totalAfter, added, updated, deactivated, unchanged, summaryJson, note);
@@ -797,6 +803,75 @@ public class SnapshotImportService {
             }
         }
         return true;
+    }
+
+    /**
+     * 规范化语义哈希：只覆盖快照版本、来源元数据与逐条货源的业务字段，固定字段顺序、按 offerId 排序；
+     * 忽略 JSON 文件排版、字段顺序、空白以及等价价格表示（如 13.1 与 13.10）。来源文件名称/请求方
+     * 不属于业务语义，不参与哈希（与既有幂等重放口径一致）。
+     */
+    private String semanticHash(ParsedSnapshot snapshot) {
+        Map<String, Object> canonical = new LinkedHashMap<>();
+        canonical.put("snapshotId", snapshot.snapshotId());
+        canonical.put("platform", snapshot.platform());
+        canonical.put("sourceKind", snapshot.sourceKind());
+        canonical.put("capturedAt", snapshot.capturedAt());
+        canonical.put("offerCount", snapshot.offerCount());
+        canonical.put("caveats", snapshot.caveats());
+        List<Map<String, Object>> sources = new ArrayList<>();
+        for (ParsedSource source : snapshot.sources()) {
+            Map<String, Object> item = new LinkedHashMap<>();
+            item.put("file", source.file());
+            item.put("sha256", source.sha256());
+            item.put("channelKeyword", source.channelKeyword());
+            item.put("channelUrl", source.channelUrl());
+            item.put("capturedAt", source.capturedAt());
+            item.put("cardCount", source.cardCount());
+            item.put("parsedCount", source.parsedCount());
+            item.put("duplicateCount", source.duplicateCount());
+            item.put("note", source.note());
+            sources.add(item);
+        }
+        canonical.put("sources", sources);
+        List<ParsedOffer> sortedOffers = new ArrayList<>(snapshot.offers());
+        sortedOffers.sort(Comparator.comparing(ParsedOffer::offerId));
+        List<Map<String, Object>> offers = new ArrayList<>();
+        for (ParsedOffer offer : sortedOffers) {
+            Map<String, Object> item = new LinkedHashMap<>();
+            item.put("platform", offer.platform());
+            item.put("offerId", offer.offerId());
+            item.put("title", offer.title());
+            item.put("url", offer.url());
+            item.put("imageUrl", offer.imageUrl());
+            item.put("listPrice", normalizedPrice(offer.listPrice()));
+            item.put("currency", offer.currency());
+            item.put("moqText", offer.moqText());
+            item.put("moqQuantity", offer.moqQuantity());
+            item.put("moqUnit", offer.moqUnit());
+            item.put("supplierName", offer.supplierName());
+            item.put("supplierYears", offer.supplierYears());
+            item.put("serviceTags", offer.serviceTags());
+            item.put("channelKeyword", offer.channelKeyword());
+            item.put("channelUrl", offer.channelUrl());
+            item.put("capturedAt", offer.capturedAt());
+            item.put("rawFile", offer.rawFile());
+            item.put("rawSha256", offer.rawSha256());
+            item.put("extraction", offer.extraction());
+            offers.add(item);
+        }
+        canonical.put("offers", offers);
+        return sha256Hex(writeJson(canonical));
+    }
+
+    private static String normalizedPrice(BigDecimal value) {
+        if (value == null) {
+            return null;
+        }
+        BigDecimal stripped = value.stripTrailingZeros();
+        if (stripped.scale() < 0) {
+            stripped = stripped.setScale(0);
+        }
+        return stripped.toPlainString();
     }
 
     private ApiException versionConflict(String snapshotId, String message) {

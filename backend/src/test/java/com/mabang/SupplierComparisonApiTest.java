@@ -719,6 +719,22 @@ class SupplierComparisonApiTest extends ApiTestSupport {
                 .findFirst().orElse(null);
         assertThat(audit).isNotNull();
         assertThat(audit.path("action").asText()).isEqualTo("OFFER_BOUND_TO_SKU");
+        // 审计 API 的服务端标签与统一时间线共用同一来源（此前两处标签已漂移）。
+        assertThat(audit.path("actionLabel").asText()).isEqualTo("为内部 SKU 绑定真实 1688 货源");
+        assertThat(audit.path("category").asText()).isEqualTo("SOURCING");
+        assertThat(audit.path("categoryLabel").asText()).isEqualTo("货源与目录");
+        JsonNode timeline = json(get("/api/timeline", "op-owner",
+                Map.of("action", "OFFER_BOUND_TO_SKU", "size", "100")));
+        JsonNode timelineEvent = null;
+        for (JsonNode item : timeline.path("items")) {
+            if (item.path("id").asLong() == audit.path("id").asLong()) {
+                timelineEvent = item;
+            }
+        }
+        assertThat(timelineEvent).as("绑定事件应出现在统一时间线中").isNotNull();
+        assertThat(timelineEvent.path("actionLabel").asText()).isEqualTo(audit.path("actionLabel").asText());
+        assertThat(timelineEvent.path("category").asText()).isEqualTo(audit.path("category").asText());
+        assertThat(timelineEvent.path("categoryLabel").asText()).isEqualTo(audit.path("categoryLabel").asText());
         assertThat(audit.path("objectType").asText()).isEqualTo("INTERNAL_SKU");
         assertThat(audit.path("objectId").asText()).isEqualTo(skuCode);
         assertThat(audit.path("operator").path("id").asText()).isEqualTo("op-purchaser");

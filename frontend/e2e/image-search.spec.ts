@@ -22,7 +22,7 @@ test.describe('T2 本地 AI 以图找货', () => {
     await expect(page.getByText('AI 建议').first()).toBeVisible();
 
     // 默认身份老板只读：不能上传，页面明确说明原因。
-    await expect(page.locator('.identity-name').filter({ hasText: '王老板' }).first()).toBeVisible();
+    await expect(page.getByRole('status').filter({ hasText: '王老板' }).first()).toBeVisible();
     await expect(page.getByText('当前身份不能上传图片检索')).toBeVisible();
     await expect(page.getByText(/仅采购角色可以上传图片检索/).first()).toBeVisible();
     await expect(page.locator('input[type="file"]')).toBeDisabled();
@@ -30,7 +30,7 @@ test.describe('T2 本地 AI 以图找货', () => {
 
     // 切换到采购：上传入口启用。
     await page.getByRole('button', { name: '切换到采购视角' }).click();
-    await expect(page.locator('.identity-name').filter({ hasText: '林采购' }).first()).toBeVisible();
+    await expect(page.getByRole('status').filter({ hasText: '林采购' }).first()).toBeVisible();
     await expect(page.locator('input[type="file"]')).toBeEnabled();
 
     // 延迟接口响应，确保测试能观察到“上传与识别中”的进行中状态（不替换后端结果）。
@@ -159,7 +159,7 @@ test.describe('T2 本地 AI 以图找货', () => {
     ];
     for (const identity of others) {
       await page.getByRole('button', { name: `切换到${identity.role}视角` }).click();
-      await expect(page.locator('.identity-name').filter({ hasText: identity.name }).first()).toBeVisible();
+      await expect(page.getByRole('status').filter({ hasText: identity.name }).first()).toBeVisible();
       await expect(page.getByText('当前身份不能上传图片检索')).toBeVisible();
       await expect(page.getByText(new RegExp(`当前演示身份「${identity.name}（${identity.role}）`))
         .first()).toBeVisible();

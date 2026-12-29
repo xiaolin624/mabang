@@ -132,39 +132,39 @@ function SuggestionCard({
         </span>
       </div>
       <div className="formula-inputs" role="group" aria-label="补货公式输入">
-        <div className="formula-input">
+        <div className="formula-input" role="group" aria-label={`最近 ${inputs.salesWindowDays} 个完整日模拟销量`}>
           <span className="formula-input-label">
             最近 {inputs.salesWindowDays} 个完整日模拟销量
           </span>
           <strong>{inputs.salesTotal} 个</strong>
           <small>不含当日；不排除断货日（含 0 销量日）</small>
         </div>
-        <div className="formula-input">
+        <div className="formula-input" role="group" aria-label="日均销量">
           <span className="formula-input-label">日均销量</span>
           <strong>{inputs.averageDailySales} 个 / 天</strong>
           <small>{inputs.averageDailySalesBasis}</small>
         </div>
-        <div className="formula-input">
+        <div className="formula-input" role="group" aria-label="交期天数（内部模拟）">
           <span className="formula-input-label">交期天数（内部模拟）</span>
           <strong>{inputs.leadTimeDays} 天</strong>
           <small>内部演示配置，不是 1688 平台字段</small>
         </div>
-        <div className="formula-input">
+        <div className="formula-input" role="group" aria-label="覆盖天数（内部模拟）">
           <span className="formula-input-label">覆盖天数（内部模拟）</span>
           <strong>{inputs.coverageDays} 天</strong>
           <small>内部演示配置，不是 1688 平台字段</small>
         </div>
-        <div className="formula-input">
+        <div className="formula-input" role="group" aria-label="可卖库存（全仓）">
           <span className="formula-input-label">可卖库存（全仓）</span>
           <strong>{inputs.sellableStock} 个</strong>
           <small>只统计已上架的 SELLABLE 库存桶；在途、实收、待上架、残次品不计入</small>
         </div>
-        <div className="formula-input">
+        <div className="formula-input" role="group" aria-label="已采购未验收入库数量">
           <span className="formula-input-label">已采购未验收入库数量</span>
           <strong>{inputs.incomingNotAccepted} 个</strong>
           <small>未关闭采购单中尚未验收合格且未被残次或取消扣除的预期入库数量；由服务端计算</small>
         </div>
-        <div className="formula-input formula-input-target">
+        <div className="formula-input formula-input-target" role="group" aria-label="目标库存（ceil 日均 ×（交期 + 覆盖））">
           <span className="formula-input-label">目标库存（ceil 日均 ×（交期 + 覆盖））</span>
           <strong>{inputs.targetInventory} 个</strong>
           <small>{inputs.targetInventoryBasis}</small>
@@ -408,7 +408,7 @@ export default function ReplenishmentPage() {
       <div className="panel replenishment-scope-note">
         <p>{data.notes.scope}</p>
         <p>
-          数据来源：销量、交期、覆盖天数、库存与补货建议均为内部模拟数据；商品名称与图片来自内部目录主数据与真实 1688 快照。
+          数据来源：销量、交期、覆盖天数、库存与补货建议均为内部模拟数据；内部 SKU 名称与图片来自内部目录主数据与真实 1688 快照。
           补货建议不自动生成采购单。
         </p>
       </div>

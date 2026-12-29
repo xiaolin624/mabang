@@ -12,7 +12,7 @@ const MAIN_PRODUCT = '客户定制款 316 不锈钢卡通吸管保温杯';
 
 async function switchToPurchaser(page: Page) {
   await page.getByRole('button', { name: '切换到采购视角' }).click();
-  await expect(page.locator('.identity-name').filter({ hasText: '林采购' }).first()).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: '林采购' }).first()).toBeVisible();
 }
 
 async function confirmSourceInSourcing(page: Page, skuCode: string, offerId: string, rank = 1) {
@@ -196,9 +196,7 @@ test.describe('T5 采购单创建与独立数量链', () => {
     await expect(suggestionCard.getByText('无需补货').first()).toBeVisible();
     await expect(suggestionCard.getByLabel('补货建议结果')).toContainText('0');
     const formulaInputs = suggestionCard.getByLabel('补货公式输入');
-    const incomingInput = formulaInputs.locator('.formula-input').filter({
-      hasText: '已采购未验收入库数量',
-    });
+    const incomingInput = formulaInputs.getByRole('group', { name: '已采购未验收入库数量' });
     await expect(incomingInput).toContainText('100 个');
     await expect(incomingInput).toContainText('由服务端计算');
     await expect(suggestionCard.getByLabel('补货公式', { exact: true }))
@@ -344,7 +342,7 @@ test.describe('T5 采购单创建与独立数量链', () => {
     ];
     for (const identity of identities) {
       await page.getByRole('button', { name: `切换到${identity.roleLabel}视角` }).click();
-      await expect(page.locator('.identity-name').filter({ hasText: identity.name }).first()).toBeVisible();
+      await expect(page.getByRole('status').filter({ hasText: identity.name }).first()).toBeVisible();
       await expect(page.getByRole('button', { name: '创建采购单' })).toBeDisabled();
       const notice = page.getByLabel('只读或无权提示');
       await expect(notice).toContainText('只有采购');

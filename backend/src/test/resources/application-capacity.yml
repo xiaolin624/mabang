@@ -21,3 +21,4 @@ spring:
 mabang:
   ai:
     provider: deterministic
+    warm-index-on-startup: false

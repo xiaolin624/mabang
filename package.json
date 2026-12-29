@@ -28,6 +28,8 @@
     "reset:demo": "node scripts/reset-demo-db.mjs",
     "verify:assets": "node scripts/verify-demo-assets.mjs",
     "verify:demo": "node scripts/verify-demo-lifecycle.mjs",
+    "verify:ai-index": "node scripts/verify-ai-index-warm.mjs",
+    "test:scripts": "node --test scripts/ai-quality-eval.test.mjs",
     "eval:ai": "node scripts/ai-quality-eval.mjs"
   }
 }

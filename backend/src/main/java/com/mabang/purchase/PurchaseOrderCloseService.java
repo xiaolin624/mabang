@@ -12,7 +12,6 @@ import com.mabang.purchase.PurchaseOrderRepository.OrderRow;
 import com.mabang.purchase.SupplierRefundArrivalRepository.RefundArrivalRow;
 import com.mabang.warehouse.WarehouseAcceptanceRepository;
 import com.mabang.warehouse.WarehouseAcceptanceRepository.DiscrepancyRow;
-import com.mabang.warehouse.WarehouseAcceptanceViews;
 import com.mabang.warehouse.WarehouseListingRepository;
 import com.mabang.warehouse.WarehouseReceiptRepository;
 import org.springframework.stereotype.Service;
@@ -102,38 +101,18 @@ public class PurchaseOrderCloseService {
         int listed = listingRepository.listedQuantityByOrder(purchaseOrderId);
         int receivedOrder = receiptRepository.receivedQuantityByOrder(purchaseOrderId);
 
-        List<DiscrepancyRow> discrepancies = acceptanceRepository.findDiscrepancyItemsByOrder(purchaseOrderId);
-        int pendingDiscrepancyCount = 0;
-        int processedDiscrepancyCount = 0;
-        BigDecimal supplierPendingRefund = BigDecimal.ZERO;
-        int supplierPendingRefundQuantity = 0;
-        for (DiscrepancyRow row : discrepancies) {
-            if (WarehouseAcceptanceViews.DISCREPANCY_STATUS_PENDING.equals(row.status())) {
-                pendingDiscrepancyCount += 1;
-            }
-            if (WarehouseAcceptanceViews.DISCREPANCY_STATUS_PROCESSED.equals(row.status())) {
-                processedDiscrepancyCount += 1;
-                BigDecimal amount = row.refundAmount() == null
-                        ? row.unitPrice().multiply(BigDecimal.valueOf(row.quantity()))
-                                .setScale(2, RoundingMode.HALF_UP)
-                        : row.refundAmount().setScale(2, RoundingMode.HALF_UP);
-                supplierPendingRefund = supplierPendingRefund.add(amount);
-                supplierPendingRefundQuantity += row.quantity();
-            }
-        }
-        supplierPendingRefund = supplierPendingRefund.setScale(2, RoundingMode.HALF_UP);
-
         List<RefundArrivalRow> arrivals = refundArrivalRepository.findByOrder(purchaseOrderId);
-        BigDecimal refundArrivedAmount = BigDecimal.ZERO;
-        int refundArrivedQuantity = 0;
-        for (RefundArrivalRow arrival : arrivals) {
-            refundArrivedAmount = refundArrivedAmount.add(arrival.amount());
-            refundArrivedQuantity += arrival.refundQuantity();
-        }
-        refundArrivedAmount = refundArrivedAmount.setScale(2, RoundingMode.HALF_UP);
-        BigDecimal outstanding = supplierPendingRefund.subtract(refundArrivedAmount).max(BigDecimal.ZERO)
-                .setScale(2, RoundingMode.HALF_UP);
-        int outstandingQuantity = Math.max(0, supplierPendingRefundQuantity - refundArrivedQuantity);
+        List<DiscrepancyRow> discrepancies = acceptanceRepository.findDiscrepancyItemsByOrder(purchaseOrderId);
+        // 与采购单详情/财务视图/退款到账确认共用同一计算来源，避免关闭条件与视图金额分叉。
+        SupplierRefundLedger.RefundSummary refund = SupplierRefundLedger.summarize(discrepancies, arrivals);
+        int pendingDiscrepancyCount = refund.pendingDiscrepancyCount();
+        int processedDiscrepancyCount = refund.processedDiscrepancyCount();
+        BigDecimal supplierPendingRefund = refund.pendingAmount();
+        int supplierPendingRefundQuantity = refund.pendingQuantity();
+        BigDecimal refundArrivedAmount = refund.arrivedAmount();
+        int refundArrivedQuantity = refund.arrivedQuantity();
+        BigDecimal outstanding = refund.outstandingAmount();
+        int outstandingQuantity = refund.outstandingQuantity();
 
         List<CloseConditionView> conditions = new ArrayList<>();
         conditions.add(new CloseConditionView(

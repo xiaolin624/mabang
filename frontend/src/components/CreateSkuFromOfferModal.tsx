@@ -105,18 +105,18 @@ export function CreateSkuFromOfferModal({
             <h3 className="offer-title">{offer.title}</h3>
             <div className="offer-supplier">
               <ShopOutlined />
-              <span>{offer.supplier.name}</span>
+              <span aria-label={`待建档货源供应商 ${offer.supplier.name}`}>{offer.supplier.name}</span>
               <span className="meta-sep">·</span>
               <span>平台年限：{offer.supplier.yearsOnPlatformMissing ? '未提供' : offer.supplier.yearsOnPlatformDisplay}</span>
             </div>
             <div className="create-sku-facts">
               <span>
                 <span className="fact-label">列表展示价</span>
-                <strong>{offer.listPrice === null ? '未提供' : `¥${offer.listPrice}`}</strong>
+                <strong aria-label="待建档货源列表展示价">{offer.listPrice === null ? '未提供' : `¥${offer.listPrice}`}</strong>
               </span>
               <span>
                 <span className="fact-label">起订量</span>
-                <strong>
+                <strong aria-label="待建档货源起订量">
                   {offer.moqMissing ? `未提供（原文：${offer.moqText ?? '未展示'}）` : offer.moqLabel}
                 </strong>
               </span>

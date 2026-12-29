@@ -44,7 +44,7 @@ async function expectTimelineActions(scope: Locator, counts: Record<string, numb
 
 async function switchTo(page: Page, roleLabel: string, name: string) {
   await page.getByRole('button', { name: `切换到${roleLabel}视角` }).click();
-  await expect(page.locator('.identity-name').filter({ hasText: name }).first()).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: name }).first()).toBeVisible();
 }
 
 async function confirmSourceInSourcing(page: Page, skuCode: string, offerId: string, rank = 1) {

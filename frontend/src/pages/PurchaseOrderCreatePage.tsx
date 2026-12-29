@@ -325,7 +325,11 @@ export default function PurchaseOrderCreatePage() {
             </div>
           </div>
           {ineligibleSources.length > 0 && (
-            <div className="po-ineligible-list">
+            <div
+              className="po-ineligible-list"
+              role="region"
+              aria-label="已确认但暂不可用于新采购的货源"
+            >
               <h3 className="po-subtitle">已确认但暂不可用于新采购的货源</h3>
               <ul>
                 {ineligibleSources.map((source) => (

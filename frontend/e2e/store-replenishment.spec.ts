@@ -203,7 +203,7 @@ test.describe('T4 采购补货建议', () => {
     // 审计页可见覆盖动作：原建议、新数量、原因、操作人与角色。
     await page.goto('/audit');
     await expect(page.getByRole('heading', { level: 1, name: '审计事件' })).toBeVisible();
-    const auditRow = page.getByRole('row').filter({ hasText: '补货数量覆盖' }).first();
+    const auditRow = page.getByRole('row').filter({ hasText: '采购覆盖补货数量' }).first();
     await expect(auditRow).toBeVisible();
     await expect(auditRow).toContainText('SKU-0001');
     await expect(auditRow).toContainText('林采购');
