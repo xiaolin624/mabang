@@ -52,6 +52,18 @@ public class ApiException extends RuntimeException {
         return new ApiException(HttpStatus.CONFLICT, ErrorCategory.BUSINESS_STATE, code, message, null);
     }
 
+    public static ApiException serviceUnavailable(String code, String message, Map<String, Object> details) {
+        return new ApiException(HttpStatus.SERVICE_UNAVAILABLE, ErrorCategory.UNAVAILABLE, code, message, details);
+    }
+
+    public static ApiException serviceUnavailable(String code, String message) {
+        return serviceUnavailable(code, message, null);
+    }
+
+    public static ApiException input(String code, String message) {
+        return input(code, message, null);
+    }
+
     public HttpStatus getStatus() {
         return status;
     }

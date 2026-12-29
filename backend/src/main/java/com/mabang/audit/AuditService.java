@@ -1,6 +1,7 @@
 package com.mabang.audit;
 
 import com.mabang.audit.AuditDtos.AuditEventView;
+import com.mabang.catalog.DataSourceKinds;
 import com.mabang.common.ApiException;
 import com.mabang.common.PageResponse;
 import com.mabang.identity.OperatorContext;
@@ -37,6 +38,37 @@ public class AuditService {
                 "只读角色尝试写操作被拒绝：" + method + " " + path,
                 details,
                 "SERVER_POLICY");
+    }
+
+    public void recordPermissionDeniedAction(OperatorContext context, String action, String method, String path,
+                                             String reason) {
+        Map<String, Object> details = new LinkedHashMap<>();
+        details.put("method", method);
+        details.put("path", path);
+        details.put("action", action);
+        details.put("reason", reason);
+        details.put("role", context.role().name());
+        auditRepository.insert(
+                context.operator(),
+                "PERMISSION_DENIED_ACTION",
+                "API_REQUEST",
+                method + " " + path,
+                context.operator().name() + "（" + context.role().getLabel() + "）越权尝试被拒绝：" + action,
+                details,
+                "SERVER_POLICY");
+    }
+
+    /** 以图找货是采购动作：记录一次成功检索（仅候选与证据，不改变任何业务状态）。 */
+    public void recordAiImageSearch(OperatorContext context, String querySha256, Map<String, Object> details,
+                                    String summary) {
+        auditRepository.insert(
+                context.operator(),
+                "AI_IMAGE_SEARCH",
+                "IMAGE_UPLOAD",
+                querySha256,
+                summary,
+                details,
+                DataSourceKinds.AI_SUGGESTION);
     }
 
     /** 记录一条业务审计事件，返回事件 ID；调用方事务与业务写入同提交/回滚。 */

@@ -2,6 +2,7 @@ import { NavLink, Outlet } from 'react-router-dom';
 import {
   AppstoreOutlined,
   AuditOutlined,
+  CameraOutlined,
   CalculatorOutlined,
   LockOutlined,
   ShopOutlined,
@@ -109,6 +110,13 @@ export function AppShell() {
           >
             <AppstoreOutlined />
             <span>商品与货源</span>
+          </NavLink>
+          <NavLink
+            to="/ai-search"
+            className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}
+          >
+            <CameraOutlined />
+            <span>AI 以图找货</span>
           </NavLink>
           <NavLink
             to="/replenishment"

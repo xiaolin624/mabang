@@ -1,0 +1,72 @@
+{
+  "manifestVersion": 1,
+  "provider": "CHINESE_CLIP",
+  "providerLabel": "Chinese-CLIP ViT-B/16 量化 ONNX（本地 CPU）",
+  "modelId": "Xenova/chinese-clip-vit-base-patch16 (onnx/model_quantized.onnx)",
+  "sourceRepository": "https://huggingface.co/Xenova/chinese-clip-vit-base-patch16",
+  "sourceRevision": "f26904860903e70e050b8f48255e5f48401816e9",
+  "upstreamModel": "OFA-Sys/chinese-clip-vit-base-patch16",
+  "runtime": "ONNX Runtime Java (CPU)",
+  "runtimeVersion": "1.20.0",
+  "license": "上游代码 MIT；HF 模型卡与 Xenova 转换卡未显式声明权重许可证",
+  "licenseNote": "OFA-Sys/Chinese-CLIP 代码仓库为 MIT。HF 模型卡与 Xenova 转换卡未显式声明权重许可证；权重不随仓库分发，对外分发/再分发前需与上游确认。",
+  "dimension": 512,
+  "preprocessVersion": "chinese-clip-v1-direct224-rgb-white-bicubic-clip-mean-std",
+  "defaultThreshold": 0.90,
+  "files": [
+    {
+      "path": "model_quantized.onnx",
+      "sourcePath": "onnx/model_quantized.onnx",
+      "bytes": 190842404,
+      "sha256": "a2c2849329eafb24100acec5a9421a39f8cb445296444c5c98855b69e5e7a751"
+    },
+    {
+      "path": "config.json",
+      "sourcePath": "config.json",
+      "bytes": 844,
+      "sha256": "19447ad8c20d274f0644a6663af56286be98bd2d0e5f9472fcb318e04fcd6961"
+    },
+    {
+      "path": "preprocessor_config.json",
+      "sourcePath": "preprocessor_config.json",
+      "bytes": 546,
+      "sha256": "61a78fdd2c7ac17b54b6190c0f4cb23423192c535003d52528d01e318a47608b"
+    },
+    {
+      "path": "quantize_config.json",
+      "sourcePath": "quantize_config.json",
+      "bytes": 912,
+      "sha256": "ebbfe407578315cd38814ef0acdff9079805cd96af776f6e69e9ae91567288ad"
+    },
+    {
+      "path": "tokenizer.json",
+      "sourcePath": "tokenizer.json",
+      "bytes": 439124,
+      "sha256": "7dfbf1966ebf99d471c3796e9b457329d2b2182b817e144f1e904b957745c839"
+    },
+    {
+      "path": "tokenizer_config.json",
+      "sourcePath": "tokenizer_config.json",
+      "bytes": 1315,
+      "sha256": "38fbc894183595cc1168e36150251b2fb658197b3a49f6908cce88ae22acd52a"
+    },
+    {
+      "path": "special_tokens_map.json",
+      "sourcePath": "special_tokens_map.json",
+      "bytes": 125,
+      "sha256": "b6d346be366a7d1d48332dbc9fdf3bf8960b5d879522b7799ddba59e76237ee3"
+    },
+    {
+      "path": "vocab.txt",
+      "sourcePath": "vocab.txt",
+      "bytes": 109540,
+      "sha256": "45bbac6b341c319adc98a532532882e91a9cefc0329aa57bac9ae761c27b291c"
+    },
+    {
+      "path": "README.md",
+      "sourcePath": "README.md",
+      "bytes": 1973,
+      "sha256": "273183f3846fe3441aa7903b2479f0f07fea81272d24d03bed7f1f5c973b4f64"
+    }
+  ]
+}

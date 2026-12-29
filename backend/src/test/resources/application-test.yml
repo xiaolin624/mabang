@@ -16,3 +16,8 @@ spring:
         cachecontrol:
           max-age: 0
           cache-public: false
+
+mabang:
+  ai:
+    # 业务 API 测试使用确定性 AI 替身：固定向量，不加载真实模型。
+    provider: deterministic

@@ -15,8 +15,14 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.web.util.UriComponentsBuilder;
 
 import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.io.InputStream;
+import java.io.ByteArrayOutputStream;
 import java.util.Map;
+import java.util.UUID;
 
 /**
  * HTTP API 接缝测试基座：真实 Spring Boot 上下文、真实 Flyway 迁移、内存 H2、真实领域服务。
@@ -78,6 +84,44 @@ public abstract class ApiTestSupport {
             return objectMapper.readTree(response.getBody());
         } catch (Exception error) {
             throw new AssertionError("响应不是合法 JSON: " + response.getBody(), error);
+        }
+    }
+
+    /** 通过公开 HTTP multipart 接口上传文件字节；不触碰任何内部服务或数据库。 */
+    protected ResponseEntity<String> postMultipart(String path, String operatorId, String fieldName,
+                                                   String filename, String contentType, byte[] bytes) {
+        try {
+            String boundary = "----MabangBoundary" + UUID.randomUUID();
+            ByteArrayOutputStream body = new ByteArrayOutputStream();
+            String partHead = "--" + boundary + "\r\n"
+                    + "Content-Disposition: form-data; name=\"" + fieldName + "\"; filename=\"" + filename + "\"\r\n"
+                    + "Content-Type: " + contentType + "\r\n\r\n";
+            body.writeBytes(partHead.getBytes(StandardCharsets.UTF_8));
+            body.writeBytes(bytes);
+            body.writeBytes(("\r\n--" + boundary + "--\r\n").getBytes(StandardCharsets.UTF_8));
+            HttpRequest.Builder builder = HttpRequest.newBuilder(uri(path, null))
+                    .version(HttpClient.Version.HTTP_1_1)
+                    .header("Content-Type", "multipart/form-data; boundary=" + boundary)
+                    .POST(HttpRequest.BodyPublishers.ofByteArray(body.toByteArray()));
+            if (operatorId != null) {
+                builder.header(OPERATOR_HEADER, operatorId);
+            }
+            HttpResponse<String> response = HttpClient.newHttpClient()
+                    .send(builder.build(), HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+            return ResponseEntity.status(response.statusCode()).body(response.body());
+        } catch (Exception error) {
+            throw new AssertionError("multipart HTTP 请求失败：" + path, error);
+        }
+    }
+
+    protected byte[] classpathBytes(String path) {
+        try (InputStream input = getClass().getResourceAsStream(path)) {
+            if (input == null) {
+                throw new AssertionError("classpath 中缺少测试资源：" + path);
+            }
+            return input.readAllBytes();
+        } catch (java.io.IOException error) {
+            throw new AssertionError("读取测试资源失败：" + path, error);
         }
     }
 }

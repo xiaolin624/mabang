@@ -2,7 +2,7 @@
   "name": "mabang",
   "private": true,
   "version": "0.1.0",
-  "description": "马帮跨境采供协同工作台（T1 真实货源目录 + T4 店铺断货与补货建议）",
+  "description": "马帮跨境采供协同工作台（T1 真实货源目录 + T2 本地 AI 以图找货 + T4 店铺断货与补货建议）",
   "scripts": {
     "install:frontend": "npm --prefix frontend ci",
     "build:frontend": "npm --prefix frontend run build",
@@ -16,7 +16,9 @@
     "test:e2e": "npm --prefix frontend run test:e2e",
     "test": "npm run test:backend && npm run test:e2e",
     "prepare:images": "node scripts/fetch-1688-images.mjs",
+    "prepare:ai-model": "node scripts/prepare-ai-model.mjs",
     "generate:seed": "node scripts/generate-catalog-seed.mjs",
-    "reset:demo": "node scripts/reset-demo-db.mjs"
+    "reset:demo": "node scripts/reset-demo-db.mjs",
+    "eval:ai": "node scripts/ai-quality-eval.mjs"
   }
 }

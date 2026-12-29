@@ -58,6 +58,7 @@ public class OperatorController {
                 "CATALOG_VIEW", "AUDIT_VIEW", "STORE_VIEW", "REPLENISHMENT_VIEW"));
         if (operator.role() == Role.PURCHASER) {
             permissions.add("REPLENISHMENT_OVERRIDE");
+            permissions.add("AI_IMAGE_SEARCH");
         }
         body.put("permissions", permissions);
         body.put("roleSource", "SERVER_DERIVED_FROM_OPERATOR");

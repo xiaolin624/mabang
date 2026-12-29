@@ -53,6 +53,34 @@ export async function apiGet<T>(path: string, operatorId: string | null, params?
     throw new ApiRequestError(0, 'NETWORK_ERROR', '无法连接本地服务，请确认后端已启动后重试。', 'NETWORK');
   }
 
+  return parseResponse<T>(response);
+}
+
+/** 上传图片等 multipart 请求：设置演示操作人请求头，由浏览器生成 multipart boundary。 */
+export async function apiPostMultipart<T>(path: string, operatorId: string | null, file: File,
+                                          fieldName = 'image'): Promise<T> {
+  const form = new FormData();
+  form.append(fieldName, file);
+  const headers: Record<string, string> = { Accept: 'application/json' };
+  if (operatorId) {
+    headers['X-Demo-Operator'] = operatorId;
+  }
+
+  let response: Response;
+  try {
+    response = await fetch(new URL(path, window.location.origin).toString(), {
+      method: 'POST',
+      headers,
+      body: form,
+    });
+  } catch {
+    throw new ApiRequestError(0, 'NETWORK_ERROR', '无法连接本地服务，请确认后端已启动后重试。', 'NETWORK');
+  }
+
+  return parseResponse<T>(response);
+}
+
+async function parseResponse<T>(response: Response): Promise<T> {
   const text = await response.text();
   let payload: unknown = null;
   if (text) {

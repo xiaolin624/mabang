@@ -211,6 +211,162 @@ export interface ApiErrorBody {
   details?: Record<string, unknown>;
 }
 
+/* ------------------------------ T2 本地 AI 以图找货 ------------------------------ */
+
+export interface AiModelDescriptor {
+  provider: string;
+  providerLabel: string;
+  available: boolean;
+  unavailableCode: string | null;
+  unavailableMessage: string | null;
+  modelId: string;
+  modelRevision: string;
+  modelSha256: string | null;
+  license: string;
+  licenseNote: string;
+  dimension: number;
+  preprocessVersion: string;
+  runtime: string;
+  runtimeVersion: string;
+  modelDirectory: string | null;
+  weightsInRepo: boolean;
+}
+
+export interface AiSkippedOffer {
+  offerId: string;
+  reason: string;
+  detail: string;
+}
+
+export interface AiIndexInfo {
+  fingerprint: string;
+  state: 'READY' | 'NOT_BUILT' | 'STALE' | string;
+  cacheHit: boolean;
+  totalOffers: number;
+  indexedOffers: number;
+  skippedOffers: AiSkippedOffer[];
+  buildMs: number;
+  builtAt: string | null;
+}
+
+export interface AiQueryImage {
+  fileName: string;
+  byteSize: number;
+  sha256: string;
+  width: number;
+  height: number;
+  format: string;
+  phash: string;
+  phashAlgorithm: string;
+}
+
+export interface AiMemberOfferEvidence {
+  offerId: string;
+  title: string;
+  score: number;
+  offerRank: number;
+  reliable: boolean;
+  reliabilityLabel: string;
+  imagePath: string;
+  url: string;
+  dataSource: string;
+  phash: string;
+  phashDistance: number;
+  nearDuplicate: boolean;
+  nearDuplicateThreshold: number;
+}
+
+export interface AiSkuEvidence {
+  metric: string;
+  cosineSimilarity: number;
+  rank: number;
+  threshold: number;
+  bestOfferId: string;
+  bestOfferScore: number;
+  note: string;
+  memberOffers: AiMemberOfferEvidence[];
+}
+
+export interface AiSkuCandidate {
+  rank: number;
+  skuCode: string;
+  name: string;
+  category: string;
+  isMainSku: boolean;
+  dataSource: string;
+  dataSourceLabel: string;
+  score: number;
+  reliable: boolean;
+  reliabilityLabel: string;
+  evidence: AiSkuEvidence;
+}
+
+export interface AiOfferEvidence {
+  metric: string;
+  cosineSimilarity: number;
+  rank: number;
+  threshold: number;
+  phash: string;
+  phashAlgorithm: string;
+  phashDistance: number;
+  nearDuplicate: boolean;
+  nearDuplicateThreshold: number;
+  matchedSkuCode: string | null;
+  bestOfferForSku: boolean;
+  dataSource: string;
+}
+
+export interface AiOfferCandidate {
+  rank: number;
+  score: number;
+  reliable: boolean;
+  reliabilityLabel: string;
+  offer: Offer;
+  evidence: AiOfferEvidence;
+}
+
+export interface AiSearchResult {
+  searchId: string;
+  status: 'RELIABLE_MATCH' | 'NO_RELIABLE_MATCH' | string;
+  statusLabel: string;
+  reliableMatch: boolean;
+  reliabilityNote: string;
+  threshold: number;
+  thresholdPolicy: string;
+  topK: number;
+  dataSource: string;
+  dataSourceLabel: string;
+  policyNotes: string[];
+  query: AiQueryImage;
+  model: AiModelDescriptor;
+  index: AiIndexInfo;
+  latencyMs: number;
+  skus: AiSkuCandidate[];
+  offers: AiOfferCandidate[];
+}
+
+export interface AiStatus {
+  available: boolean;
+  unavailableCode: string | null;
+  unavailableMessage: string | null;
+  provider: string;
+  model: AiModelDescriptor;
+  threshold: number;
+  topK: number;
+  dataSource: string;
+  dataSourceLabel: string;
+  policyNotes: string[];
+  index: AiIndexInfo;
+  memory?: {
+    usedHeapBytes: number;
+    totalHeapBytes: number;
+    maxHeapBytes: number;
+    availableProcessors: number;
+    javaVersion: string;
+    javaVendor: string;
+  };
+}
+
 export interface SalesDay {
   date: string;
   dayOffset: number;

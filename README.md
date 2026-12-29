@@ -1,16 +1,18 @@
 # mabang — 马帮跨境采供协同工作台
 
-面向跨境电商的采购、收货、入库与结算演示系统。当前交付 **T1：可运行的真实货源目录** 与 **T4：店铺断货与补货建议**：
+面向跨境电商的采购、收货、入库与结算演示系统。当前交付 **T1：可运行的真实货源目录**、**T2：本地 AI 以图找货** 与 **T4：店铺断货与补货建议**：
 可切换老板、采购、仓库、财务、店铺五个演示身份，浏览由 120 条真实 1688 货源形成的 117 个内部 SKU，
 查看真实来源链接、采集时间、列表价格口径、起订量与原始采集证据；店铺只读页展示主杯子的真实商品图、
 最近 7 个完整日模拟销量、已断货 2 天与可卖库存 0；采购可查看补货建议 100 的完整公式与输入，并覆盖数量
-（必填原因、进入审计、不自动生成采购单）。采购单、收货、验收、上架、差异、财务结算与 AI 以图找货等后续流程不在当前交付范围内。
+（必填原因、进入审计、不自动生成采购单）；采购还可上传商品照片，由本机 Chinese-CLIP 模型返回 Top-5 内部 SKU 与
+Top-5 真实 1688 货源候选及可追溯证据。采购单、收货、验收、上架、差异、财务结算等后续流程不在当前交付范围内。
 
 术语以 [GLOSSARY.md](GLOSSARY.md) 为准，数据与 AI 边界见 [docs/adr](docs/adr/)。
 
 ## 技术栈
 
 - 后端：Java 21、Spring Boot 3.3、Maven 3.9、JDBC、Flyway 版本化 SQL 迁移、H2（演示用文件库 / 测试用内存库）
+- 本地 AI：Chinese-CLIP ViT-B/16 量化 ONNX + ONNX Runtime Java `1.20.0` CPU（权重不入库；TwelveMonkeys ImageIO 支持 WebP/JPEG 解码）
 - 前端：React 18、TypeScript、Vite 5、Ant Design 5、React Router
 - 测试：JUnit 5 + `TestRestTemplate`（真实 Spring 上下文、同一套迁移、内存 H2）；Playwright（构建后前端由后端同源托管）
 - 最终由 Java 后端单端口、同源提供 API、前端页面与本地商品图
@@ -29,15 +31,22 @@ npm --prefix frontend run build
 # 3. 打包后端（把 frontend/dist、真实快照与原始采集页打入同一个 jar）
 mvn -B -f backend/pom.xml -DskipTests package
 
-# 4. 启动（同源单端口：API + 页面 + 本地图片）
+# 4. 首次准备本地 AI 模型（下载固定 revision 到 ./models 并校验大小与 SHA-256；必须，用于真实以图找货）
+npm run prepare:ai-model
+
+# 5. 启动（同源单端口：API + 页面 + 本地图片）
 java -jar backend/target/mabang-backend.jar
 ```
 
 打开 <http://localhost:8080>。根目录的快捷脚本等价于以上步骤：
 
 ```bash
-npm run demo      # = npm run build + npm run start
+npm run demo      # = npm run build + npm run start（以图找货前请先执行 npm run prepare:ai-model）
 ```
+
+模型缓存也可以用环境变量 `MABANG_AI_MODEL_DIR` 指向已校验的本地目录（例如 `D:\mabang-model-cache\chinese-clip-vit-base-patch16`），
+运行时不访问外网。模型缺失或哈希不符时，目录与页面仍可用，但 `/api/ai/*` 会显式返回“模型不可用/校验失败”，不会返回假候选。
+模型来源、许可证、固定文件哈希与缓存重建见 [docs/ai/model-provenance.md](docs/ai/model-provenance.md)。
 
 开发模式（两个终端；前端 Vite 将 /api 与 /images 代理到 8080）：
 
@@ -54,6 +63,7 @@ npm run dev:frontend    # http://localhost:5173
   - `V1__schema.sql`：目录、供应商、快照/来源证据、操作人、审计基础表
   - `V2__demo_operators.sql`：五个固定演示操作人
   - `V3__seed_catalog.sql`：由真实快照生成的 120 条货源、117 个内部 SKU、117 个供应商与绑定关系
+  - `V101__ai_image_search.sql`（T2）：本地 AI 嵌入索引缓存表（`ai_index_state`、`ai_offer_embeddings`）；不写业务表
   - `V121__t4_store_replenishment_schema.sql`：仓库、库存余额/不可变流水、模拟店铺、模拟销量、补货策略/覆盖与店铺库存恢复事件表
   - `V122__t4_store_replenishment_seed.sql`：两仓、主 SKU 模拟销量与初始可卖 0、内部模拟交期 7 天/覆盖 13 天，以及其余 116 个 SKU 的确定性背景库存
 - 迁移只应用一次；再次启动同一数据库不会重复播种。删除数据库文件后重启会得到完全相同的数据（种子固定编码与排序）。
@@ -98,6 +108,25 @@ npm run dev:frontend    # http://localhost:5173
   `store_events` 的 `INVENTORY_RECOVERED` 由后续上架流程写入，店铺接口已读取并在 `recoveryEvents` 展示。
   `incomingNotAccepted` 当前由服务端按 0 计算；后续采购单/验收入库流程接入后需在服务端替换该计算。
 
+## T2 交付内容
+
+- 本地模型以图找货：`POST /api/ai/image-search`（multipart 字段 `image`），只允许**采购**角色；`GET /api/ai/status` 供任意已登录演示身份查看模型/索引状态。
+  返回最多 Top-5 内部 SKU 与 Top-5 真实 1688 货源候选：余弦相似分、最佳命中货源/成员货源分数、pHash（pHash-DCT64）与 Hamming 距离/近重复标记、
+  真实标题、来源链接、本地图片、列表展示价、起订量（缺失时显示“平台列表未展示”）、供应商、频道、采集证据与逐字段 `dataSource` 标识。
+- 可靠性：余弦相似分 ≥ 阈值（默认 `0.90`，可配置）才标记“已可靠匹配”；低于阈值标记“未可靠匹配”，全部低于阈值时整体状态为 `NO_RELIABLE_MATCH`，
+  仍返回原始候选供人工核对，不强行给出确定 SKU。pHash 仅作近重复辅助证据，不替代阈值。
+- 检索只提供 AI 候选与证据：不自动创建内部 SKU、采购单，不写库存或财务；上传与检索入口没有自动确认按钮，确认与建档留给 T3。
+  成功检索追加 `AI_IMAGE_SEARCH` 审计事件（查询图 SHA-256、模型/阈值、Top 候选摘要、耗时、来源 `AI_SUGGESTION`）；越权尝试记录 `PERMISSION_DENIED_ACTION`。
+- 模型与索引：默认 `mabang.ai.provider=chinese-clip`（权重不在仓库）；启动时按固定清单校验 9 个模型文件的大小与 SHA-256，
+  首次检索时顺序推理 119 张已缓存真实货源图并写入 H2 索引缓存（目标机约 12 秒），预热后单次查询约 0.3 秒。第 120 张 `1043822428588` 源 CDN 404，
+  明确列入 `skippedOffers`，不使用替代图；索引/图片/模型指纹变化时在内存中算好后原子替换旧索引。
+- 上传防护：仅按内容识别 JPEG/PNG/WebP；上限 10 MB；解码前检查声明尺寸（单边 ≤8192、总像素 ≤24,000,000）。
+  空文件、非法/损坏图片、不支持格式、过大图片、模型缺失/校验失败均有清晰错误代码与中文说明，不返回假候选。
+- 前端：新增“AI 以图找货”页面（拖拽或选择图片、上传/识别状态、Top-5 SKU 与货源候选卡片、pHash/来源/数据来源标签、未可靠匹配提示、
+  角色无权限说明、人工确认边界提示、候选不足时浏览目录入口），1366×768 与 1920×1080 可用。
+- 测试与质量：业务 API/浏览器使用显式确定性 AI 替身（`MABANG_AI_PROVIDER=deterministic`，固定向量，仅测试）；真实模型质量单独通过同一 HTTP 检索接口运行
+  `scripts/ai-quality-eval.mjs` 并产出 [docs/evaluation/T2-ai-image-search-quality.md](docs/evaluation/T2-ai-image-search-quality.md)。
+
 ## 数据与来源
 
 - 真实快照：`data/snapshots/1688-offers.json`（2026-12-29 从 1688 两个公开 SEO 频道页采集，共 120 条；不含任何合成 1688 货源）。
@@ -120,7 +149,7 @@ npm run dev:frontend    # http://localhost:5173
   - `INTERNAL_CATALOG` 内部目录主数据（内部 SKU 与分类）
   - `INTERNAL_SIMULATION` 内部模拟数据（T4 模拟销量、库存、交期/覆盖与补货建议使用）
   - `SIMULATED_PLATFORM_ACTION` 模拟平台动作（后续 ticket 实现；当前无真实下单/支付/物流）
-  - `AI_SUGGESTION` AI 建议（后续 ticket 实现）
+  - `AI_SUGGESTION` AI 建议（T2 以图找货结果与审计事件）
 - 重新准备（一般不需要，仓库已包含图片与生成的种子 SQL）：
   - `npm run prepare:images` 重新下载/校验缺失图片（低频、重试并输出报告，仅访问快照中记录的 CDN 图片 URL，不爬 1688 页面）
   - `npm run generate:seed` 由快照重新生成 `V3__seed_catalog.sql`（输出确定性 SQL）
@@ -135,13 +164,15 @@ npm run dev:frontend    # http://localhost:5173
 | --- | --- |
 | `GET /api/health` | 公开。服务状态、服务名、版本、+08:00 时间 |
 | `GET /api/operators` | 公开。五个固定演示操作人及其角色、只读标记 |
-| `GET /api/me` | 当前操作人、服务端推导的角色、只读标记与服务端权限（T4 增加 `STORE_VIEW`、`REPLENISHMENT_VIEW`，采购另有 `REPLENISHMENT_OVERRIDE`） |
+| `GET /api/me` | 当前操作人、服务端推导的角色、只读标记与服务端权限（含 `STORE_VIEW`、`REPLENISHMENT_VIEW`；采购另有 `REPLENISHMENT_OVERRIDE` 与 `AI_IMAGE_SEARCH`） |
 | `GET /api/catalog/summary` | 统计（120/117/4/10/52/0/119 cached/1 missing/117）、快照、来源证据、分面、数据来源图例 |
 | `GET /api/catalog/skus` | 参数 `keyword`、`category`、`source`、`page`（默认 1）、`size`（默认 20，1–100）；按主 SKU 优先、SKU 编码稳定排序 |
 | `GET /api/catalog/skus/{skuCode}` | 内部 SKU 详情、全部关联货源与口径说明 |
 | `GET /api/catalog/offers` | 货源分页，参数同上；按快照采集顺序 |
 | `GET /api/catalog/offers/{offerId}` | 1688 货源详情、来源证据与快照口径说明 |
 | `GET /api/audit-events` | 审计事件分页（`page`、`size`），按时间/ID 倒序 |
+| `GET /api/ai/status` | T2。模型提供方/版本/权重哈希/许可证、阈值、Top-K、索引状态（119/120 与跳过货源）、JVM 内存；不返回候选 |
+| `POST /api/ai/image-search` | T2。multipart `image`；仅采购可调用。返回 Top-5 SKU/货源候选、证据、可靠性、模型/索引/查询信息；不写业务状态 |
 | `GET /api/store/overview` | T4。模拟店铺只读概览：主推商品与真实主图、可卖库存（全仓 SELLABLE）、断货状态/天数、最近 7 个完整日模拟销量、恢复事件 |
 | `GET /api/replenishment/suggestions` | T4。监控中内部 SKU（当前仅 SKU-0001）的补货建议列表、公式输入/展开、覆盖与来源说明 |
 | `GET /api/replenishment/suggestions/{skuCode}` | T4。单个内部 SKU 的补货建议；未监控 SKU 返回 409 |
@@ -162,17 +193,20 @@ npm run dev:frontend    # http://localhost:5173
 | HTTP | `code` 示例 | `category` | 场景 |
 | --- | --- | --- | --- |
 | 401 | `OPERATOR_REQUIRED` / `UNKNOWN_OPERATOR` | `AUTHENTICATION` | 缺少/未知演示操作人 |
-| 403 | `PERMISSION_DENIED` | `PERMISSION` | 只读角色执行写方法（同时写入审计） |
+| 403 | `PERMISSION_DENIED` | `PERMISSION` | 只读角色执行写方法，或非采购角色调用以图找货/非采购角色覆盖补货（同时写入审计） |
 | 404 | `RESOURCE_NOT_FOUND` | `NOT_FOUND` | 未知 SKU/货源/路径 |
 | 405 | `METHOD_NOT_ALLOWED` | `METHOD_NOT_ALLOWED` | 可写角色对只读端点使用不支持的方法 |
 | 422 | `INVALID_PARAMETER` | `INPUT` | 分页越界、非数字参数、未知分类/来源、超长关键词 |
 | 422 | `INVALID_REPLENISHMENT_QUANTITY` / `REASON_REQUIRED` / `INVALID_REQUEST_BODY` | `INPUT` | T4 覆盖补货数量非正整数、原因为空/缺失或请求体损坏 |
+| 422 | `IMAGE_REQUIRED` / `EMPTY_IMAGE` / `INVALID_IMAGE` / `UNSUPPORTED_IMAGE_FORMAT` / `IMAGE_TOO_LARGE` / `INVALID_UPLOAD` | `INPUT` | T2 上传缺失/为空、损坏/非图片、非 JPEG/PNG/WebP、超过 10MB 或声明尺寸过大、非 multipart 等；均不返回候选 |
 | 409 | `REPLENISHMENT_NOT_MONITORED`（T4） | `BUSINESS_STATE` | 已知内部 SKU 不在当前补货告警范围；后续流程继续使用同一契约 |
+| 503 | `AI_MODEL_UNAVAILABLE` / `AI_MODEL_INTEGRITY_FAILED` / `AI_INDEX_BUILD_FAILED` / `AI_INFERENCE_FAILED` / `AI_BUSY` | `UNAVAILABLE` | T2 模型缺失/加载失败、文件校验失败、索引/推理失败或并发繁忙；不返回假候选 |
 | 500 | `INTERNAL_ERROR` | `INTERNAL` | 未预期异常；不暴露堆栈或底层文本 |
 
 T1 没有业务写接口。写方法（POST/PUT/PATCH/DELETE）对老板与店铺一律 403 并被审计；采购、仓库、财务通过授权守卫后，
 T1 尚无写端点，因此得到正常的 404/405。T4 增加唯一业务写接口 `POST /api/replenishment/suggestions/{skuCode}/override`：
 老板与店铺仍由授权守卫拒绝；仓库与财务可过守卫但被服务端角色校验以 403/`PERMISSION` 拒绝并写审计；只有采购可写入。
+T2 的 `POST /api/ai/image-search` 仅产生 AI 候选、一条审计事件（以及首次/变化时的 AI 索引缓存写入），不创建内部 SKU、采购单、库存或财务记录。
 后续 ticket 在同一授权守卫下增加更多真实业务动作。
 
 ## 测试
@@ -197,24 +231,49 @@ npm test
 - 后端测试位于 `backend/src/test/java/com/mabang/`：健康、身份、目录汇总、目录/详情、只读与审计、错误契约、图片本地服务；
   T4 新增 `StoreSimulationApiTest`（店铺初始断货/真实图片/模拟销量/可卖 0 与角色只读）、`ReplenishmentApiTest`
   （建议 100/公式输入/权限与输入/状态错误/覆盖审计/不生成采购单）、`ReplenishmentClockApiTest`（固定演示日期下最近 7 个完整日窗口）。
+- T2 新增 `AiImageSearchApiTest`（HTTP 契约、Top-5/证据/pHash、未可靠匹配、角色/审计/无业务写入、422 上传防护）、
+  `AiModelMissingApiTest` 与 `AiModelIntegrityApiTest`（真实 provider 的缺失/校验失败 503）；业务测试使用测试 profile 的确定性 AI 替身。
 - 浏览器测试：`frontend/e2e/catalog.spec.ts`（T1 目录概览与来源证据、五角色切换与刷新持久化、SKU/货源详情、
   关键词/分类/来源筛选与分页、缺失图片明确标识、1366×768 与 1920×1080 无横向溢出）与
   `frontend/e2e/store-replenishment.spec.ts`（T4 店铺断货、补货建议 100 与公式、覆盖/空原因/非法数量、审计可见、
-  非采购禁用说明与 1920 宽屏）。
+  非采购禁用说明与 1920 宽屏）与 `frontend/e2e/image-search.spec.ts`（T2 采购上传与识别状态、Top-5 候选与证据、未可靠匹配、
+  角色边界与结果清空、非法/过大图片错误提示、1920×1080 无横向溢出）。
 - Playwright 配置 `frontend/playwright.config.ts`：自动启动已打包的 jar（`--spring.profiles.active=e2e`，内存 H2，端口 18080）。
   默认使用本机 Chrome；如只有 Edge，可设 `PLAYWRIGHT_CHANNEL=msedge`，或安装 Playwright Chromium 后设 `PLAYWRIGHT_CHANNEL=chromium`。
 - 后端测试与浏览器测试使用同一套迁移与种子；浏览器测试通过界面点击、角色切换与可见文字走通，不用 API 替代用户点击。
 
+### 真实模型质量评测（单独运行）
+
+真实模型质量不在普通后端/浏览器测试中运行；它通过**同一个 HTTP 检索接口**在真实模型配置下单独评测，并写出可读报告：
+
+```powershell
+# 服务须以真实模型启动（默认 provider=chinese-clip），并指向已校验模型缓存
+$env:MABANG_AI_MODEL_DIR = 'D:\mabang-model-cache\chinese-clip-vit-base-patch16'
+$env:SERVER_PORT = '18090'
+java -jar backend/target/mabang-backend.jar '--spring.datasource.url=jdbc:h2:mem:mabang-ai-eval;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE'
+
+# 另一个终端：真实模型执行 5 个正向查询 + 4 个困难负例 + 1 个分布外探针
+node scripts/ai-quality-eval.mjs --base-url http://127.0.0.1:18090 --server-pid <JAVA_PID> --report docs/evaluation/T2-ai-image-search-quality.md
+```
+
+报告记录模型/许可证/哈希、每个查询的 Top-1/Top-3、主 SKU/主货源排名、pHash 证据、失败样例、服务端与端到端耗时、JVM 堆与进程工作集内存；
+质量门槛不达标或真实模型不可用时脚本退出码非零，不静默退回替身。评测用例在 `data/ai-eval/eval-cases.json`，派生查询图在 `data/ai-eval/queries/`。
+
 ## 测试接缝（已确认）
 
 1. **HTTP API 接缝**：真实 Spring Boot 上下文 + 版本化迁移 + 内存 H2，只通过公开 HTTP 接口创建、变更和读取状态；不直接查库断言业务结果。
-2. **Playwright 浏览器接缝**：驱动后端同源托管的构建前端，使用可访问名称与用户可见文字定位，验证目录浏览、角色切换、来源证据、店铺断货、补货建议与覆盖审计。
+2. **Playwright 浏览器接缝**：驱动后端同源托管的构建前端，使用可访问名称与用户可见文字定位，验证目录浏览、角色切换、来源证据、店铺断货、补货建议与覆盖审计，以及 T2 以图找货上传/候选/证据/未可靠匹配。
+3. **AI 质量验证**：不新增代码测试接缝；通过同一 HTTP 检索接口在真实模型配置下运行 `scripts/ai-quality-eval.mjs` 并保存报告。
 
 ## 已知限制与非目标
 
 - `1043822428588` 的真实商品图源 CDN 404，无法缓存；这是唯一缺失图片，界面与接口均明确标注，未使用替代图。
-- 本分支已包含 T4 店铺断货与补货建议；不包含 AI 以图找货、创建采购单、模拟下单/拉取/预付款、发货、实收、验收、上架、
+- 本分支已包含 T4 店铺断货与补货建议与 T2 本地 AI 以图找货；不包含创建采购单、模拟下单/拉取/预付款、发货、实收、验收、上架、
   差异、退款到账、快照刷新、老板总览与统一时间线、最终一键打包与离线分发；这些由后续 ticket 交付。
+- T2 只交付本地 AI 以图找货；候选只能人工确认，确认/绑定/建档动作留给 T3，本仓库没有自动确认接口。
+- T2 真实模型阈值 `0.90` 只在主杯子 + 4 个相近杯子困难负例 + 1 个分布外噪声探针上校准；服装、灯具、饰品等其他品类的阈值需在真实样本上重新评估。
+- T2 模型权重不在仓库；Chinese-CLIP 上游代码为 MIT，但 HF 权重卡与 Xenova 转换卡未显式声明权重许可证，对外分发前需与上游确认。
+  ONNX Runtime 固定 `1.20.0`（1.21–1.32 在本机原生初始化失败/崩溃，升级前须在目标机做最小 smoke test）。DINOv2 回退已探路验证但 T2 未启用。
 - T4 的 `incomingNotAccepted` 在尚无采购单流程时由服务端按 0 计；后续采购单与验收入库流程接入后需在服务端替换为真实计算，
   仍不接受客户端提交。
 - 店铺 `INVENTORY_RECOVERED` 恢复事件表与读取已就绪；首次上架使全仓可卖库存大于 0 时由后续 T10 上架流程写入事件。
