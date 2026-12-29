@@ -21,3 +21,14 @@ Thumbs.db
 .env
 .env.*
 !.env.example
+
+# Local H2 demo database (recreated from migrations + seed)
+data/*.mv.db
+data/*.trace.db
+backend/data/
+
+# Playwright artifacts
+test-results/
+playwright-report/
+blob-report/
+playwright/.cache/
