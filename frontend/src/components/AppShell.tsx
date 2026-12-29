@@ -1,5 +1,6 @@
 import { NavLink, Outlet } from 'react-router-dom';
 import {
+  AccountBookOutlined,
   AppstoreOutlined,
   AuditOutlined,
   CameraOutlined,
@@ -140,6 +141,13 @@ export function AppShell() {
           >
             <FileTextOutlined />
             <span>采购单</span>
+          </NavLink>
+          <NavLink
+            to="/finance"
+            className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}
+          >
+            <AccountBookOutlined />
+            <span>财务对账</span>
           </NavLink>
           <NavLink
             to="/store"

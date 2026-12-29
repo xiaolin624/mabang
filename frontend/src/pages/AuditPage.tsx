@@ -16,6 +16,8 @@ const ACTION_LABELS: Record<string, string> = {
   OFFER_BOUND_TO_SKU: '绑定真实 1688 货源',
   INTERNAL_SKU_CREATED_FROM_OFFER: '从真实货源创建内部 SKU',
   PURCHASE_ORDER_CREATED: '创建采购单',
+  SIMULATED_PLATFORM_ORDER_PLACED: '模拟下单（生成待拉取平台订单）',
+  SIMULATED_PLATFORM_ORDER_PULLED: '订单拉取（模拟视为已支付并记录预付款）',
 };
 
 /**
@@ -108,12 +110,14 @@ export default function AuditPage() {
     <div className="page">
       <div className="page-head">
         <div>
-          <div className="page-eyebrow">审计事件 · T1 / T4 / T3 / T5 采购决策</div>
+          <div className="page-eyebrow">审计事件 · T1 / T4 / T3 / T5 / T6 采购决策与模拟平台动作</div>
           <h1 className="page-title">审计事件</h1>
           <p className="page-subtitle">
             服务端以追加方式记录关键动作：操作人、角色、时间、对象、摘要与来源。记录只读角色的写请求被拒绝事件、
             采购对补货建议数量的覆盖（原建议、新数量与原因），采购人工确认货源、绑定真实货源与从真实货源创建内部 SKU，
-            以及采购单创建（冻结单价、仓库分配、T4 覆盖原因与来源快照）；目录、店铺、补货建议、供应商比较与采购单的只读浏览不写入审计。
+            采购单创建（冻结单价、仓库分配、T4 覆盖原因与来源快照），以及 T6 的模拟下单与订单拉取
+            （模拟平台动作，记录整单金额、平台已付数量与预付款，不代表真实交易或真实付款）；
+            目录、店铺、补货建议、供应商比较、采购单与财务预付款视图的只读浏览不写入审计。
           </p>
         </div>
       </div>
