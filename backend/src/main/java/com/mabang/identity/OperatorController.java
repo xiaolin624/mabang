@@ -66,6 +66,7 @@ public class OperatorController {
             permissions.add("PURCHASE_ORDER_CREATE");
             permissions.add("SIMULATE_PLATFORM_ORDER");
             permissions.add("PULL_PLATFORM_ORDER");
+            permissions.add("CREATE_SHIPMENT_BATCH");
         }
         body.put("permissions", permissions);
         body.put("roleSource", "SERVER_DERIVED_FROM_OPERATOR");

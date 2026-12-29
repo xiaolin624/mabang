@@ -6,6 +6,7 @@ const CHAIN_FIELDS: { key: keyof PurchaseOrderQuantityChain; label: string }[] =
   { key: 'platformPaidQuantity', label: '平台已付量' },
   { key: 'supplierDeclaredShippedQuantity', label: '供应商声明发货量' },
   { key: 'inTransitQuantity', label: '在途' },
+  { key: 'unshippedQuantity', label: '未发余量' },
   { key: 'warehouseReceivedQuantity', label: '仓库实收' },
   { key: 'acceptedQualifiedQuantity', label: '验收合格' },
   { key: 'listedSellableQuantity', label: '上架可卖' },

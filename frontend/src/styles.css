@@ -5086,3 +5086,100 @@ a:hover {
     max-width: 100%;
   }
 }
+
+/* ------------------------------ T7 模拟供应商分批发货 ------------------------------ */
+
+.po-shipment {
+  margin-bottom: 14px;
+}
+
+.po-shipment .panel-title {
+  flex-wrap: wrap;
+}
+
+.po-shipment-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 8px;
+  margin: 10px 0;
+}
+
+.po-shipment-summary-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  border: 1px solid var(--line-soft);
+  border-radius: 9px;
+  background: var(--surface);
+  font-size: 12px;
+  color: var(--text-2);
+}
+
+.po-shipment-summary-item strong {
+  font-family: var(--font-mono);
+  font-size: 16px;
+  color: var(--text);
+}
+
+.po-shipment-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px 12px;
+  align-items: end;
+  padding: 12px;
+  border: 1px dashed var(--line);
+  border-radius: 10px;
+  background: var(--surface-2);
+  margin-bottom: 10px;
+}
+
+.po-shipment-form .po-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.po-field-label {
+  font-size: 12px;
+  color: var(--text-2);
+}
+
+.po-shipment-note-input {
+  width: 100%;
+  min-height: 36px;
+  padding: 6px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: 13px;
+}
+
+.po-shipment-note-input:disabled {
+  background: var(--surface-2);
+  color: var(--text-3);
+}
+
+.po-shipment-submit {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  justify-content: flex-end;
+}
+
+.po-shipment-batches {
+  margin: 8px 0 10px;
+}
+
+.po-shipment .po-order-notes {
+  margin-top: 6px;
+}
+
+@media (max-width: 900px) {
+  .po-shipment-form {
+    grid-template-columns: 1fr;
+  }
+}
