@@ -60,6 +60,8 @@
         <artifactId>spring-boot-maven-plugin</artifactId>
         <configuration>
           <mainClass>com.mabang.MabangApplication</mainClass>
+          <!-- 统一以仓库根目录为工作目录，本地 H2 演示库固定落在 ./data/mabang-demo -->
+          <workingDirectory>${project.basedir}/..</workingDirectory>
         </configuration>
       </plugin>
       <plugin>

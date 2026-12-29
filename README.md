@@ -1,16 +1,182 @@
-# mabang
+# mabang — 马帮跨境采供协同工作台
 
-面向跨境电商的采购、收货、入库与结算演示系统。当前处于项目初始化阶段。
+面向跨境电商的采购、收货、入库与结算演示系统。当前交付 **T1：可运行的真实货源目录**：
+可切换老板、采购、仓库、财务、店铺五个演示身份，浏览由 120 条真实 1688 货源形成的 117 个内部 SKU，
+查看真实来源链接、采集时间、列表价格口径、起订量与原始采集证据。采购、仓库、财务、AI 以图找货等流程不在 T1 范围内。
 
-## 项目文档
+术语以 [GLOSSARY.md](GLOSSARY.md) 为准，数据与 AI 边界见 [docs/adr](docs/adr/)。
 
-- [领域词汇表](GLOSSARY.md)
-- [架构决策记录](docs/adr/)
-- [Agent 约定](AGENTS.md)
+## 技术栈
 
-## 已确定的约束
+- 后端：Java 21、Spring Boot 3.3、Maven 3.9、JDBC、Flyway 版本化 SQL 迁移、H2（演示用文件库 / 测试用内存库）
+- 前端：React 18、TypeScript、Vite 5、Ant Design 5、React Router
+- 测试：JUnit 5 + `TestRestTemplate`（真实 Spring 上下文、同一套迁移、内存 H2）；Playwright（构建后前端由后端同源托管）
+- 最终由 Java 后端单端口、同源提供 API、前端页面与本地商品图
 
-- 后端使用 Java。
-- 1688 商品数据必须来自真实平台，并保留可核验的来源。
-- 1688 下单与支付为模拟流程；拉取到订单后视为已支付。
-- 库存、验收和财务记账由明确规则及人工操作产生，AI 只提供识别、比较和建议。
+## 快速开始（干净环境）
+
+要求：Java 21、Maven 3.9+、Node.js 20+ 与 npm（本机为 Node 24）。浏览器测试默认使用本机已安装的 Chrome。
+
+```bash
+# 1. 安装前端依赖（按 package-lock.json）
+npm --prefix frontend ci
+
+# 2. 构建前端（输出 frontend/dist）
+npm --prefix frontend run build
+
+# 3. 打包后端（把 frontend/dist、真实快照与原始采集页打入同一个 jar）
+mvn -B -f backend/pom.xml -DskipTests package
+
+# 4. 启动（同源单端口：API + 页面 + 本地图片）
+java -jar backend/target/mabang-backend.jar
+```
+
+打开 <http://localhost:8080>。根目录的快捷脚本等价于以上步骤：
+
+```bash
+npm run demo      # = npm run build + npm run start
+```
+
+开发模式（两个终端；前端 Vite 将 /api 与 /images 代理到 8080）：
+
+```bash
+npm run dev:backend     # mvn -f backend/pom.xml spring-boot:run，工作目录为仓库根
+npm run dev:frontend    # http://localhost:5173
+```
+
+### 数据库、迁移与重置
+
+- 演示库为本地文件型 H2：`data/mabang-demo.mv.db`（相对启动时工作目录；用 jar 从仓库根启动即落在仓库 `data/` 下）。
+  可用环境变量 `MABANG_DB_FILE` 覆盖路径，`SERVER_PORT` 覆盖端口（默认 8080）。
+- 启动时 Flyway 自动执行 `backend/src/main/resources/db/migration/`：
+  - `V1__schema.sql`：目录、供应商、快照/来源证据、操作人、审计基础表
+  - `V2__demo_operators.sql`：五个固定演示操作人
+  - `V3__seed_catalog.sql`：由真实快照生成的 120 条货源、117 个内部 SKU、117 个供应商与绑定关系
+- 迁移只应用一次；再次启动同一数据库不会重复播种。删除数据库文件后重启会得到完全相同的数据（种子固定编码与排序）。
+- 重置演示数据：**先停止后端**，执行 `npm run reset:demo`（只删除 `data/mabang-demo*.db`），再启动即可。
+- 测试与浏览器端到端使用独立的内存 H2（`application-test.yml` / `application-e2e.yml`），不会触碰本地演示库。
+
+## T1 交付内容
+
+- 五个固定演示操作人：王老板（OWNER）、林采购（PURCHASER）、吴仓管（WAREHOUSE）、周财务（FINANCE）、苏店长（STORE）。
+  前端切换即切换操作人标识（`X-Demo-Operator` 请求头）；角色由服务端按操作人查库得出，客户端声明角色的请求头会被忽略。
+- 老板与店铺为**只读角色**：服务端对任何非 GET/HEAD/OPTIONS 的 `/api/**` 请求在路由前返回 403，并把这次被拒绝的写操作写入审计事件。
+- 目录：`GET /api/catalog/skus`（关键词、内部归类、来源频道筛选 + 服务端分页）、
+  `GET /api/catalog/skus/{skuCode}`（SKU 详情与全部关联货源）、
+  `GET /api/catalog/offers`（120 条货源分页筛选）、`GET /api/catalog/offers/{offerId}`（货源详情与采集证据）、
+  `GET /api/catalog/summary`（口径统计、分面、快照与来源证据、数据来源图例）。
+- 统一错误契约：未知资源 404、非法参数/字段 422、权限 403、非法业务状态 409、内部错误 500；均返回可识别错误代码与中文说明。
+- 审计基础：`GET /api/audit-events`（分页、按时间倒序）与只读角色写拒绝事件记录。
+- 前端页面：商品与货源目录（概览、筛选、分页、来源证据）、内部 SKU 详情、1688 货源详情、审计事件；
+  1366×768 与 1920×1080 可用的运营指挥台视觉基线。
+- 健康状态：`GET /api/health`（公开）返回服务名、版本与 Asia/Shanghai 时间。
+
+## 数据与来源
+
+- 真实快照：`data/snapshots/1688-offers.json`（2026-12-29 从 1688 两个公开 SEO 频道页采集，共 120 条；不含任何合成 1688 货源）。
+- 原始采集证据：`data/raw/1688/chanpin-B1A3CEF1B1AD.html`、`data/raw/1688/chanpin-C5AEC5AE.html`；
+  快照内记录每个原始页的 SHA-256，目录接口与页面均展示。页面运行时不访问 1688。
+- 快照字段：平台商品标识、标题、原始链接、图片 URL、列表展示价、起订量文案与解析值、供应商与平台年限、服务标签、
+  频道来源、采集时间、原始页、SHA-256、抽取方式。价格为列表展示口径，**未在详情页复核**，不等于阶梯价或成交价。
+- 10 条货源没有可解析起订量（如原始文案“已售100+件”）：接口返回 `moqQuantity=null`、`moqMissing=true`、
+  `moqLabel="平台列表未展示"`，界面显示“平台列表未展示”与原始文案，不推定数字、不用价格补齐。
+- 52 条货源缺少平台年限：保持为空，界面显示“平台列表未展示”，不推断。
+- 117 个内部 SKU：主内部 SKU `SKU-0001`「客户定制款 316 不锈钢卡通吸管保温杯」聚合 4 个真实杯子货源
+  （主货源 `962583634459`；另有 `1055156460227`、`1080236710938`、`1091495901844`）；其余 116 条货源各形成一个内部 SKU。
+  分类是本系统内部整理字段（`INTERNAL_CATALOG`），不冒充 1688 分类。
+- 商品图：119 张真实商品图已下载、校验并缓存为 `backend/src/main/resources/static/images/1688/<offerId>.jpg`（随仓库提交，离线可用）；
+  清单见 `data/images/1688-manifest.json`（每个文件的来源 URL、字节数、SHA-256、下载时间、失败报告）。
+  **唯一缺失**：货源 `1043822428588` 的源图 URL 及其常见变体在 CDN 返回 404（共重试 8 次），未下载到图片；
+  接口返回 `imageCached=false`，页面明确显示“图片未缓存 / 未使用替代图”，不使用任何替代图片冒充真实商品图。
+- 数据来源标签（接口 `dataSource` / 页面标签）：
+  - `REAL_1688_SNAPSHOT` 真实 1688 快照
+  - `INTERNAL_CATALOG` 内部目录主数据（内部 SKU 与分类）
+  - `INTERNAL_SIMULATION` 内部模拟数据（T1 目录页不使用）
+  - `SIMULATED_PLATFORM_ACTION` 模拟平台动作（T1 尚未实现）
+  - `AI_SUGGESTION` AI 建议（T1 尚未实现）
+- 重新准备（一般不需要，仓库已包含图片与生成的种子 SQL）：
+  - `npm run prepare:images` 重新下载/校验缺失图片（低频、重试并输出报告，仅访问快照中记录的 CDN 图片 URL，不爬 1688 页面）
+  - `npm run generate:seed` 由快照重新生成 `V3__seed_catalog.sql`（输出确定性 SQL）
+
+## HTTP API
+
+除 `/api/health` 与 `/api/operators` 外，所有请求必须携带演示操作人请求头：`X-Demo-Operator: <operatorId>`。
+演示操作人：`op-owner`（老板，只读）、`op-purchaser`（采购）、`op-warehouse`（仓库）、`op-finance`（财务）、`op-store`（店铺，只读）。
+缺少操作人返回 401 `OPERATOR_REQUIRED`；未知操作人返回 401 `UNKNOWN_OPERATOR`。
+
+| 方法与路径 | 说明 |
+| --- | --- |
+| `GET /api/health` | 公开。服务状态、服务名、版本、+08:00 时间 |
+| `GET /api/operators` | 公开。五个固定演示操作人及其角色、只读标记 |
+| `GET /api/me` | 当前操作人、服务端推导的角色、只读标记与 T1 权限 |
+| `GET /api/catalog/summary` | 统计（120/117/4/10/52/0/119 cached/1 missing/117）、快照、来源证据、分面、数据来源图例 |
+| `GET /api/catalog/skus` | 参数 `keyword`、`category`、`source`、`page`（默认 1）、`size`（默认 20，1–100）；按主 SKU 优先、SKU 编码稳定排序 |
+| `GET /api/catalog/skus/{skuCode}` | 内部 SKU 详情、全部关联货源与口径说明 |
+| `GET /api/catalog/offers` | 货源分页，参数同上；按快照采集顺序 |
+| `GET /api/catalog/offers/{offerId}` | 1688 货源详情、来源证据与快照口径说明 |
+| `GET /api/audit-events` | 审计事件分页（`page`、`size`），按时间/ID 倒序 |
+
+错误响应统一结构（HTTP 状态 + 错误代码 + 大类 + 中文说明 + 路径 + +08:00 时间戳）：
+
+```json
+{
+  "code": "INVALID_PARAMETER",
+  "category": "INPUT",
+  "message": "参数 size 必须在 1 到 100 之间。",
+  "path": "/api/catalog/skus",
+  "timestamp": "2026-12-29T19:00:00.123+08:00"
+}
+```
+
+| HTTP | `code` 示例 | `category` | 场景 |
+| --- | --- | --- | --- |
+| 401 | `OPERATOR_REQUIRED` / `UNKNOWN_OPERATOR` | `AUTHENTICATION` | 缺少/未知演示操作人 |
+| 403 | `PERMISSION_DENIED` | `PERMISSION` | 只读角色执行写方法（同时写入审计） |
+| 404 | `RESOURCE_NOT_FOUND` | `NOT_FOUND` | 未知 SKU/货源/路径 |
+| 405 | `METHOD_NOT_ALLOWED` | `METHOD_NOT_ALLOWED` | 可写角色对只读端点使用不支持的方法 |
+| 422 | `INVALID_PARAMETER` | `INPUT` | 分页越界、非数字参数、未知分类/来源、超长关键词 |
+| 409 | （后续流程） | `BUSINESS_STATE` | 统一契约已建立，业务动作在后续 ticket 使用 |
+| 500 | `INTERNAL_ERROR` | `INTERNAL` | 未预期异常；不暴露堆栈或底层文本 |
+
+T1 没有业务写接口。写方法（POST/PUT/PATCH/DELETE）对老板与店铺一律 403 并被审计；采购、仓库、财务通过授权守卫后，
+T1 尚无写端点，因此得到正常的 404/405。后续 ticket 在同一授权守卫下增加真实业务动作。
+
+## 测试
+
+```bash
+# 后端 HTTP API 接缝（真实 Spring 上下文 + Flyway 迁移 + 内存 H2，不 mock 领域服务）
+npm run test:backend
+# 等价：mvn -B -f backend/pom.xml test
+
+# 前端类型检查与构建
+npm --prefix frontend run build
+
+# 浏览器主线（Playwright + 系统 Chrome）
+# 前置：已构建 frontend/dist 并重新打包后端 jar（build:frontend + build:backend）
+npm run build:frontend && npm run build:backend
+npm run test:e2e
+
+# 全部（后端测试 + 浏览器测试；浏览器测试需要先有最新 jar）
+npm test
+```
+
+- 后端测试位于 `backend/src/test/java/com/mabang/`：健康、身份、目录汇总、目录/详情、只读与审计、错误契约、图片本地服务。
+- 浏览器测试位于 `frontend/e2e/catalog.spec.ts`：目录概览与来源证据、五角色切换与刷新持久化、SKU/货源详情、
+  关键词/分类/来源筛选与分页、缺失图片明确标识、1366×768 与 1920×1080 无横向溢出。
+- Playwright 配置 `frontend/playwright.config.ts`：自动启动已打包的 jar（`--spring.profiles.active=e2e`，内存 H2，端口 18080）。
+  默认使用本机 Chrome；如只有 Edge，可设 `PLAYWRIGHT_CHANNEL=msedge`，或安装 Playwright Chromium 后设 `PLAYWRIGHT_CHANNEL=chromium`。
+- 后端测试与浏览器测试使用同一套迁移与种子；浏览器测试通过界面点击、角色切换与可见文字走通，不用 API 替代用户点击。
+
+## 测试接缝（已确认）
+
+1. **HTTP API 接缝**：真实 Spring Boot 上下文 + 版本化迁移 + 内存 H2，只通过公开 HTTP 接口创建、变更和读取状态；不直接查库断言业务结果。
+2. **Playwright 浏览器接缝**：驱动后端同源托管的构建前端，使用可访问名称与用户可见文字定位，验证目录浏览、角色切换与来源证据。
+
+## 已知限制与非目标（T1）
+
+- `1043822428588` 的真实商品图源 CDN 404，无法缓存；这是唯一缺失图片，界面与接口均明确标注，未使用替代图。
+- T1 不包含 AI 以图找货、补货建议、采购单/收货/验收/上架/差异/财务流程、快照刷新、老板总览与统一时间线、最终一键打包与离线分发；
+  这些由后续 ticket 交付。本仓库只建立其所需的最小基础（身份上下文、错误契约、审计、版本化迁移、两个测试接缝）。
+- 目录页的价格与起订量是 1688 列表展示口径，未在详情页复核；不得当作成交价、阶梯价或当前有效报价。
+- 首版无登录：`X-Demo-Operator` 是演示身份标识而非安全认证边界。
+- 快照只有 120 条真实货源（两个公开 SEO 频道页各 60 条），没有扩充为 200 条，也没有新增任何真实采集或绕过登录/验证码的能力。
