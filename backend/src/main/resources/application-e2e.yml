@@ -1,0 +1,13 @@
+# 浏览器端到端测试专用配置：内存 H2 + 内嵌前端资源；不会触碰本地演示库。
+spring:
+  datasource:
+    url: jdbc:h2:mem:mabang-e2e;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE
+    driver-class-name: org.h2.Driver
+    username: sa
+    password: ""
+  web:
+    resources:
+      cache:
+        cachecontrol:
+          max-age: 0
+          cache-public: false

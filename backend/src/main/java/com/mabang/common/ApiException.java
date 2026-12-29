@@ -1,0 +1,65 @@
+package com.mabang.common;
+
+import org.springframework.http.HttpStatus;
+
+import java.util.Map;
+
+/**
+ * 统一业务/接口异常：HTTP 状态 + 可识别错误代码 + 错误大类 + 中文说明 + 可选细节。
+ */
+public class ApiException extends RuntimeException {
+
+    private final HttpStatus status;
+    private final ErrorCategory category;
+    private final String code;
+    private final transient Map<String, Object> details;
+
+    public ApiException(HttpStatus status, ErrorCategory category, String code, String message,
+                        Map<String, Object> details) {
+        super(message);
+        this.status = status;
+        this.category = category;
+        this.code = code;
+        this.details = details;
+    }
+
+    public static ApiException unauthorized(String code, String message) {
+        return new ApiException(HttpStatus.UNAUTHORIZED, ErrorCategory.AUTHENTICATION, code, message, null);
+    }
+
+    public static ApiException forbidden(String message) {
+        return new ApiException(HttpStatus.FORBIDDEN, ErrorCategory.PERMISSION, "PERMISSION_DENIED", message, null);
+    }
+
+    public static ApiException notFound(String message) {
+        return new ApiException(HttpStatus.NOT_FOUND, ErrorCategory.NOT_FOUND, "RESOURCE_NOT_FOUND", message, null);
+    }
+
+    public static ApiException invalidParameter(String message) {
+        return invalidParameter(message, null);
+    }
+
+    public static ApiException invalidParameter(String message, Map<String, Object> details) {
+        return new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, ErrorCategory.INPUT, "INVALID_PARAMETER", message, details);
+    }
+
+    public static ApiException businessState(String code, String message) {
+        return new ApiException(HttpStatus.CONFLICT, ErrorCategory.BUSINESS_STATE, code, message, null);
+    }
+
+    public HttpStatus getStatus() {
+        return status;
+    }
+
+    public ErrorCategory getCategory() {
+        return category;
+    }
+
+    public String getCode() {
+        return code;
+    }
+
+    public Map<String, Object> getDetails() {
+        return details;
+    }
+}

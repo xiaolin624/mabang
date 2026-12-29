@@ -1,0 +1,165 @@
+import { useEffect, useState } from 'react';
+import { Table } from 'antd';
+import type { ColumnsType } from 'antd/es/table';
+import { AuditOutlined, SafetyCertificateOutlined } from '@ant-design/icons';
+import { apiGet, asApiError, type ApiRequestError } from '../api/client';
+import type { AuditEvent, Page } from '../api/types';
+import { ErrorBlock, LoadingBlock } from '../components/PageStates';
+import { useOperator } from '../context/OperatorContext';
+import { formatDateTime } from '../utils/format';
+
+const ACTION_LABELS: Record<string, string> = {
+  PERMISSION_DENIED_WRITE: '只读角色写操作被拒绝',
+};
+
+/**
+ * 审计事件（T1 基础）：记录服务端拒绝的只读角色写请求；完整业务时间线由后续 ticket 扩展。
+ */
+export default function AuditPage() {
+  const { operatorId } = useOperator();
+  const [data, setData] = useState<Page<AuditEvent> | null>(null);
+  const [error, setError] = useState<ApiRequestError | null>(null);
+  const [page, setPage] = useState(1);
+  const [size, setSize] = useState(20);
+  const [reloadTick, setReloadTick] = useState(0);
+
+  useEffect(() => {
+    if (!operatorId) {
+      return undefined;
+    }
+    let cancelled = false;
+    setError(null);
+    apiGet<Page<AuditEvent>>('/api/audit-events', operatorId, { page, size })
+      .then((result) => {
+        if (!cancelled) {
+          setData(result);
+        }
+      })
+      .catch((requestError: unknown) => {
+        if (!cancelled) {
+          setError(asApiError(requestError));
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [operatorId, page, size, reloadTick]);
+
+  const columns: ColumnsType<AuditEvent> = [
+    {
+      title: '发生时间',
+      key: 'occurredAt',
+      width: 176,
+      render: (_, item) => <span>{formatDateTime(item.occurredAt)}</span>,
+    },
+    {
+      title: '操作人 / 角色',
+      key: 'operator',
+      width: 150,
+      render: (_, item) => (
+        <div className="stack-cell">
+          <span className="supplier-name">{item.operator.name}</span>
+          <span className="mini-note">{item.operator.roleLabel}（{item.operator.role}）</span>
+        </div>
+      ),
+    },
+    {
+      title: '动作',
+      key: 'action',
+      width: 190,
+      render: (_, item) => (
+        <div className="stack-cell">
+          <span>{ACTION_LABELS[item.action] ?? item.action}</span>
+          <span className="mini-note mono">{item.action}</span>
+        </div>
+      ),
+    },
+    {
+      title: '对象',
+      key: 'objectId',
+      render: (_, item) => (
+        <div className="stack-cell">
+          <code className="hash">{item.objectId}</code>
+          <span className="mini-note">{item.objectType}</span>
+        </div>
+      ),
+    },
+    {
+      title: '摘要',
+      key: 'summary',
+      width: 230,
+      render: (_, item) => <span>{item.summary}</span>,
+    },
+    {
+      title: '来源',
+      key: 'source',
+      width: 130,
+      render: (_, item) => <span className="mini-note">{item.source}</span>,
+    },
+  ];
+
+  return (
+    <div className="page">
+      <div className="page-head">
+        <div>
+          <div className="page-eyebrow">审计基础 · T1</div>
+          <h1 className="page-title">审计事件</h1>
+          <p className="page-subtitle">
+            服务端以追加方式记录关键动作：操作人、角色、时间、对象、摘要与来源。当前记录只读角色的写请求被拒绝事件；
+            目录浏览为只读操作，不写入审计。
+          </p>
+        </div>
+      </div>
+
+      <section className="panel">
+        <div className="panel-head">
+          <h2 className="panel-title">
+            <AuditOutlined />
+            审计事件列表
+            <span className="count-chip">{data?.total ?? '—'} 条</span>
+          </h2>
+          <span className="panel-hint"><SafetyCertificateOutlined /> 来源值 SERVER_POLICY 表示由服务端授权守卫产生</span>
+        </div>
+
+        {error && !data ? (
+          <ErrorBlock error={error} onRetry={() => setReloadTick((tick) => tick + 1)} />
+        ) : !data ? (
+          <LoadingBlock text="正在读取审计事件…" />
+        ) : (
+          <Table<AuditEvent>
+            rowKey="id"
+            columns={columns}
+            dataSource={data.items}
+            scroll={{ x: 1000 }}
+            pagination={{
+              current: data.page,
+              pageSize: size,
+              total: data.total,
+              showSizeChanger: true,
+              pageSizeOptions: ['10', '20', '50'],
+              showTotal: (total, range) => `${range[0]}-${range[1]} / 共 ${total} 条`,
+              onChange: (nextPage, nextSize) => {
+                if (nextSize !== size) {
+                  setSize(nextSize);
+                  setPage(1);
+                } else {
+                  setPage(nextPage);
+                }
+              },
+            }}
+            locale={{
+              emptyText: (
+                <div className="empty-state">
+                  <div className="empty-title">暂无审计事件</div>
+                  <div className="empty-note">
+                    当前演示会话中还没有被服务端拒绝的写请求。老板和店铺是只读角色，任何写操作都会被拒绝并记录在这里。
+                  </div>
+                </div>
+              ),
+            }}
+          />
+        )}
+      </section>
+    </div>
+  );
+}

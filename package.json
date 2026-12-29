@@ -1,0 +1,22 @@
+{
+  "name": "mabang",
+  "private": true,
+  "version": "0.1.0",
+  "description": "马帮跨境采供协同工作台（T1：可运行的真实货源目录）",
+  "scripts": {
+    "install:frontend": "npm --prefix frontend ci",
+    "build:frontend": "npm --prefix frontend run build",
+    "build:backend": "mvn -B -f backend/pom.xml -DskipTests package",
+    "build": "npm run build:frontend && npm run build:backend",
+    "start": "java -jar backend/target/mabang-backend.jar",
+    "demo": "npm run build && npm run start",
+    "dev:backend": "mvn -B -f backend/pom.xml spring-boot:run",
+    "dev:frontend": "npm --prefix frontend run dev",
+    "test:backend": "mvn -B -f backend/pom.xml test",
+    "test:e2e": "npm --prefix frontend run test:e2e",
+    "test": "npm run test:backend && npm run test:e2e",
+    "prepare:images": "node scripts/fetch-1688-images.mjs",
+    "generate:seed": "node scripts/generate-catalog-seed.mjs",
+    "reset:demo": "node scripts/reset-demo-db.mjs"
+  }
+}
