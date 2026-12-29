@@ -10,7 +10,6 @@ import {
 } from '@ant-design/icons';
 import { apiGet, apiPost, asApiError, type ApiRequestError } from '../api/client';
 import type {
-  DiscrepancyItem,
   PurchaseOrderAcceptedCostLine,
   PurchaseOrderDetail,
   PurchaseOrderPlatformActionResult,
@@ -18,6 +17,7 @@ import type {
 } from '../api/types';
 import { DataSourceLegend } from '../components/DataSourceLegend';
 import { DataSourceTag } from '../components/DataSourceTag';
+import { DiscrepancyPanel } from '../components/DiscrepancyPanel';
 import { ErrorBlock, LoadingBlock } from '../components/PageStates';
 import { ProductImage } from '../components/ProductImage';
 import { QuantityChainPanel } from '../components/QuantityChain';
@@ -30,6 +30,7 @@ import { formatDateTime } from '../utils/format';
  * T6 增加模拟下单、订单拉取（模拟视为已支付）、预付款与财务只读视图；
  * T7 增加模拟供应商分批发货：采购按采购行创建批次并指定目的仓，展示模拟物流、仓配余量与未发余量。
  * T9 增加验收记录、待上架/残次数量、自动生成的待处理到货破损差异与已验收成本（按合格量 × 冻结单价）。
+ * T11 增加未发（SHORT）差异创建、两类差异的「退款、不补发」处理、取消未发对数量链的影响与供应商待退只读汇总。
  * 阶段由服务端从事实派生（待模拟下单/待拉取订单/待发货/履约中）；所有数量与金额均由服务端计算。
  */
 export default function PurchaseOrderDetailPage() {
@@ -48,6 +49,8 @@ export default function PurchaseOrderDetailPage() {
   const canSimulate = me?.permissions.includes('SIMULATE_PLATFORM_ORDER') === true;
   const canPull = me?.permissions.includes('PULL_PLATFORM_ORDER') === true;
   const canCreateShipment = me?.permissions.includes('CREATE_SHIPMENT_BATCH') === true;
+  const canCreateShort = me?.permissions.includes('CREATE_SHORT_DISCREPANCY') === true;
+  const canProcess = me?.permissions.includes('PROCESS_DISCREPANCY') === true;
   const isPurchaser = me?.role === 'PURCHASER';
 
   async function runPlatformAction(kind: 'simulate' | 'pull') {
@@ -107,8 +110,9 @@ export default function PurchaseOrderDetailPage() {
           采购单只对应一个供应商；下单量、平台已付量、供应商声明发货量、在途、仓库实收、验收合格、上架可卖、残次、
           已取消未发与已结算各自独立。阶段是从事实派生的显示摘要，不是覆盖数量的唯一状态。
           模拟下单、订单拉取与模拟供应商分批发货是采购执行的模拟平台动作，不代表真实交易、真实付款或真实物流。
-          验收合格由仓库录入后进入待上架库存桶，残次进入残次品库存桶并自动生成待处理破损差异；
-          已验收成本只按验收合格量 × 采购行冻结单价确认，不产生可卖库存、不改变预付款。
+            验收合格由仓库录入后进入待上架库存桶，残次进入残次品库存桶并自动生成待处理破损差异；
+            采购可对未发余量创建未发差异，并把两类差异都处理为「退款、不补发」；已验收成本只按验收合格量 ×
+            采购行冻结单价确认，不产生可卖库存、不改变预付款。
         </p>
         <div className="page-crumbs">
           <Link to="/purchase-orders">
@@ -218,64 +222,6 @@ export default function PurchaseOrderDetailPage() {
       width: 160,
       render: (_, item) => (
         <DataSourceTag kind={item.dataSource} label={item.dataSourceLabel} />
-      ),
-    },
-  ];
-
-  const discrepancyColumns: ColumnsType<DiscrepancyItem> = [
-    {
-      title: '差异编号',
-      key: 'discrepancy',
-      width: 130,
-      render: (_, item) => (
-        <div className="stack-cell">
-          <span className="mono">{item.discrepancyId}</span>
-          <span className="pill pill-amber">{item.statusLabel}</span>
-        </div>
-      ),
-    },
-    {
-      title: '类型 / 数量',
-      key: 'type',
-      width: 130,
-      render: (_, item) => (
-        <div className="stack-cell">
-          <strong>{item.typeLabel} {item.quantity} 个</strong>
-          <span className="mini-note">残次品保留在残次品库存桶</span>
-        </div>
-      ),
-    },
-    {
-      title: '批次 / 来源验收',
-      key: 'source',
-      width: 180,
-      render: (_, item) => (
-        <div className="stack-cell">
-          <span className="mono">{item.shipmentBatchId ?? '—'}</span>
-          <span className="mini-note">来源验收 {item.sourceAcceptanceId ?? '—'}</span>
-        </div>
-      ),
-    },
-    {
-      title: '单价 / 差异金额',
-      key: 'amount',
-      width: 160,
-      render: (_, item) => (
-        <div className="stack-cell">
-          <strong className="mono">¥{item.amount}</strong>
-          <span className="mini-note">{item.quantity} × ¥{item.unitPrice}（待 T11 处理）</span>
-        </div>
-      ),
-    },
-    {
-      title: '仓库',
-      key: 'warehouse',
-      width: 120,
-      render: (_, item) => (
-        <div className="stack-cell">
-          <span>{item.warehouseName ?? '—'}</span>
-          <span className="mini-note mono">{item.warehouseId ?? '—'}</span>
-        </div>
       ),
     },
   ];
@@ -538,7 +484,7 @@ export default function PurchaseOrderDetailPage() {
             <p className="mini-note" aria-label="预付款尚未生成说明">
               尚未生成预付款：需由采购完成订单拉取后才会在模拟平台订单视为已支付时生成一笔预付款；未拉取订单不视为已支付，
               平台已付量为 0。本区仅展示预付款；已验收成本只按验收合格量确认，与预付款相互独立；
-              供应商待退与退款到账由后续流程交付。
+              供应商待退由已处理为退款、不补发的差异派生（T11），退款到账由 T12 交付。
             </p>
           )}
         </div>
@@ -582,7 +528,8 @@ export default function PurchaseOrderDetailPage() {
           </h2>
           <span className="panel-hint">
             验收只能由仓库角色在仓库作业页按当前仓库上下文录入；验收合格进入对应仓库待上架库存桶，
-            残次进入残次品库存桶并自动生成待处理到货破损差异；上架由 T10 交付，差异处理与退款由 T11 交付
+            残次进入残次品库存桶并自动生成待处理到货破损差异；上架由 T10 交付，
+            差异处理（退款、不补发）由采购在下方差异区完成（T11），退款到账与采购单关闭由 T12 交付
           </span>
         </div>
 
@@ -665,23 +612,19 @@ export default function PurchaseOrderDetailPage() {
           />
         )}
 
-        <h3 className="po-subtitle">待处理到货破损差异（验收残次自动生成）</h3>
-        {order.discrepancyItems.length === 0 ? (
-          <p className="mini-note" role="note">本单尚无差异事项；验收录入残次数量后自动生成待处理到货破损差异。</p>
-        ) : (
-          <Table<DiscrepancyItem>
-            rowKey="discrepancyId"
-            size="small"
-            pagination={false}
-            columns={discrepancyColumns}
-            dataSource={order.discrepancyItems}
-            scroll={{ x: 760 }}
-          />
-        )}
-        <p className="mini-note">
-          到货破损差异只创建待处理记录，不退款、不取消、不补发；未发差异创建与两类差异处理由 T11 交付，
-          采购单关闭由 T12 交付。残次品保留在残次品库存桶，不进入可卖库存。
-        </p>
+        <DiscrepancyPanel
+          order={order}
+          operatorId={operatorId}
+          canCreateShort={canCreateShort}
+          canProcess={canProcess}
+          roleLabel={me?.roleLabel ?? ''}
+          readOnly={me?.readOnly ?? false}
+          onUpdated={(updatedOrder, message) => {
+            setOrder(updatedOrder);
+            setActionMessage(message);
+            setActionError(null);
+          }}
+        />
       </section>
 
       {replenishmentLines.length > 0 && (

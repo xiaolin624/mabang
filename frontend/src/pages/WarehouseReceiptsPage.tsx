@@ -658,7 +658,9 @@ export default function WarehouseReceiptsPage() {
       render: (_, item) => (
         <div className="stack-cell">
           <span className="mono">{item.discrepancyId}</span>
-          <span className="pill pill-amber">{item.statusLabel}</span>
+          <span className={item.status === 'PROCESSED' ? 'pill pill-ok' : 'pill pill-amber'}>
+            {item.statusLabel}
+          </span>
         </div>
       ),
     },
@@ -691,7 +693,12 @@ export default function WarehouseReceiptsPage() {
       render: (_, item) => (
         <div className="stack-cell">
           <strong className="mono">¥{item.amount}</strong>
-          <span className="mini-note">{item.quantity} × ¥{item.unitPrice}（待 T11 处理）</span>
+          <span className="mini-note">
+            {item.quantity} × ¥{item.unitPrice}
+            {item.status === 'PROCESSED'
+              ? `（已处理为退款、不补发，供应商待退 ¥${item.refundAmount}）`
+              : '（待采购处理为退款、不补发）'}
+          </span>
         </div>
       ),
     },
@@ -1282,8 +1289,8 @@ export default function WarehouseReceiptsPage() {
                 <span className="pill pill-amber">待处理</span>
               </h2>
               <span className="panel-hint">
-                验收残次自动生成数量等于本次残次品量的到货破损差异；T9 只创建待处理记录，
-                不退款、不取消、不补发；差异处理与退款由 T11 交付
+                验收残次自动生成数量等于本次残次品量的到货破损差异；待处理时不退款、不取消、不补发，
+                由采购在采购单详情处理为「退款、不补发」（T11）；本页只读，上架由 T10 交付，退款到账由 T12 交付
               </span>
             </div>
             {worklist.discrepancies.length === 0 ? (
