@@ -406,4 +406,118 @@ class PurchaseOrderFulfillmentTest {
         assertThat(condition(readiness, "SUPPLIER_REFUND_ALL_ARRIVED").satisfied()).isTrue();
         assertThat(readiness.blockingReasons()).isNotEmpty();
     }
+
+    @Test
+    void facts_blocks_close_when_receivable_remaining_is_not_zero_alone() {
+        OrderRow order = order(10, null);
+        PurchaseOrderFulfillment module = fulfillment(snapshot(
+                List.of(line(1L, 1, 10)),
+                List.of(batch(1L, "SHIP-0001", "WH-SZ", 10)),
+                List.of(receipt(1L, "SHIP-0001", 8)),
+                List.of(acceptance(1L, "SHIP-0001", 8, 0)),
+                List.of(),
+                List.of(listing(1L, "SHIP-0001", 8)),
+                List.of()));
+
+        CloseReadinessView readiness = module.facts(order).closeReadiness();
+
+        assertThat(readiness.allSatisfied()).isFalse();
+        for (String code : List.of("UNSHIPPED_ALL_CANCELLED", "RECEIVED_ALL_ACCEPTED",
+                "QUALIFIED_ALL_LISTED", "PENDING_DISCREPANCIES_NONE", "SUPPLIER_REFUND_ALL_ARRIVED")) {
+            assertThat(condition(readiness, code).satisfied()).as("关闭条件 %s 应已满足", code).isTrue();
+        }
+        CloseConditionView receivable = condition(readiness, "RECEIVABLE_REMAINING_ZERO");
+        assertThat(receivable.satisfied()).isFalse();
+        assertThat(receivable.label()).isEqualTo("所有采购行可收余量为 0");
+        assertThat(receivable.detail())
+                .isEqualTo("采购行可收余量合计 = Σ max(0, 下单数量 − 累计实收 − 已取消未发) = 2 个"
+                        + "（下单 10、实收 8、已取消未发 0）；要求所有采购行为 0。");
+        assertThat(readiness.blockingReasons())
+                .containsExactly("所有采购行可收余量为 0（未满足）：" + receivable.detail());
+    }
+
+    @Test
+    void facts_blocks_close_when_received_quantity_is_not_fully_accepted_alone() {
+        OrderRow order = order(10, null);
+        PurchaseOrderFulfillment module = fulfillment(snapshot(
+                List.of(line(1L, 1, 10)),
+                List.of(batch(1L, "SHIP-0001", "WH-SZ", 10)),
+                List.of(receipt(1L, "SHIP-0001", 10)),
+                List.of(acceptance(1L, "SHIP-0001", 8, 0)),
+                List.of(),
+                List.of(listing(1L, "SHIP-0001", 8)),
+                List.of()));
+
+        CloseReadinessView readiness = module.facts(order).closeReadiness();
+
+        assertThat(readiness.allSatisfied()).isFalse();
+        for (String code : List.of("RECEIVABLE_REMAINING_ZERO", "UNSHIPPED_ALL_CANCELLED",
+                "QUALIFIED_ALL_LISTED", "PENDING_DISCREPANCIES_NONE", "SUPPLIER_REFUND_ALL_ARRIVED")) {
+            assertThat(condition(readiness, code).satisfied()).as("关闭条件 %s 应已满足", code).isTrue();
+        }
+        CloseConditionView receivedAccepted = condition(readiness, "RECEIVED_ALL_ACCEPTED");
+        assertThat(receivedAccepted.satisfied()).isFalse();
+        assertThat(receivedAccepted.label()).isEqualTo("全部仓库实收量完成验收");
+        assertThat(receivedAccepted.detail())
+                .isEqualTo("仓库实收 10 个，已验收 8 个（验收合格 8 + 残次 0），待验收 2 个；要求两者相等。");
+        assertThat(readiness.blockingReasons())
+                .containsExactly("全部仓库实收量完成验收（未满足）：" + receivedAccepted.detail());
+    }
+
+    @Test
+    void facts_blocks_close_when_qualified_quantity_is_not_fully_listed_alone() {
+        OrderRow order = order(10, null);
+        PurchaseOrderFulfillment module = fulfillment(snapshot(
+                List.of(line(1L, 1, 10)),
+                List.of(batch(1L, "SHIP-0001", "WH-SZ", 10)),
+                List.of(receipt(1L, "SHIP-0001", 10)),
+                List.of(acceptance(1L, "SHIP-0001", 10, 0)),
+                List.of(),
+                List.of(listing(1L, "SHIP-0001", 8)),
+                List.of()));
+
+        CloseReadinessView readiness = module.facts(order).closeReadiness();
+
+        assertThat(readiness.allSatisfied()).isFalse();
+        for (String code : List.of("RECEIVABLE_REMAINING_ZERO", "UNSHIPPED_ALL_CANCELLED",
+                "RECEIVED_ALL_ACCEPTED", "PENDING_DISCREPANCIES_NONE", "SUPPLIER_REFUND_ALL_ARRIVED")) {
+            assertThat(condition(readiness, code).satisfied()).as("关闭条件 %s 应已满足", code).isTrue();
+        }
+        CloseConditionView qualifiedListed = condition(readiness, "QUALIFIED_ALL_LISTED");
+        assertThat(qualifiedListed.satisfied()).isFalse();
+        assertThat(qualifiedListed.label()).isEqualTo("全部验收合格量完成上架");
+        assertThat(qualifiedListed.detail())
+                .isEqualTo("验收合格 10 个，已上架可卖 8 个，待上架 2 个；要求两者相等。");
+        assertThat(readiness.blockingReasons())
+                .containsExactly("全部验收合格量完成上架（未满足）：" + qualifiedListed.detail());
+    }
+
+    @Test
+    void facts_blocks_close_when_only_a_pending_damaged_discrepancy_remains() {
+        OrderRow order = order(10, null);
+        PurchaseOrderFulfillment module = fulfillment(snapshot(
+                List.of(line(1L, 1, 10)),
+                List.of(batch(1L, "SHIP-0001", "WH-SZ", 10)),
+                List.of(receipt(1L, "SHIP-0001", 10)),
+                List.of(acceptance(1L, "SHIP-0001", 8, 2)),
+                List.of(discrepancy(1L, 1L, "SHIP-0001", WarehouseAcceptanceViews.DISCREPANCY_TYPE_DAMAGED,
+                        WarehouseAcceptanceViews.DISCREPANCY_STATUS_PENDING, 2, "10.00", null)),
+                List.of(listing(1L, "SHIP-0001", 8)),
+                List.of()));
+
+        CloseReadinessView readiness = module.facts(order).closeReadiness();
+
+        assertThat(readiness.allSatisfied()).isFalse();
+        for (String code : List.of("RECEIVABLE_REMAINING_ZERO", "UNSHIPPED_ALL_CANCELLED",
+                "RECEIVED_ALL_ACCEPTED", "QUALIFIED_ALL_LISTED", "SUPPLIER_REFUND_ALL_ARRIVED")) {
+            assertThat(condition(readiness, code).satisfied()).as("关闭条件 %s 应已满足", code).isTrue();
+        }
+        CloseConditionView pending = condition(readiness, "PENDING_DISCREPANCIES_NONE");
+        assertThat(pending.satisfied()).isFalse();
+        assertThat(pending.label()).isEqualTo("没有待处理差异");
+        assertThat(pending.detail())
+                .isEqualTo("待处理（PENDING）差异 1 条；要求全部由采购处理为退款、不补发。");
+        assertThat(readiness.blockingReasons())
+                .containsExactly("没有待处理差异（未满足）：" + pending.detail());
+    }
 }

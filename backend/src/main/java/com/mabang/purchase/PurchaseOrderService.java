@@ -173,6 +173,7 @@ public class PurchaseOrderService {
     private final WarehouseListingRepository warehouseListingRepository;
     private final SupplierRefundArrivalRepository refundArrivalRepository;
     private final PurchaseOrderCloseService closeService;
+    private final PurchaseOrderFulfillment fulfillment;
     private final AuditService auditService;
     private final DemoClock clock;
     private final ObjectMapper objectMapper;
@@ -185,6 +186,7 @@ public class PurchaseOrderService {
                                 WarehouseListingRepository warehouseListingRepository,
                                 SupplierRefundArrivalRepository refundArrivalRepository,
                                 PurchaseOrderCloseService closeService,
+                                PurchaseOrderFulfillment fulfillment,
                                 AuditService auditService, DemoClock clock, ObjectMapper objectMapper,
                                 PlatformTransactionManager transactionManager) {
         this.repository = repository;
@@ -196,6 +198,7 @@ public class PurchaseOrderService {
         this.warehouseListingRepository = warehouseListingRepository;
         this.refundArrivalRepository = refundArrivalRepository;
         this.closeService = closeService;
+        this.fulfillment = fulfillment;
         this.auditService = auditService;
         this.clock = clock;
         this.objectMapper = objectMapper;
@@ -2107,7 +2110,7 @@ public class PurchaseOrderService {
                 && (refundOutstanding.signum() > 0 || refundOutstandingQuantity > 0);
         List<String> refundBlockedReasons = refundConfirmationBlockedReasons(order, pendingDiscrepancyCount,
                 processedDiscrepancyCount, refundOutstanding, refundOutstandingQuantity);
-        CloseReadinessView closeReadiness = closeService.assess(order);
+        CloseReadinessView closeReadiness = fulfillment.facts(order).closeReadiness();
         List<SupplierRefundLineView> supplierRefundLines = supplierRefundLines(discrepancyRows);
         String supplierPendingRefundNote = supplierPendingRefundNote(discrepancyRows, supplierPendingRefund,
                 refundArrivedAmount, refundOutstanding, order.closedAt() != null);
@@ -2330,7 +2333,7 @@ public class PurchaseOrderService {
                 .max(BigDecimal.ZERO).setScale(2, RoundingMode.HALF_UP);
         int refundOutstandingQuantity = Math.max(0, supplierPendingRefundQuantity - refundArrivedQuantity);
         String refundStatus = refundStatus(processedDiscrepancyCount, refundOutstanding, refundOutstandingQuantity);
-        CloseReadinessView closeReadiness = closeService.assess(order);
+        CloseReadinessView closeReadiness = fulfillment.facts(order).closeReadiness();
         List<SupplierRefundLineView> supplierRefundLines = supplierRefundLines(discrepancyRows);
         String supplierPendingRefundNote = supplierPendingRefundNote(discrepancyRows, supplierPendingRefund,
                 refundArrivedAmount, refundOutstanding, order.closedAt() != null);
