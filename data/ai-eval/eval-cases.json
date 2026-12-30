@@ -1,0 +1,76 @@
+{
+  "name": "T2 本地 AI 以图找货质量评测（真实 Chinese-CLIP 模型）",
+  "threshold": 0.90,
+  "topK": 5,
+  "mainSkuCode": "SKU-0001",
+  "mainOfferId": "962583634459",
+  "expectedTotalOffers": 120,
+  "expectedIndexedOffers": 119,
+  "expectedSkippedOfferIds": ["1043822428588"],
+  "cases": [
+    {
+      "key": "pos-original",
+      "kind": "positive",
+      "image": "backend/src/main/resources/static/images/1688/962583634459.jpg",
+      "note": "主杯子主图原图（仓库内缓存的真实货源图，未修改）"
+    },
+    {
+      "key": "pos-crop",
+      "kind": "positive",
+      "image": "data/ai-eval/queries/pos-crop.jpg",
+      "note": "由主图派生：中心 70% 方形裁剪（box 288,288–1632,1632；JPEG q95）"
+    },
+    {
+      "key": "pos-compress",
+      "kind": "positive",
+      "image": "data/ai-eval/queries/pos-compress.jpg",
+      "note": "由主图派生：保持 1920×1920，JPEG 重编码 q30"
+    },
+    {
+      "key": "pos-rotate",
+      "kind": "positive",
+      "image": "data/ai-eval/queries/pos-rotate.jpg",
+      "note": "由主图派生：逆时针 +8° bicubic、expand，JPEG q92"
+    },
+    {
+      "key": "pos-bright",
+      "kind": "positive",
+      "image": "data/ai-eval/queries/pos-bright.jpg",
+      "note": "由主图派生：亮度 ×1.25，JPEG q92"
+    },
+    {
+      "key": "neg-969623261577",
+      "kind": "negative",
+      "image": "backend/src/main/resources/static/images/1688/969623261577.jpg",
+      "ownSkuCode": "SKU-0022",
+      "note": "困难负例：真实 1688 卡通吸管保温杯，外形/颜色与主杯子相近"
+    },
+    {
+      "key": "neg-840996147511",
+      "kind": "negative",
+      "image": "backend/src/main/resources/static/images/1688/840996147511.jpg",
+      "ownSkuCode": "SKU-0025",
+      "note": "困难负例：真实 1688 联名保温杯，外形/颜色与主杯子相近"
+    },
+    {
+      "key": "neg-1055616237628",
+      "kind": "negative",
+      "image": "backend/src/main/resources/static/images/1688/1055616237628.jpg",
+      "ownSkuCode": "SKU-0035",
+      "note": "困难负例：真实 1688 儿童保温吸管杯，外形/颜色与主杯子相近"
+    },
+    {
+      "key": "neg-979920145151",
+      "kind": "negative",
+      "image": "backend/src/main/resources/static/images/1688/979920145151.jpg",
+      "ownSkuCode": "SKU-0047",
+      "note": "困难负例：真实 1688 斜挎保温吸管杯，对主 SKU 相似分最高的干扰项"
+    },
+    {
+      "key": "ood-noise-gray",
+      "kind": "ood",
+      "image": "data/ai-eval/queries/ood-noise-gray.jpg",
+      "note": "分布外探针：合成 512×512 中性噪声，非商品图，应显示未可靠匹配"
+    }
+  ]
+}

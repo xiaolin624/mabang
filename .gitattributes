@@ -1,0 +1,12 @@
+# Keep text payloads byte-stable across platforms. In particular the raw 1688
+# evidence pages are checksummed against SHA-256 values recorded in the snapshot;
+# a CRLF checkout on Windows would change those hashes.
+* text=auto eol=lf
+
+*.jpg binary
+*.jpeg binary
+*.png binary
+*.webp binary
+*.gif binary
+*.ico binary
+*.onnx binary

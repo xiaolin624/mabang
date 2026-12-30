@@ -21,3 +21,17 @@ Thumbs.db
 .env
 .env.*
 !.env.example
+
+# Local H2 demo database (recreated from migrations + seed)
+data/*.mv.db
+data/*.trace.db
+backend/data/
+
+# Local AI model cache (weights are not committed; prepare with npm run prepare:ai-model)
+models/
+
+# Playwright artifacts
+test-results/
+playwright-report/
+blob-report/
+playwright/.cache/

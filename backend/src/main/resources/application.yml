@@ -1,0 +1,67 @@
+server:
+  port: ${SERVER_PORT:8080}
+  tomcat:
+    # 上传超过 multipart 上限时，吞掉剩余请求体（上限 20MB）以便客户端能收到明确的 422 错误，
+    # 而不是被容器提前断连。
+    max-swallow-size: 20MB
+  error:
+    include-stacktrace: never
+    include-message: never
+    include-binding-errors: never
+
+spring:
+  application:
+    name: mabang
+  datasource:
+    url: jdbc:h2:file:${MABANG_DB_FILE:./data/mabang-demo};DB_CLOSE_ON_EXIT=FALSE
+    driver-class-name: org.h2.Driver
+    username: sa
+    password: ""
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+  jackson:
+    serialization:
+      write-dates-as-timestamps: false
+  web:
+    resources:
+      cache:
+        cachecontrol:
+          max-age: 3600
+          cache-public: true
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 11MB
+
+mabang:
+  version: 0.1.0
+  time-zone: Asia/Shanghai
+  ai:
+    # 默认使用真实本地模型（Chinese-CLIP ViT-B/16 量化 ONNX，CPU）。
+    # 测试与浏览器验证使用确定性替身：MABANG_AI_PROVIDER=deterministic。
+    provider: ${MABANG_AI_PROVIDER:chinese-clip}
+    model-dir: ${MABANG_AI_MODEL_DIR:./models/chinese-clip-vit-base-patch16}
+    threshold: ${MABANG_AI_THRESHOLD:0.90}
+    top-k: 5
+    threads: ${MABANG_AI_THREADS:4}
+    max-upload-bytes: 10485760
+    max-image-dimension: 8192
+    max-image-pixels: 24000000
+    phash-near-duplicate-max-distance: 10
+    # 启动（准备/起始流程完成）时预热并缓存 119 条真实货源嵌入索引；第一个用户查询前已就绪。
+    # 真实模型默认开启；测试/浏览器 profile 显式关闭，仍保留首次检索按需构建。
+    warm-index-on-startup: ${MABANG_AI_WARM_INDEX_ON_STARTUP:true}
+  clock:
+    # 留空时使用 Asia/Shanghai 当前时刻；仅测试/演示可用 ISO 日期固定“最近 7 个完整日”窗口。
+    fixed-date: ${MABANG_DEMO_FIXED_DATE:}
+  ops:
+    # T14 演示/运维快照导入令牌（独立于五个业务角色；仅本地演示用途，不是生产级认证）。
+    import-token: ${MABANG_OPS_TOKEN:local-demo-ops-token}
+  sourcing:
+    # T3 供应商推荐权重（0..100，总和必须大于 0）。只影响建议排序，不改变真实 1688 快照字段。
+    weights:
+      price: ${MABANG_SOURCING_WEIGHT_PRICE:40}
+      lead-time: ${MABANG_SOURCING_WEIGHT_LEAD_TIME:25}
+      quality: ${MABANG_SOURCING_WEIGHT_QUALITY:25}
+      platform-years: ${MABANG_SOURCING_WEIGHT_PLATFORM_YEARS:10}
