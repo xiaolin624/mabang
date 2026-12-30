@@ -134,8 +134,20 @@ class PurchaseOrderFulfillmentTest {
                                              List<DiscrepancyRow> discrepancies,
                                              List<ListingQuantityRow> listings,
                                              List<RefundArrivalRow> arrivals) {
+        return snapshot(lines, List.of(), null, batches, receipts, acceptances, discrepancies, listings, arrivals);
+    }
+
+    private FulfillmentFactSnapshot snapshot(List<LineRow> lines,
+                                             List<AllocationRow> allocations,
+                                             PlatformOrderRow platformOrder,
+                                             List<ShipmentBatchRow> batches,
+                                             List<ReceiptQuantityRow> receipts,
+                                             List<AcceptanceQuantityRow> acceptances,
+                                             List<DiscrepancyRow> discrepancies,
+                                             List<ListingQuantityRow> listings,
+                                             List<RefundArrivalRow> arrivals) {
         return new FulfillmentFactSnapshot(
-                lines, List.of(), null, null, batches, receipts, acceptances, List.of(), discrepancies,
+                lines, allocations, platformOrder, null, batches, receipts, acceptances, List.of(), discrepancies,
                 listings, List.of(), arrivals);
     }
 
@@ -149,14 +161,14 @@ class PurchaseOrderFulfillmentTest {
     @Test
     void facts_derives_received_not_accepted_and_pending_listing_with_defensive_max_zero() {
         OrderRow order = order(20, null);
-        FulfillmentFactSnapshot snapshot = new FulfillmentFactSnapshot(
+        FulfillmentFactSnapshot snapshot = snapshot(
                 List.of(line(1L, 1, 10), line(2L, 2, 10)),
-                List.of(), null, null, List.of(),
+                List.of(),
                 List.of(receipt(1L, "SHIP-1", 7), receipt(2L, "SHIP-2", 3)),
                 List.of(acceptance(1L, "SHIP-1", 8, 1), acceptance(2L, "SHIP-2", 4, 0)),
-                List.of(), List.of(),
+                List.of(),
                 List.of(listing(1L, "SHIP-1", 5), listing(2L, "SHIP-2", 4)),
-                List.of(), List.of());
+                List.of());
 
         FulfillmentFacts facts = fulfillment(snapshot).facts(order);
 
@@ -169,14 +181,14 @@ class PurchaseOrderFulfillmentTest {
         assertThat(facts.listedSellableQuantity()).isEqualTo(9);
         assertThat(facts.pendingListingQuantity()).isEqualTo(3);
 
-        FulfillmentFactSnapshot overListed = new FulfillmentFactSnapshot(
+        FulfillmentFactSnapshot overListed = snapshot(
                 List.of(line(1L, 1, 10), line(2L, 2, 10)),
-                List.of(), null, null, List.of(),
+                List.of(),
                 List.of(receipt(1L, "SHIP-1", 7), receipt(2L, "SHIP-2", 3)),
                 List.of(acceptance(1L, "SHIP-1", 8, 1), acceptance(2L, "SHIP-2", 4, 0)),
-                List.of(), List.of(),
+                List.of(),
                 List.of(listing(1L, "SHIP-1", 8), listing(2L, "SHIP-2", 8)),
-                List.of(), List.of());
+                List.of());
 
         FulfillmentFacts overListedFacts = fulfillment(overListed).facts(order);
 
@@ -188,17 +200,15 @@ class PurchaseOrderFulfillmentTest {
     @Test
     void facts_derives_order_level_quantity_chain_from_base_facts() {
         OrderRow order = order(100, null);
-        PurchaseOrderFulfillment module = fulfillment(new FulfillmentFactSnapshot(
+        PurchaseOrderFulfillment module = fulfillment(snapshot(
                 List.of(line(1L, 1, 60), line(2L, 2, 40)),
-                List.of(), platformOrder("PAID", 100), null,
+                List.of(), platformOrder("PAID", 100),
                 List.of(batch(1L, "SHIP-1", "WH-SZ", 50), batch(2L, "SHIP-2", "WH-YW", 30)),
                 List.of(receipt(1L, "SHIP-1", 45), receipt(2L, "SHIP-2", 25)),
                 List.of(acceptance(1L, "SHIP-1", 40, 3), acceptance(2L, "SHIP-2", 20, 1)),
-                List.of(),
                 List.of(discrepancy(1L, 1L, "SHIP-1", WarehouseAcceptanceViews.DISCREPANCY_TYPE_SHORT,
                         WarehouseAcceptanceViews.DISCREPANCY_STATUS_PROCESSED, 5, "10.00", null)),
                 List.of(listing(1L, "SHIP-1", 35), listing(2L, "SHIP-2", 15)),
-                List.of(),
                 List.of(arrival("50.00", 5))));
 
         FulfillmentFacts facts = module.facts(order);
@@ -228,15 +238,14 @@ class PurchaseOrderFulfillmentTest {
     @Test
     void facts_order_quantity_chain_uses_order_level_unshipped_and_defensive_max_zero() {
         OrderRow order = order(20, null);
-        PurchaseOrderFulfillment module = fulfillment(new FulfillmentFactSnapshot(
+        PurchaseOrderFulfillment module = fulfillment(snapshot(
                 List.of(line(1L, 1, 10), line(2L, 2, 10)),
-                List.of(), null, null,
                 List.of(batch(1L, "SHIP-1", "WH-SZ", 12)),
                 List.of(receipt(1L, "SHIP-1", 14)),
                 List.of(),
-                List.of(), List.of(),
+                List.of(),
                 List.of(listing(1L, "SHIP-1", 7)),
-                List.of(), List.of()));
+                List.of()));
 
         FulfillmentFacts facts = module.facts(order);
         FulfillmentFacts.OrderQuantityChain chain = facts.quantityChain();
@@ -303,6 +312,39 @@ class PurchaseOrderFulfillmentTest {
     }
 
     @Test
+    void facts_derives_pending_discrepancy_lines_count_quantity_and_amount_basis() {
+        OrderRow order = order(10, null);
+        PurchaseOrderFulfillment module = fulfillment(snapshot(
+                List.of(line(1L, 1, 10)),
+                List.of(),
+                List.of(),
+                List.of(),
+                List.of(
+                        // 待处理未发：2 × 10.00 = 20.00。
+                        discrepancy(1L, 1L, "SHIP-1", WarehouseAcceptanceViews.DISCREPANCY_TYPE_SHORT,
+                                WarehouseAcceptanceViews.DISCREPANCY_STATUS_PENDING, 2, "10.00", null),
+                        // 已处理差异不进入待处理列表。
+                        discrepancy(1L, 2L, "SHIP-1", WarehouseAcceptanceViews.DISCREPANCY_TYPE_SHORT,
+                                WarehouseAcceptanceViews.DISCREPANCY_STATUS_PROCESSED, 2, "10.00", null),
+                        // 待处理到货破损：3 × 10.00 = 30.00，与待处理未发一起统计。
+                        discrepancy(1L, 3L, "SHIP-1", WarehouseAcceptanceViews.DISCREPANCY_TYPE_DAMAGED,
+                                WarehouseAcceptanceViews.DISCREPANCY_STATUS_PENDING, 3, "10.00", null)),
+                List.of(),
+                List.of()));
+
+        FulfillmentFacts facts = module.facts(order);
+
+        assertThat(facts.pendingDiscrepancyCount()).isEqualTo(2);
+        assertThat(facts.pendingDiscrepancyQuantity()).isEqualTo(5);
+        assertThat(facts.pendingDiscrepancyAmount()).isEqualByComparingTo("50.00");
+        assertThat(facts.pendingDiscrepancies()).hasSize(2);
+        assertThat(facts.pendingDiscrepancies().get(0).discrepancy().discrepancyId()).isEqualTo("DIFF-0001");
+        assertThat(facts.pendingDiscrepancies().get(0).amount()).isEqualByComparingTo("20.00");
+        assertThat(facts.pendingDiscrepancies().get(1).discrepancy().discrepancyId()).isEqualTo("DIFF-0003");
+        assertThat(facts.pendingDiscrepancies().get(1).amount()).isEqualByComparingTo("30.00");
+    }
+
+    @Test
     void facts_derives_stage_code_by_priority_and_platform_paid_quantity() {
         OrderRow order = order(10, null);
 
@@ -314,59 +356,58 @@ class PurchaseOrderFulfillmentTest {
         assertThat(noPlatform.platformPaidQuantity()).isZero();
 
         // 平台订单待拉取（未视为已支付）。
-        FulfillmentFacts pendingPull = fulfillment(new FulfillmentFactSnapshot(
-                List.of(line(1L, 1, 10)), List.of(), platformOrder("PENDING_PULL", 7), null,
-                List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of())
+        FulfillmentFacts pendingPull = fulfillment(snapshot(
+                List.of(line(1L, 1, 10)), List.of(), platformOrder("PENDING_PULL", 7),
+                List.of(), List.of(), List.of(), List.of(), List.of(), List.of())
         ).facts(order);
         assertThat(pendingPull.stageCode()).isEqualTo("PENDING_ORDER_PULL");
         assertThat(pendingPull.platformPaidQuantity()).isZero();
 
         // 已支付但尚未声明发货：待发货；平台已付数量取采购单整单数量。
-        FulfillmentFacts pendingShipment = fulfillment(new FulfillmentFactSnapshot(
-                List.of(line(1L, 1, 10)), List.of(), platformOrder("PAID", 7), null,
-                List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of())
+        FulfillmentFacts pendingShipment = fulfillment(snapshot(
+                List.of(line(1L, 1, 10)), List.of(), platformOrder("PAID", 7),
+                List.of(), List.of(), List.of(), List.of(), List.of(), List.of())
         ).facts(order);
         assertThat(pendingShipment.stageCode()).isEqualTo("PENDING_SHIPMENT");
         assertThat(pendingShipment.platformPaidQuantity()).isEqualTo(10);
 
         // 已支付且已声明发货：履约中。
-        FulfillmentFacts performance = fulfillment(new FulfillmentFactSnapshot(
-                List.of(line(1L, 1, 10)), List.of(), platformOrder("PAID", 10), null,
-                List.of(batch(1L, "SHIP-1", "WH-SZ", 4)), List.of(), List.of(), List.of(), List.of(),
-                List.of(), List.of(), List.of())
+        FulfillmentFacts performance = fulfillment(snapshot(
+                List.of(line(1L, 1, 10)), List.of(), platformOrder("PAID", 10),
+                List.of(batch(1L, "SHIP-1", "WH-SZ", 4)), List.of(), List.of(), List.of(), List.of(), List.of())
         ).facts(order);
         assertThat(performance.stageCode()).isEqualTo("PERFORMANCE_IN_PROGRESS");
 
         // 待处理差异优先于履约中。
-        FulfillmentFacts pendingDiscrepancy = fulfillment(new FulfillmentFactSnapshot(
-                List.of(line(1L, 1, 10)), List.of(), platformOrder("PAID", 10), null,
+        FulfillmentFacts pendingDiscrepancy = fulfillment(snapshot(
+                List.of(line(1L, 1, 10)), List.of(), platformOrder("PAID", 10),
                 List.of(batch(1L, "SHIP-1", "WH-SZ", 8)),
-                List.of(receipt(1L, "SHIP-1", 8)), List.of(), List.of(),
+                List.of(receipt(1L, "SHIP-1", 8)), List.of(),
                 List.of(discrepancy(1L, 1L, "SHIP-1", WarehouseAcceptanceViews.DISCREPANCY_TYPE_SHORT,
                         WarehouseAcceptanceViews.DISCREPANCY_STATUS_PENDING, 2, "10.00", null)),
-                List.of(), List.of(), List.of())
+                List.of(), List.of())
         ).facts(order);
         assertThat(pendingDiscrepancy.stageCode()).isEqualTo("PENDING_DISCREPANCY");
 
         // 已处理差异尚有未到账余额优先于履约中。
-        FulfillmentFacts pendingRefund = fulfillment(new FulfillmentFactSnapshot(
-                List.of(line(1L, 1, 10)), List.of(), platformOrder("PAID", 10), null,
+        FulfillmentFacts pendingRefund = fulfillment(snapshot(
+                List.of(line(1L, 1, 10)), List.of(), platformOrder("PAID", 10),
                 List.of(batch(1L, "SHIP-1", "WH-SZ", 8)),
-                List.of(receipt(1L, "SHIP-1", 8)), List.of(), List.of(),
+                List.of(receipt(1L, "SHIP-1", 8)), List.of(),
                 List.of(discrepancy(1L, 1L, "SHIP-1", WarehouseAcceptanceViews.DISCREPANCY_TYPE_SHORT,
                         WarehouseAcceptanceViews.DISCREPANCY_STATUS_PROCESSED, 2, "10.00", null)),
-                List.of(), List.of(), List.of())
+                List.of(), List.of())
         ).facts(order);
         assertThat(pendingRefund.stageCode()).isEqualTo("PENDING_REFUND_ARRIVAL");
 
         // 已关闭优先于其他所有阶段。
         OrderRow closedOrder = order(10, T0.plusHours(2));
-        FulfillmentFacts closed = fulfillment(new FulfillmentFactSnapshot(
-                List.of(line(1L, 1, 10)), List.of(), platformOrder("PAID", 10), null,
-                List.of(), List.of(), List.of(), List.of(),
+        FulfillmentFacts closed = fulfillment(snapshot(
+                List.of(line(1L, 1, 10)), List.of(), platformOrder("PAID", 10),
+                List.of(), List.of(), List.of(),
                 List.of(discrepancy(1L, 1L, "SHIP-1", WarehouseAcceptanceViews.DISCREPANCY_TYPE_SHORT,
                         WarehouseAcceptanceViews.DISCREPANCY_STATUS_PENDING, 2, "10.00", null)),
-                List.of(), List.of(), List.of())
+                List.of(), List.of())
         ).facts(closedOrder);
         assertThat(closed.stageCode()).isEqualTo("CLOSED");
     }
@@ -374,16 +415,16 @@ class PurchaseOrderFulfillmentTest {
     @Test
     void facts_derives_accepted_cost_per_line_from_qualified_quantity_and_frozen_unit_price() {
         OrderRow order = order(5, null);
-        PurchaseOrderFulfillment module = fulfillment(new FulfillmentFactSnapshot(
+        PurchaseOrderFulfillment module = fulfillment(snapshot(
                 List.of(
                         line(1L, 1, 5, "0.005"),
                         line(2L, 2, 5, "0.005"),
                         line(3L, 3, 5, "10.005")),
-                List.of(), null, null, List.of(),
+                List.of(),
                 List.of(receipt(1L, "SHIP-1", 3), receipt(2L, "SHIP-2", 1), receipt(3L, "SHIP-3", 1)),
                 List.of(acceptance(1L, "SHIP-1", 1, 1), acceptance(2L, "SHIP-2", 1, 0),
                         acceptance(3L, "SHIP-3", 1, 0)),
-                List.of(), List.of(), List.of(), List.of(), List.of()));
+                List.of(), List.of(), List.of()));
 
         FulfillmentFacts facts = module.facts(order);
 
@@ -804,20 +845,18 @@ class PurchaseOrderFulfillmentTest {
     @Test
     void facts_derives_line_level_fulfillment_quantities_from_base_facts() {
         OrderRow order = order(100, null);
-        PurchaseOrderFulfillment module = fulfillment(new FulfillmentFactSnapshot(
+        PurchaseOrderFulfillment module = fulfillment(snapshot(
                 List.of(line(1L, 1, 60), line(2L, 2, 40)),
-                List.of(), platformOrder("PAID", 100), null,
+                List.of(), platformOrder("PAID", 100),
                 List.of(batch(1L, "SHIP-1", "WH-SZ", 50), batch(2L, "SHIP-2", "WH-YW", 30)),
                 List.of(receipt(1L, "SHIP-1", 45), receipt(2L, "SHIP-2", 25)),
                 List.of(acceptance(1L, "SHIP-1", 40, 3), acceptance(2L, "SHIP-2", 20, 1)),
-                List.of(),
                 List.of(
                         discrepancy(1L, 1L, "SHIP-1", WarehouseAcceptanceViews.DISCREPANCY_TYPE_SHORT,
                                 WarehouseAcceptanceViews.DISCREPANCY_STATUS_PROCESSED, 5, "10.00", null),
                         discrepancy(1L, 2L, "SHIP-1", WarehouseAcceptanceViews.DISCREPANCY_TYPE_SHORT,
                                 WarehouseAcceptanceViews.DISCREPANCY_STATUS_PENDING, 2, "10.00", null)),
                 List.of(listing(1L, "SHIP-1", 35), listing(2L, "SHIP-2", 15)),
-                List.of(),
                 List.of()));
 
         FulfillmentFacts facts = module.facts(order);
@@ -871,17 +910,14 @@ class PurchaseOrderFulfillmentTest {
     @Test
     void facts_line_level_derivations_apply_defensive_max_zero() {
         OrderRow order = order(10, null);
-        PurchaseOrderFulfillment module = fulfillment(new FulfillmentFactSnapshot(
+        PurchaseOrderFulfillment module = fulfillment(snapshot(
                 List.of(line(1L, 1, 10)),
-                List.of(), null, null,
                 List.of(batch(1L, "SHIP-1", "WH-SZ", 12)),
                 List.of(receipt(1L, "SHIP-1", 14)),
                 List.of(acceptance(1L, "SHIP-1", 8, 1)),
-                List.of(),
                 List.of(discrepancy(1L, 1L, "SHIP-1", WarehouseAcceptanceViews.DISCREPANCY_TYPE_SHORT,
                         WarehouseAcceptanceViews.DISCREPANCY_STATUS_PENDING, 5, "10.00", null)),
                 List.of(listing(1L, "SHIP-1", 20)),
-                List.of(),
                 List.of()));
 
         FulfillmentFacts facts = module.facts(order);
@@ -910,13 +946,13 @@ class PurchaseOrderFulfillmentTest {
     @Test
     void facts_derives_allocation_remaining_by_warehouse_from_line_batches() {
         OrderRow order = order(30, null);
-        PurchaseOrderFulfillment module = fulfillment(new FulfillmentFactSnapshot(
+        PurchaseOrderFulfillment module = fulfillment(snapshot(
                 List.of(line(1L, 1, 30)),
                 List.of(allocation(11L, 1L, "WH-SZ", "深圳仓", 20), allocation(12L, 1L, "WH-YW", "义乌仓", 10)),
-                null, null,
+                null,
                 List.of(batch(1L, "SHIP-1", "WH-SZ", 8), batch(1L, "SHIP-2", "WH-YW", 6),
                         batch(1L, "SHIP-3", "WH-SZ", 5)),
-                List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of()));
+                List.of(), List.of(), List.of(), List.of(), List.of()));
 
         FulfillmentFacts facts = module.facts(order);
 
@@ -938,12 +974,12 @@ class PurchaseOrderFulfillmentTest {
     @Test
     void facts_allocation_remaining_applies_defensive_max_zero() {
         OrderRow order = order(10, null);
-        PurchaseOrderFulfillment module = fulfillment(new FulfillmentFactSnapshot(
+        PurchaseOrderFulfillment module = fulfillment(snapshot(
                 List.of(line(1L, 1, 10)),
                 List.of(allocation(11L, 1L, "WH-SZ", "深圳仓", 5), allocation(12L, 1L, "WH-YW", "义乌仓", 5)),
-                null, null,
+                null,
                 List.of(batch(1L, "SHIP-1", "WH-SZ", 8)),
-                List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of()));
+                List.of(), List.of(), List.of(), List.of(), List.of()));
 
         FulfillmentFacts facts = module.facts(order);
 
@@ -959,14 +995,13 @@ class PurchaseOrderFulfillmentTest {
     @Test
     void facts_derives_batch_level_fulfillment_quantities_and_receipt_status() {
         OrderRow order = order(30, null);
-        PurchaseOrderFulfillment module = fulfillment(new FulfillmentFactSnapshot(
+        PurchaseOrderFulfillment module = fulfillment(snapshot(
                 List.of(line(1L, 1, 30)),
-                List.of(), null, null,
                 List.of(batch(1L, "SHIP-1", "WH-SZ", 8), batch(1L, "SHIP-2", "WH-YW", 6),
                         batch(1L, "SHIP-3", "WH-SZ", 5)),
                 List.of(receipt(1L, "SHIP-1", 8), receipt(1L, "SHIP-2", 2)),
                 List.of(acceptance(1L, "SHIP-1", 6, 2), acceptance(1L, "SHIP-2", 1, 0)),
-                List.of(), List.of(), List.of(), List.of(), List.of()));
+                List.of(), List.of(), List.of()));
 
         FulfillmentFacts facts = module.facts(order);
 
@@ -1010,13 +1045,12 @@ class PurchaseOrderFulfillmentTest {
     @Test
     void facts_batch_level_derivations_apply_defensive_max_zero() {
         OrderRow order = order(5, null);
-        PurchaseOrderFulfillment module = fulfillment(new FulfillmentFactSnapshot(
+        PurchaseOrderFulfillment module = fulfillment(snapshot(
                 List.of(line(1L, 1, 5)),
-                List.of(), null, null,
                 List.of(batch(1L, "SHIP-1", "WH-SZ", 2)),
                 List.of(receipt(1L, "SHIP-1", 5)),
                 List.of(acceptance(1L, "SHIP-1", 4, 0)),
-                List.of(), List.of(), List.of(), List.of(), List.of()));
+                List.of(), List.of(), List.of()));
 
         FulfillmentFacts.BatchFulfillment batch = module.facts(order).batches().get(0);
 
@@ -1102,10 +1136,10 @@ class PurchaseOrderFulfillmentTest {
         // 行 1：100 - 93 - 2 - 5 = 0；行 2：100 - 50 - 10 - 0 = 40；
         // 行 3：10 - 8 - 1 - 3 = -2 → 该行按 0 计；行 4：100 - 93 - 2 - 0 = 5。合计 45。
         List<IncomingNotAcceptedFactSource.IncomingNotAcceptedLineFacts> lines = List.of(
-                new IncomingNotAcceptedFactSource.IncomingNotAcceptedLineFacts(100, 93, 2, 5),
-                new IncomingNotAcceptedFactSource.IncomingNotAcceptedLineFacts(100, 50, 10, 0),
-                new IncomingNotAcceptedFactSource.IncomingNotAcceptedLineFacts(10, 8, 1, 3),
-                new IncomingNotAcceptedFactSource.IncomingNotAcceptedLineFacts(100, 93, 2, 0));
+                new IncomingNotAcceptedFactSource.IncomingNotAcceptedLineFacts(100, 93, 2, 5, false),
+                new IncomingNotAcceptedFactSource.IncomingNotAcceptedLineFacts(100, 50, 10, 0, false),
+                new IncomingNotAcceptedFactSource.IncomingNotAcceptedLineFacts(10, 8, 1, 3, false),
+                new IncomingNotAcceptedFactSource.IncomingNotAcceptedLineFacts(100, 93, 2, 0, false));
         String[] requestedSku = new String[1];
         PurchaseOrderFulfillment module = new PurchaseOrderFulfillment(
                 new InMemoryFactSource(snapshot(List.of(), List.of(), List.of(), List.of(), List.of(), List.of(),
@@ -1119,5 +1153,21 @@ class PurchaseOrderFulfillmentTest {
 
         assertThat(requestedSku[0]).isEqualTo("SKU-0001");
         assertThat(incoming).isEqualTo(45);
+    }
+
+    @Test
+    void incoming_not_accepted_excludes_closed_purchase_orders() {
+        // 行 1（未关闭）：100 - 50 - 10 - 0 = 40；行 2（已关闭）：不计入；
+        // 行 3（未关闭）：20 - 5 - 5 - 5 = 5。合计 45。
+        List<IncomingNotAcceptedFactSource.IncomingNotAcceptedLineFacts> lines = List.of(
+                new IncomingNotAcceptedFactSource.IncomingNotAcceptedLineFacts(100, 50, 10, 0, false),
+                new IncomingNotAcceptedFactSource.IncomingNotAcceptedLineFacts(100, 0, 0, 0, true),
+                new IncomingNotAcceptedFactSource.IncomingNotAcceptedLineFacts(20, 5, 5, 5, false));
+        PurchaseOrderFulfillment module = new PurchaseOrderFulfillment(
+                new InMemoryFactSource(snapshot(List.of(), List.of(), List.of(), List.of(), List.of(), List.of(),
+                        List.of())),
+                skuCode -> lines);
+
+        assertThat(module.incomingNotAcceptedQuantity("SKU-0001")).isEqualTo(45);
     }
 }

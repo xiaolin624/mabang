@@ -11,8 +11,8 @@ import java.util.List;
 
 /**
  * T16 按单聚合的采购单履约事实中性结果：包含视图展示所需的基础事实行、订单级与行级派生数量、
- * 供应商待退/退款到账汇总与关闭就绪。不返回任何展示 DTO（关闭就绪是详情、财务与关闭审计共用的
- * 规范形状，是唯一例外）。
+ * 供应商待退/退款到账汇总、待处理差异汇总与关闭就绪。不返回任何展示 DTO（关闭就绪是详情、财务与
+ * 关闭审计共用的规范形状，是唯一例外）。
  */
 public record FulfillmentFacts(
         OrderRow order,
@@ -36,23 +36,72 @@ public record FulfillmentFacts(
         int shipmentBatchCount,
         BigDecimal acceptedCostAmount,
         List<AcceptedCostLine> acceptedCostLines,
-        int pendingDiscrepancyCount,
-        int processedDiscrepancyCount,
         int processedShortQuantity,
         int processedDamagedQuantity,
         List<RefundLine> refundLines,
-        BigDecimal supplierPendingRefundAmount,
-        int supplierPendingRefundQuantity,
-        BigDecimal refundArrivedAmount,
-        int refundArrivedQuantity,
-        BigDecimal refundOutstandingAmount,
-        int refundOutstandingQuantity,
+        SupplierRefundLedger.RefundSummary refundSummary,
         String refundStatus,
+        PendingDiscrepancySummary pendingDiscrepancySummary,
         String stageCode,
         int platformPaidQuantity,
         OrderQuantityChain quantityChain,
         boolean closed,
         CloseReadinessView closeReadiness) {
+
+    /** 待处理（PENDING）差异条数：与关闭条件共用同一份供应商待退汇总来源。 */
+    public int pendingDiscrepancyCount() {
+        return refundSummary.pendingDiscrepancyCount();
+    }
+
+    /** 已处理（PROCESSED）差异条数。 */
+    public int processedDiscrepancyCount() {
+        return refundSummary.processedDiscrepancyCount();
+    }
+
+    /** 已处理差异形成的供应商待退金额。 */
+    public BigDecimal supplierPendingRefundAmount() {
+        return refundSummary.pendingAmount();
+    }
+
+    /** 已处理差异形成的供应商待退数量。 */
+    public int supplierPendingRefundQuantity() {
+        return refundSummary.pendingQuantity();
+    }
+
+    /** 财务确认的退款到账金额。 */
+    public BigDecimal refundArrivedAmount() {
+        return refundSummary.arrivedAmount();
+    }
+
+    /** 财务确认的退款到账数量。 */
+    public int refundArrivedQuantity() {
+        return refundSummary.arrivedQuantity();
+    }
+
+    /** 尚未到账的供应商待退金额。 */
+    public BigDecimal refundOutstandingAmount() {
+        return refundSummary.outstandingAmount();
+    }
+
+    /** 尚未到账的供应商待退数量。 */
+    public int refundOutstandingQuantity() {
+        return refundSummary.outstandingQuantity();
+    }
+
+    /** 待处理差异总量：按数量 × 采购行冻结单价派生，不形成供应商待退。 */
+    public int pendingDiscrepancyQuantity() {
+        return pendingDiscrepancySummary.quantity();
+    }
+
+    /** 待处理差异金额合计：按数量 × 采购行冻结单价派生。 */
+    public BigDecimal pendingDiscrepancyAmount() {
+        return pendingDiscrepancySummary.amount();
+    }
+
+    /** 待处理差异明细（按基础事实中的原始顺序）：含每条差异的数量 × 冻结单价金额依据。 */
+    public List<PendingDiscrepancy> pendingDiscrepancies() {
+        return pendingDiscrepancySummary.lines();
+    }
 
     /**
      * 订单级数量链：与既有采购单数量链展示同一组口径。未发余量按采购单头下单量派生，
@@ -133,5 +182,22 @@ public record FulfillmentFacts(
     public record RefundLine(
             DiscrepancyRow discrepancy,
             BigDecimal refundAmount) {
+    }
+
+    /** 待处理差异明细的金额依据：差异行 + 数量 × 采购行冻结单价（两位小数 HALF_UP）。 */
+    public record PendingDiscrepancy(
+            DiscrepancyRow discrepancy,
+            BigDecimal amount) {
+    }
+
+    /** 单张采购单的待处理差异汇总：总量、金额合计与按原始顺序的明细。 */
+    public record PendingDiscrepancySummary(
+            int quantity,
+            BigDecimal amount,
+            List<PendingDiscrepancy> lines) {
+
+        public PendingDiscrepancySummary {
+            lines = lines == null ? List.of() : List.copyOf(lines);
+        }
     }
 }

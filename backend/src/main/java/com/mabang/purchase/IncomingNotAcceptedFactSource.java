@@ -11,11 +11,12 @@ public interface IncomingNotAcceptedFactSource {
 
     List<IncomingNotAcceptedLineFacts> linesForSku(String skuCode);
 
-    /** 一条未关闭采购行的原始数量分量；不含任何派生值。 */
+    /** 一条采购行的原始数量分量与采购单是否已关闭；关闭过滤与派生规则由拥有者应用。 */
     record IncomingNotAcceptedLineFacts(
             int orderedQuantity,
             int acceptedQualifiedQuantity,
             int defectiveQuantity,
-            int cancelledUnshippedQuantity) {
+            int cancelledUnshippedQuantity,
+            boolean closed) {
     }
 }
