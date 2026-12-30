@@ -57,14 +57,9 @@ import com.mabang.replenishment.ReplenishmentDtos.SuggestionView;
 import com.mabang.replenishment.ReplenishmentService;
 import com.mabang.sourcing.SourcingRepository;
 import com.mabang.sourcing.SourcingRepository.ConfirmationRow;
-import com.mabang.warehouse.WarehouseReceiptRepository;
-import com.mabang.warehouse.WarehouseReceiptRepository.ReceiptQuantityRow;
 import com.mabang.warehouse.WarehouseAcceptanceRepository;
-import com.mabang.warehouse.WarehouseAcceptanceRepository.AcceptanceQuantityRow;
 import com.mabang.warehouse.WarehouseAcceptanceRepository.DiscrepancyRow;
 import com.mabang.warehouse.WarehouseAcceptanceViews;
-import com.mabang.warehouse.WarehouseListingRepository;
-import com.mabang.warehouse.WarehouseListingRepository.ListingQuantityRow;
 import com.mabang.warehouse.WarehouseReceiptDtos.DiscrepancyItemView;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -168,9 +163,7 @@ public class PurchaseOrderService {
     private final CatalogRepository catalogRepository;
     private final SourcingRepository sourcingRepository;
     private final ReplenishmentService replenishmentService;
-    private final WarehouseReceiptRepository warehouseReceiptRepository;
     private final WarehouseAcceptanceRepository warehouseAcceptanceRepository;
-    private final WarehouseListingRepository warehouseListingRepository;
     private final SupplierRefundArrivalRepository refundArrivalRepository;
     private final PurchaseOrderCloseService closeService;
     private final PurchaseOrderFulfillment fulfillment;
@@ -181,9 +174,7 @@ public class PurchaseOrderService {
 
     public PurchaseOrderService(PurchaseOrderRepository repository, CatalogRepository catalogRepository,
                                 SourcingRepository sourcingRepository, ReplenishmentService replenishmentService,
-                                WarehouseReceiptRepository warehouseReceiptRepository,
                                 WarehouseAcceptanceRepository warehouseAcceptanceRepository,
-                                WarehouseListingRepository warehouseListingRepository,
                                 SupplierRefundArrivalRepository refundArrivalRepository,
                                 PurchaseOrderCloseService closeService,
                                 PurchaseOrderFulfillment fulfillment,
@@ -193,9 +184,7 @@ public class PurchaseOrderService {
         this.catalogRepository = catalogRepository;
         this.sourcingRepository = sourcingRepository;
         this.replenishmentService = replenishmentService;
-        this.warehouseReceiptRepository = warehouseReceiptRepository;
         this.warehouseAcceptanceRepository = warehouseAcceptanceRepository;
-        this.warehouseListingRepository = warehouseListingRepository;
         this.refundArrivalRepository = refundArrivalRepository;
         this.closeService = closeService;
         this.fulfillment = fulfillment;
@@ -1669,17 +1658,6 @@ public class PurchaseOrderService {
         return count;
     }
 
-    private List<SupplierRefundLineView> supplierRefundLines(List<DiscrepancyRow> rows) {
-        List<SupplierRefundLineView> lines = new ArrayList<>();
-        for (DiscrepancyRow row : rows) {
-            if (!WarehouseAcceptanceViews.DISCREPANCY_STATUS_PROCESSED.equals(row.status())) {
-                continue;
-            }
-            lines.add(supplierRefundLineView(row, SupplierRefundLedger.refundAmountFor(row)));
-        }
-        return lines;
-    }
-
     private List<SupplierRefundLineView> financeSupplierRefundLines(List<FulfillmentFacts.RefundLine> refundLines) {
         List<SupplierRefundLineView> lines = new ArrayList<>();
         for (FulfillmentFacts.RefundLine refundLine : refundLines) {
@@ -1717,23 +1695,6 @@ public class PurchaseOrderService {
                         + "；计入供应商待退，由财务确认退款到账后结清（T12）。");
     }
 
-    private String supplierPendingRefundNote(List<DiscrepancyRow> rows, BigDecimal total, BigDecimal arrived,
-                                              BigDecimal outstanding, boolean closed) {
-        int shortQuantity = 0;
-        int damagedQuantity = 0;
-        for (DiscrepancyRow row : rows) {
-            if (!WarehouseAcceptanceViews.DISCREPANCY_STATUS_PROCESSED.equals(row.status())) {
-                continue;
-            }
-            if (WarehouseAcceptanceViews.DISCREPANCY_TYPE_SHORT.equals(row.discrepancyType())) {
-                shortQuantity += row.quantity();
-            } else if (WarehouseAcceptanceViews.DISCREPANCY_TYPE_DAMAGED.equals(row.discrepancyType())) {
-                damagedQuantity += row.quantity();
-            }
-        }
-        return supplierPendingRefundNote(shortQuantity, damagedQuantity, total, arrived, outstanding, closed);
-    }
-
     private String supplierPendingRefundNote(int shortQuantity, int damagedQuantity, BigDecimal total,
                                               BigDecimal arrived, BigDecimal outstanding, boolean closed) {
         return "供应商待退只来自已处理为「退款、不补发」的差异：未发 " + shortQuantity + " 个、到货破损 "
@@ -1756,28 +1717,6 @@ public class PurchaseOrderService {
      */
     private int cancelledUnshippedQuantity(long lineId) {
         return warehouseAcceptanceRepository.processedShortQuantityByLine(lineId);
-    }
-
-    /** 采购行可收余量合计 = Σ max(0, 下单数量 - 累计实收 - 已取消未发)，所有采购行口径一致。 */
-    private int receivableRemainingQuantity(List<LineRow> lines) {
-        int total = 0;
-        for (LineRow line : lines) {
-            int received = warehouseReceiptRepository.receivedQuantityByLine(line.lineId());
-            int cancelled = cancelledUnshippedQuantity(line.lineId());
-            total += Math.max(0, line.orderedQuantity() - received - cancelled);
-        }
-        return total;
-    }
-
-    /** 未发余量合计 = Σ max(0, 下单数量 - 已声明发货 - 已取消未发)。 */
-    private int unshippedRemainingQuantity(List<LineRow> lines) {
-        int total = 0;
-        for (LineRow line : lines) {
-            int declared = repository.declaredQuantityByLine(line.lineId());
-            int cancelled = cancelledUnshippedQuantity(line.lineId());
-            total += Math.max(0, line.orderedQuantity() - declared - cancelled);
-        }
-        return total;
     }
 
     private void requirePurchaser(OperatorContext context, String action, String actionLabel, String path) {
@@ -2042,14 +1981,6 @@ public class PurchaseOrderService {
         return rows.stream().map(this::refundArrivalView).toList();
     }
 
-    private static String refundStatus(int processedCount, BigDecimal outstanding, int outstandingQuantity) {
-        if (processedCount == 0) {
-            return REFUND_STATUS_NONE;
-        }
-        return outstanding.signum() > 0 || outstandingQuantity > 0
-                ? REFUND_STATUS_PENDING_ARRIVAL : REFUND_STATUS_ARRIVED;
-    }
-
     private static String refundStatusLabel(String status) {
         return switch (status) {
             case REFUND_STATUS_NONE -> "无供应商待退";
@@ -2216,86 +2147,35 @@ public class PurchaseOrderService {
     // ---------------------------------------------------------------- views
 
     private PurchaseOrderDetailView toDetail(OrderRow order) {
-        List<LineRow> lines = repository.findLines(order.purchaseOrderId());
-        Map<Long, List<AllocationRow>> allocationsByLine = new LinkedHashMap<>();
-        for (AllocationRow allocation : repository.findOrderAllocations(order.purchaseOrderId())) {
-            allocationsByLine.computeIfAbsent(allocation.lineId(), key -> new ArrayList<>()).add(allocation);
-        }
-        PlatformOrderRow platformOrder = repository.findPlatformOrder(order.purchaseOrderId()).orElse(null);
-        PrepaymentRow prepayment = repository.findPrepayment(order.purchaseOrderId()).orElse(null);
-        List<ShipmentBatchRow> shipmentBatches = repository.findShipmentBatches(order.purchaseOrderId());
-        int declaredShipped = shipmentBatches.stream()
-                .mapToInt(ShipmentBatchRow::supplierDeclaredQuantity).sum();
-        List<DiscrepancyRow> discrepancyRows = warehouseAcceptanceRepository
-                .findDiscrepancyItemsByOrder(order.purchaseOrderId());
-        Map<Long, Integer> cancelledByLine = new LinkedHashMap<>();
-        Map<Long, Integer> pendingShortByLine = new LinkedHashMap<>();
-        int cancelledUnshipped = 0;
-        int pendingShortQuantity = 0;
-        for (DiscrepancyRow discrepancy : discrepancyRows) {
-            if (WarehouseAcceptanceViews.DISCREPANCY_STATUS_PROCESSED.equals(discrepancy.status())
-                    && WarehouseAcceptanceViews.DISCREPANCY_TYPE_SHORT.equals(discrepancy.discrepancyType())) {
-                cancelledByLine.merge(discrepancy.lineId(), discrepancy.quantity(), Integer::sum);
-                cancelledUnshipped += discrepancy.quantity();
-            }
-            if (WarehouseAcceptanceViews.DISCREPANCY_STATUS_PENDING.equals(discrepancy.status())
-                    && WarehouseAcceptanceViews.DISCREPANCY_TYPE_SHORT.equals(discrepancy.discrepancyType())) {
-                pendingShortByLine.merge(discrepancy.lineId(), discrepancy.quantity(), Integer::sum);
-                pendingShortQuantity += discrepancy.quantity();
-            }
-        }
-        List<ReceiptQuantityRow> receiptRows = warehouseReceiptRepository
-                .findReceiptQuantitiesByOrder(order.purchaseOrderId());
-        Map<String, Integer> receivedByBatch = new LinkedHashMap<>();
-        Map<Long, Integer> receivedByLine = new LinkedHashMap<>();
-        int receivedQuantity = 0;
-        for (ReceiptQuantityRow receipt : receiptRows) {
-            receivedByBatch.merge(receipt.shipmentBatchId(), receipt.receivedQuantity(), Integer::sum);
-            receivedByLine.merge(receipt.lineId(), receipt.receivedQuantity(), Integer::sum);
-            receivedQuantity += receipt.receivedQuantity();
-        }
-        List<AcceptanceQuantityRow> acceptanceRows = warehouseAcceptanceRepository
-                .findAcceptanceQuantitiesByOrder(order.purchaseOrderId());
-        Map<String, Integer> acceptedQualifiedByBatch = new LinkedHashMap<>();
-        Map<String, Integer> defectiveByBatch = new LinkedHashMap<>();
-        Map<Long, Integer> acceptedQualifiedByLine = new LinkedHashMap<>();
-        Map<Long, Integer> defectiveByLine = new LinkedHashMap<>();
-        int acceptedQualifiedQuantity = 0;
-        int defectiveQuantity = 0;
-        for (AcceptanceQuantityRow acceptance : acceptanceRows) {
-            acceptedQualifiedByBatch.merge(acceptance.shipmentBatchId(),
-                    acceptance.acceptedQualifiedQuantity(), Integer::sum);
-            defectiveByBatch.merge(acceptance.shipmentBatchId(), acceptance.defectiveQuantity(), Integer::sum);
-            acceptedQualifiedByLine.merge(acceptance.lineId(), acceptance.acceptedQualifiedQuantity(), Integer::sum);
-            defectiveByLine.merge(acceptance.lineId(), acceptance.defectiveQuantity(), Integer::sum);
-            acceptedQualifiedQuantity += acceptance.acceptedQualifiedQuantity();
-            defectiveQuantity += acceptance.defectiveQuantity();
-        }
-        List<ListingQuantityRow> listingRows = warehouseListingRepository
-                .findListingQuantitiesByOrder(order.purchaseOrderId());
-        Map<Long, Integer> listedByLine = new LinkedHashMap<>();
-        int listedSellableQuantity = 0;
-        for (ListingQuantityRow listing : listingRows) {
-            listedByLine.merge(listing.lineId(), listing.listedQuantity(), Integer::sum);
-            listedSellableQuantity += listing.listedQuantity();
-        }
+        FulfillmentFacts facts = fulfillment.facts(order);
+        FulfillmentFactSnapshot baseFacts = facts.baseFacts();
+        PlatformOrderRow platformOrder = baseFacts.platformOrder();
+        PrepaymentRow prepayment = baseFacts.prepayment();
+        List<DiscrepancyRow> discrepancyRows = baseFacts.discrepancies();
+        List<RefundArrivalRow> refundArrivalRows = baseFacts.refundArrivals();
+
         Map<Long, LineRow> lineById = new LinkedHashMap<>();
-        for (LineRow line : lines) {
+        for (LineRow line : baseFacts.lines()) {
             lineById.put(line.lineId(), line);
         }
-        Map<Long, List<ShipmentBatchRow>> batchesByLine = new LinkedHashMap<>();
-        Map<Long, Integer> declaredByLine = new LinkedHashMap<>();
-        for (ShipmentBatchRow batch : shipmentBatches) {
-            batchesByLine.computeIfAbsent(batch.lineId(), key -> new ArrayList<>()).add(batch);
-            declaredByLine.merge(batch.lineId(), batch.supplierDeclaredQuantity(), Integer::sum);
+        Map<Long, List<FulfillmentFacts.AllocationFulfillment>> allocationsByLine = new LinkedHashMap<>();
+        for (FulfillmentFacts.AllocationFulfillment allocation : facts.allocations()) {
+            allocationsByLine.computeIfAbsent(allocation.allocation().lineId(), key -> new ArrayList<>())
+                    .add(allocation);
         }
-        int availableAfterShortReservation = 0;
-        for (LineRow line : lines) {
-            int unshippedOnLine = line.orderedQuantity() - declaredByLine.getOrDefault(line.lineId(), 0)
-                    - cancelledByLine.getOrDefault(line.lineId(), 0);
-            availableAfterShortReservation += Math.max(0,
-                    unshippedOnLine - pendingShortByLine.getOrDefault(line.lineId(), 0));
+        Map<Long, List<FulfillmentFacts.BatchFulfillment>> batchesByLine = new LinkedHashMap<>();
+        for (FulfillmentFacts.BatchFulfillment batch : facts.batches()) {
+            batchesByLine.computeIfAbsent(batch.batch().lineId(), key -> new ArrayList<>()).add(batch);
         }
+        Map<Long, FulfillmentFacts.AcceptedCostLine> acceptedCostByLine = new LinkedHashMap<>();
+        for (FulfillmentFacts.AcceptedCostLine costLine : facts.acceptedCostLines()) {
+            acceptedCostByLine.put(costLine.lineId(), costLine);
+        }
+
+        int declaredShipped = facts.declaredShippedQuantity();
+        int cancelledUnshipped = facts.cancelledUnshippedQuantity();
+        int pendingShortQuantity = facts.pendingShortQuantity();
+        int availableAfterShortReservation = facts.availableAfterShortReservationQuantity();
         ShortReservationView shortReservation = new ShortReservationView(
                 pendingShortQuantity,
                 availableAfterShortReservation,
@@ -2304,63 +2184,44 @@ public class PurchaseOrderService {
                         + "不是已取消未发）；可创建未发差异余量 / 可继续声明发货余量 = Σ max(0, 各采购行未发余量 - "
                         + "该行待处理 SHORT 预占) = " + availableAfterShortReservation
                         + " 个；声明发货还受各仓仓配余量限制，处理 PENDING SHORT 后预占转为已取消未发。");
-        PendingReceipt pendingReceipt = pendingReceipt(shipmentBatches, receivedByBatch, lineById,
-                receivedByLine, cancelledByLine);
         List<AcceptedCostLineView> acceptedCostLines = new ArrayList<>();
-        BigDecimal acceptedCostTotal = BigDecimal.ZERO;
-        for (LineRow line : lines) {
-            int qualified = acceptedQualifiedByLine.getOrDefault(line.lineId(), 0);
-            BigDecimal lineCost = lineCost(line, qualified);
-            acceptedCostTotal = acceptedCostTotal.add(lineCost);
+        for (FulfillmentFacts.AcceptedCostLine costLine : facts.acceptedCostLines()) {
             acceptedCostLines.add(new AcceptedCostLineView(
-                    line.lineId(),
-                    line.lineNo(),
-                    line.skuCode(),
-                    line.skuName(),
-                    formatMoney(line.unitPrice()),
-                    qualified,
-                    formatMoney(lineCost),
-                    qualified + " × ¥" + formatMoney(line.unitPrice()) + " = ¥" + formatMoney(lineCost),
+                    costLine.lineId(),
+                    costLine.lineNo(),
+                    costLine.skuCode(),
+                    costLine.skuName(),
+                    formatMoney(costLine.unitPrice()),
+                    costLine.acceptedQualifiedQuantity(),
+                    formatMoney(costLine.acceptedCostAmount()),
+                    costLine.acceptedQualifiedQuantity() + " × ¥" + formatMoney(costLine.unitPrice())
+                            + " = ¥" + formatMoney(costLine.acceptedCostAmount()),
                     "只按验收合格量确认已验收成本；残次品、未验收与未发数量不计入成本。"));
         }
-        int pendingDiscrepancyCount = pendingDiscrepancyCount(discrepancyRows);
-        BigDecimal supplierPendingRefund = processedRefundTotal(discrepancyRows);
-        int supplierPendingRefundQuantity = processedRefundQuantity(discrepancyRows);
-        int processedDiscrepancyCount = processedDiscrepancyCount(discrepancyRows);
-        List<RefundArrivalRow> refundArrivalRows = refundArrivalRepository.findByOrder(order.purchaseOrderId());
-        BigDecimal refundArrivedAmount = refundArrivedAmount(refundArrivalRows);
-        int refundArrivedQuantity = refundArrivedQuantity(refundArrivalRows);
-        BigDecimal refundOutstanding = supplierPendingRefund.subtract(refundArrivedAmount)
-                .max(BigDecimal.ZERO).setScale(2, RoundingMode.HALF_UP);
-        int refundOutstandingQuantity = Math.max(0, supplierPendingRefundQuantity - refundArrivedQuantity);
-        String refundStatus = refundStatus(processedDiscrepancyCount, refundOutstanding, refundOutstandingQuantity);
-        CloseReadinessView closeReadiness = fulfillment.facts(order).closeReadiness();
-        List<SupplierRefundLineView> supplierRefundLines = supplierRefundLines(discrepancyRows);
-        String supplierPendingRefundNote = supplierPendingRefundNote(discrepancyRows, supplierPendingRefund,
-                refundArrivedAmount, refundOutstanding, order.closedAt() != null);
-        StageView stage = stageFor(order, platformOrder, declaredShipped, pendingDiscrepancyCount,
-                refundOutstanding);
-        List<PurchaseOrderLineView> lineViews = lines.stream()
-                .map(line -> toLineView(line, allocationsByLine.getOrDefault(line.lineId(), List.of()),
-                        platformOrder, batchesByLine.getOrDefault(line.lineId(), List.of()),
-                        cancelledByLine.getOrDefault(line.lineId(), 0),
-                        pendingShortByLine.getOrDefault(line.lineId(), 0),
-                        receivedByLine.getOrDefault(line.lineId(), 0), receivedByBatch,
-                        acceptedQualifiedByLine.getOrDefault(line.lineId(), 0),
-                        defectiveByLine.getOrDefault(line.lineId(), 0),
-                        acceptedQualifiedByBatch, defectiveByBatch,
-                        listedByLine.getOrDefault(line.lineId(), 0)))
+        int pendingDiscrepancyCount = facts.pendingDiscrepancyCount();
+        BigDecimal supplierPendingRefund = facts.supplierPendingRefundAmount();
+        int supplierPendingRefundQuantity = facts.supplierPendingRefundQuantity();
+        BigDecimal refundArrivedAmount = facts.refundArrivedAmount();
+        int refundArrivedQuantity = facts.refundArrivedQuantity();
+        BigDecimal refundOutstanding = facts.refundOutstandingAmount();
+        String refundStatus = facts.refundStatus();
+        CloseReadinessView closeReadiness = facts.closeReadiness();
+        List<SupplierRefundLineView> supplierRefundLines = financeSupplierRefundLines(facts.refundLines());
+        String supplierPendingRefundNote = supplierPendingRefundNote(facts.processedShortQuantity(),
+                facts.processedDamagedQuantity(), supplierPendingRefund, refundArrivedAmount, refundOutstanding,
+                facts.closed());
+        StageView stage = stageView(facts);
+        List<PurchaseOrderLineView> lineViews = facts.lines().stream()
+                .map(lineFacts -> toLineView(
+                        lineById.get(lineFacts.lineId()),
+                        lineFacts,
+                        allocationsByLine.getOrDefault(lineFacts.lineId(), List.of()),
+                        platformOrder,
+                        batchesByLine.getOrDefault(lineFacts.lineId(), List.of()),
+                        acceptedCostByLine.get(lineFacts.lineId())))
                 .toList();
-        List<ShipmentBatchView> batchViews = shipmentBatches.stream()
-                .map(batch -> {
-                    LineRow line = lineById.get(batch.lineId());
-                    int lineOrdered = line == null ? 0 : line.orderedQuantity();
-                    return shipmentBatchView(batch, receivedByBatch.getOrDefault(batch.shipmentBatchId(), 0),
-                            lineOrdered, receivedByLine.getOrDefault(batch.lineId(), 0),
-                            cancelledByLine.getOrDefault(batch.lineId(), 0),
-                            acceptedQualifiedByBatch.getOrDefault(batch.shipmentBatchId(), 0),
-                            defectiveByBatch.getOrDefault(batch.shipmentBatchId(), 0));
-                })
+        List<ShipmentBatchView> batchViews = facts.batches().stream()
+                .map(this::shipmentBatchView)
                 .toList();
 
         Map<String, String> notes = new LinkedHashMap<>();
@@ -2411,8 +2272,8 @@ public class PurchaseOrderService {
                 + "差异处理为退款、不补发由 T11 完成，退款到账与采购单自动关闭由 T12 完成。");
         notes.put("listing", "仓库上架（T10）：仅仓库角色可在当前仓库上下文内，把本仓验收合格且未上架的数量分批上架；"
                 + "上架只在同一仓库把 PENDING_LISTING 转为 SELLABLE，未验收、残次品、跨仓与超过待上架数量的请求被 409 拒绝。"
-                + "本单已上架可卖 " + listedSellableQuantity + " 个，待上架 " + Math.max(0, acceptedQualifiedQuantity
-                - listedSellableQuantity) + " 个；上架不改变残次品、已验收成本或预付款，店铺只读展示不占用、不扣减库存。");
+                + "本单已上架可卖 " + facts.listedSellableQuantity() + " 个，待上架 "
+                + facts.pendingListingQuantity() + " 个；上架不改变残次品、已验收成本或预付款，店铺只读展示不占用、不扣减库存。");
         notes.put("discrepancy", "差异事项只有未发（SHORT）与到货破损（DAMAGED）两类；采购只能对未发余量创建 SHORT，"
                 + "同一采购行待处理（PENDING）SHORT 的累计数量不得超过未发余量（即每次创建不得超过未发余量扣除该行其他待处理 SHORT 预占后的余量）；"
                 + "DAMAGED 由验收残次自动生成。两类差异都只能由采购处理为「退款、不补发」：SHORT 确认后对应数量记为已取消未发，"
@@ -2431,7 +2292,8 @@ public class PurchaseOrderService {
                 + "当前关闭条件是否全部满足：" + (closeReadiness.allSatisfied() ? "是" : "否")
                 + (order.closedAt() != null ? "（采购单已关闭）" : "（采购单保持打开）") + "。");
         notes.put("acceptedCost", "已验收成本 = Σ(验收合格量 × 采购行冻结单价)，十进制两位小数；"
-                + "实收、残次与未验收数量不计入成本；本单当前已验收成本 ¥" + formatMoney(acceptedCostTotal) + "。");
+                + "实收、残次与未验收数量不计入成本；本单当前已验收成本 ¥"
+                + formatMoney(facts.acceptedCostAmount()) + "。");
 
         return new PurchaseOrderDetailView(
                 order.purchaseOrderId(),
@@ -2450,25 +2312,28 @@ public class PurchaseOrderService {
                 formatTime(order.closedAt()),
                 platformOrderView(platformOrder),
                 prepaymentView(prepayment, platformOrder),
-                fulfillmentBoundary(order, platformOrder, order.totalQuantity(), declaredShipped, cancelledUnshipped,
+                fulfillmentBoundary(order, platformOrder, facts.quantityChain().unshippedQuantity(),
                         pendingShortQuantity, availableAfterShortReservation,
-                        pendingReceipt.batchCount(), pendingReceipt.quantity()),
+                        facts.pendingReceipt().batchCount(), facts.pendingReceipt().quantity()),
                 batchViews,
-                shipmentSummary(order.totalQuantity(), declaredShipped, cancelledUnshipped, shipmentBatches.size(),
-                        receivedQuantity, acceptedQualifiedQuantity, defectiveQuantity),
+                shipmentSummary(declaredShipped, facts.quantityChain().inTransitQuantity(),
+                        facts.quantityChain().unshippedQuantity(), cancelledUnshipped,
+                        facts.shipmentBatchCount(), facts.receivedQuantity(),
+                        facts.receivedNotAcceptedQuantity(), facts.acceptedQualifiedQuantity(),
+                        facts.defectiveQuantity()),
                 shortReservation,
-                receivableRemainingQuantity(lines),
-                formatMoney(acceptedCostTotal),
+                facts.receivableRemainingQuantity(),
+                formatMoney(facts.acceptedCostAmount()),
                 "已验收成本 = Σ(验收合格量 × 采购行冻结单价)；残次品、未验收与未发数量不计入成本。"
                         + "预付款是整单已付，不因验收变化。",
                 acceptedCostLines,
-                warehouseAcceptanceRepository.findAcceptancesByOrder(order.purchaseOrderId()).stream()
+                baseFacts.acceptances().stream()
                         .map(WarehouseAcceptanceViews::toAcceptanceView)
                         .toList(),
                 discrepancyRows.stream()
                         .map(WarehouseAcceptanceViews::toDiscrepancyView)
                         .toList(),
-                warehouseListingRepository.findListingsByOrder(order.purchaseOrderId()).stream()
+                baseFacts.listings().stream()
                         .map(WarehouseAcceptanceViews::toListingView)
                         .toList(),
                 pendingDiscrepancyCount,
@@ -2488,9 +2353,7 @@ public class PurchaseOrderService {
                         : operatorView(order.closedByOperatorId(), order.closedByOperatorName(),
                         order.closedByRoleCode()),
                 lineViews,
-                quantityChain(order.totalQuantity(), platformOrder, declaredShipped, receivedQuantity,
-                        acceptedQualifiedQuantity, defectiveQuantity, cancelledUnshipped, listedSellableQuantity,
-                        refundArrivedQuantity),
+                quantityChainView(facts),
                 DataSourceKinds.legend(),
                 notes);
     }
@@ -2521,28 +2384,21 @@ public class PurchaseOrderService {
                 DataSourceKinds.label(order.creationDataSource()));
     }
 
-    private PurchaseOrderLineView toLineView(LineRow line, List<AllocationRow> allocations,
-                                             PlatformOrderRow platformOrder, List<ShipmentBatchRow> lineBatches,
-                                             int cancelledUnshipped, int pendingShortQuantity,
-                                             int receivedQuantity,
-                                             Map<String, Integer> receivedByBatch,
-                                             int acceptedQualifiedQuantity, int defectiveQuantity,
-                                             Map<String, Integer> acceptedQualifiedByBatch,
-                                             Map<String, Integer> defectiveByBatch,
-                                             int listedSellableQuantity) {
-        Map<String, Integer> declaredByWarehouse = new LinkedHashMap<>();
-        for (ShipmentBatchRow batch : lineBatches) {
-            declaredByWarehouse.merge(batch.warehouseId(), batch.supplierDeclaredQuantity(), Integer::sum);
-        }
+    private PurchaseOrderLineView toLineView(LineRow line,
+                                             FulfillmentFacts.LineFulfillment lineFacts,
+                                             List<FulfillmentFacts.AllocationFulfillment> allocations,
+                                             PlatformOrderRow platformOrder,
+                                             List<FulfillmentFacts.BatchFulfillment> lineBatches,
+                                             FulfillmentFacts.AcceptedCostLine acceptedCost) {
         List<AllocationView> allocationViews = allocations.stream()
-                .map(allocation -> {
-                    int declared = declaredByWarehouse.getOrDefault(allocation.warehouseId(), 0);
-                    return new AllocationView(
-                            allocation.warehouseId(), allocation.warehouseName(), allocation.quantity(),
-                            declared, allocation.quantity() - declared);
-                })
+                .map(allocation -> new AllocationView(
+                        allocation.allocation().warehouseId(),
+                        allocation.allocation().warehouseName(),
+                        allocation.allocation().quantity(),
+                        allocation.declaredShippedQuantity(),
+                        allocation.remainingQuantity()))
                 .toList();
-        int declaredShipped = lineBatches.stream().mapToInt(ShipmentBatchRow::supplierDeclaredQuantity).sum();
+        int declaredShipped = lineFacts.declaredShippedQuantity();
 
         MoqView moq = new MoqView(
                 line.moqQuantity(),
@@ -2579,9 +2435,15 @@ public class PurchaseOrderService {
         notes.put("moq", moq.note());
         notes.put("source", "货源标识、标题、供应商、单价与来源快照信息冻结于采购单创建时；后续快照刷新不改写历史采购单。");
         boolean orderPaid = platformOrder != null && PLATFORM_ORDER_STATUS_PAID.equals(platformOrder.status());
-        int platformPaidQuantity = orderPaid ? line.orderedQuantity() : 0;
-        int unshippedRemaining = line.orderedQuantity() - declaredShipped - cancelledUnshipped;
-        int availableAfterShortReservation = Math.max(0, unshippedRemaining - pendingShortQuantity);
+        int platformPaidQuantity = lineFacts.platformPaidQuantity();
+        int unshippedRemaining = lineFacts.unshippedRemainingQuantity();
+        int availableAfterShortReservation = lineFacts.availableAfterShortReservationQuantity();
+        int pendingShortQuantity = lineFacts.pendingShortQuantity();
+        int receivedQuantity = lineFacts.receivedQuantity();
+        int acceptedQualifiedQuantity = lineFacts.acceptedQualifiedQuantity();
+        int defectiveQuantity = lineFacts.defectiveQuantity();
+        int cancelledUnshipped = lineFacts.cancelledUnshippedQuantity();
+        int listedSellableQuantity = lineFacts.listedSellableQuantity();
         ShortReservationView shortReservation = new ShortReservationView(
                 pendingShortQuantity,
                 availableAfterShortReservation,
@@ -2590,11 +2452,10 @@ public class PurchaseOrderService {
                         + "不是已取消未发）；可创建未发差异余量 / 可继续声明发货余量 = max(0, 未发余量 "
                         + unshippedRemaining + " - 待处理 SHORT 预占 " + pendingShortQuantity + ") = "
                         + availableAfterShortReservation + " 个；声明发货还受本行各仓仓配余量限制。");
-        int inTransitRemaining = Math.max(0, declaredShipped - receivedQuantity);
-        int lineReceivableRemaining = Math.max(0,
-                line.orderedQuantity() - receivedQuantity - cancelledUnshipped);
-        int receivedNotAccepted = Math.max(0, receivedQuantity - acceptedQualifiedQuantity - defectiveQuantity);
-        int pendingListingQuantity = Math.max(0, acceptedQualifiedQuantity - listedSellableQuantity);
+        int inTransitRemaining = lineFacts.inTransitQuantity();
+        int lineReceivableRemaining = lineFacts.receivableRemainingQuantity();
+        int receivedNotAccepted = lineFacts.receivedNotAcceptedQuantity();
+        int pendingListingQuantity = lineFacts.pendingListingQuantity();
         notes.put("quantityChain", "本行独立数量口径：下单量 " + line.orderedQuantity() + "，平台已付量 "
                 + platformPaidQuantity + "（" + (orderPaid ? "订单已拉取，平台订单视为已支付（模拟）"
                 : platformOrder != null ? "模拟下单后尚未拉取订单" : "尚未模拟下单") + "），供应商声明发货量 "
@@ -2611,7 +2472,7 @@ public class PurchaseOrderService {
                 + "待处理 SHORT 预占 " + pendingShortQuantity + " 个（尚未取消，不是已取消未发），"
                 + "可创建未发差异/可继续声明发货余量 " + availableAfterShortReservation + " 个；"
                 + "本行已验收成本 = 验收合格 " + acceptedQualifiedQuantity + " × ¥"
-                + formatMoney(line.unitPrice()) + " = ¥" + formatMoney(lineCost(line, acceptedQualifiedQuantity))
+                + formatMoney(line.unitPrice()) + " = ¥" + formatMoney(acceptedCost.acceptedCostAmount())
                 + "，残次与未验收不计入成本。");
         notes.put("shipment", "模拟供应商发货由采购按采购行创建批次并指定目的仓（T7）；"
                 + "每批累计声明发货量不得超过该仓分配量与采购行未发余量；只产生供应商声明发货与在途，"
@@ -2635,7 +2496,7 @@ public class PurchaseOrderService {
                 line.currency(),
                 line.orderedQuantity(),
                 formatMoney(line.lineAmount()),
-                formatMoney(lineCost(line, acceptedQualifiedQuantity)),
+                formatMoney(acceptedCost.acceptedCostAmount()),
                 moq,
                 line.moqMissingAcknowledged(),
                 snapshot,
@@ -2643,18 +2504,12 @@ public class PurchaseOrderService {
                 quantitySourceLabel(line.creationQuantitySource()),
                 readReplenishment(line),
                 allocationViews,
-                shipmentSummary(line.orderedQuantity(), declaredShipped, cancelledUnshipped, lineBatches.size(),
-                        receivedQuantity, acceptedQualifiedQuantity, defectiveQuantity),
+                shipmentSummary(declaredShipped, lineFacts.inTransitQuantity(), lineFacts.unshippedRemainingQuantity(),
+                        cancelledUnshipped, lineFacts.batchCount(), receivedQuantity,
+                        receivedNotAccepted, acceptedQualifiedQuantity, defectiveQuantity),
                 shortReservation,
-                lineBatches.stream()
-                        .map(batch -> shipmentBatchView(batch,
-                                receivedByBatch.getOrDefault(batch.shipmentBatchId(), 0),
-                                line.orderedQuantity(), receivedQuantity, cancelledUnshipped,
-                                acceptedQualifiedByBatch.getOrDefault(batch.shipmentBatchId(), 0),
-                                defectiveByBatch.getOrDefault(batch.shipmentBatchId(), 0)))
-                        .toList(),
-                quantityChain(line.orderedQuantity(), platformOrder, declaredShipped, receivedQuantity,
-                        acceptedQualifiedQuantity, defectiveQuantity, cancelledUnshipped, listedSellableQuantity, 0),
+                lineBatches.stream().map(this::shipmentBatchView).toList(),
+                lineQuantityChainView(lineFacts, platformOrder),
                 notes);
     }
 
@@ -2887,29 +2742,6 @@ public class PurchaseOrderService {
         };
     }
 
-    private StageView stageFor(OrderRow order, PlatformOrderRow platformOrder, int declaredShipped,
-                               int pendingDiscrepancyCount, BigDecimal supplierRefundOutstanding) {
-        if (order.closedAt() != null) {
-            return closedStage();
-        }
-        if (platformOrder == null) {
-            return pendingStage();
-        }
-        if (PLATFORM_ORDER_STATUS_PAID.equals(platformOrder.status())) {
-            if (pendingDiscrepancyCount > 0) {
-                return pendingDiscrepancyStage(pendingDiscrepancyCount);
-            }
-            if (supplierRefundOutstanding.signum() > 0) {
-                return pendingRefundArrivalStage(supplierRefundOutstanding);
-            }
-            if (declaredShipped > 0) {
-                return performanceInProgressStage();
-            }
-            return pendingShipmentStage();
-        }
-        return pendingOrderPullStage();
-    }
-
     private static String shipmentStageCode(int declaredShipped) {
         return declaredShipped > 0 ? STAGE_PERFORMANCE_IN_PROGRESS : STAGE_PENDING_SHIPMENT;
     }
@@ -2992,8 +2824,7 @@ public class PurchaseOrderService {
     }
 
     private FulfillmentBoundaryView fulfillmentBoundary(OrderRow order, PlatformOrderRow platformOrder,
-                                                        int orderedQuantity, int declaredShipped,
-                                                        int cancelledUnshipped, int pendingShortQuantity,
+                                                        int unshippedRemaining, int pendingShortQuantity,
                                                         int availableToShipQuantity, int pendingReceiptBatchCount,
                                                         int pendingReceiptQuantity) {
         boolean orderPulled = platformOrder != null
@@ -3011,7 +2842,6 @@ public class PurchaseOrderService {
                     "只有完成订单拉取（模拟平台订单视为已支付）的采购单才允许后续发货：由采购创建模拟供应商发货批次（T7）；收货由仓库按批次确认（T8）。");
         }
         if (PLATFORM_ORDER_STATUS_PAID.equals(platformOrder.status())) {
-            int unshippedRemaining = orderedQuantity - declaredShipped - cancelledUnshipped;
             boolean shipmentAllowed = availableToShipQuantity > 0;
             boolean receiptAllowed = pendingReceiptBatchCount > 0;
             String reason;
@@ -3052,47 +2882,6 @@ public class PurchaseOrderService {
                 false, false, false,
                 "模拟平台订单待拉取（尚未视为已支付）：不能发货或收货。",
                 "只有完成订单拉取（模拟平台订单视为已支付）的采购单才允许后续发货：由采购创建模拟供应商发货批次（T7）。");
-    }
-
-    /**
-     * 尚未收完的可收批次汇总：批次剩余量（供应商声明发货量 - 该批累计实收）> 0 且采购行可收余量
-     * （下单数量 - 累计实收 - 已取消未发）> 0 的批次才计入；数量按采购行可收余量与批次剩余合计取较小值。
-     */
-    private PendingReceipt pendingReceipt(List<ShipmentBatchRow> shipmentBatches,
-                                          Map<String, Integer> receivedByBatch,
-                                          Map<Long, LineRow> lineById,
-                                          Map<Long, Integer> receivedByLine,
-                                          Map<Long, Integer> cancelledByLine) {
-        Map<Long, Integer> batchRemainingByLine = new LinkedHashMap<>();
-        int batchCount = 0;
-        for (ShipmentBatchRow batch : shipmentBatches) {
-            int batchRemaining = Math.max(0, batch.supplierDeclaredQuantity()
-                    - receivedByBatch.getOrDefault(batch.shipmentBatchId(), 0));
-            if (batchRemaining <= 0) {
-                continue;
-            }
-            LineRow line = lineById.get(batch.lineId());
-            if (line == null) {
-                continue;
-            }
-            int lineRemaining = Math.max(0, line.orderedQuantity()
-                    - receivedByLine.getOrDefault(batch.lineId(), 0)
-                    - cancelledByLine.getOrDefault(batch.lineId(), 0));
-            if (lineRemaining <= 0) {
-                continue;
-            }
-            batchCount += 1;
-            batchRemainingByLine.merge(batch.lineId(), batchRemaining, Integer::sum);
-        }
-        int quantity = 0;
-        for (Map.Entry<Long, Integer> entry : batchRemainingByLine.entrySet()) {
-            LineRow line = lineById.get(entry.getKey());
-            int lineRemaining = Math.max(0, line.orderedQuantity()
-                    - receivedByLine.getOrDefault(entry.getKey(), 0)
-                    - cancelledByLine.getOrDefault(entry.getKey(), 0));
-            quantity += Math.min(lineRemaining, entry.getValue());
-        }
-        return new PendingReceipt(batchCount, quantity);
     }
 
     /** 列表数量链视图：只映射拥有者已派生的订单级数量链，不自行计算任何数量。 */
@@ -3138,45 +2927,41 @@ public class PurchaseOrderService {
                         + "供应商声明发货与在途仅为模拟平台/物流声明；收货与验收都不增加可卖库存或改变预付款。");
     }
 
-    private QuantityChainView quantityChain(int orderedQuantity, PlatformOrderRow platformOrder,
-                                            int declaredShipped, int receivedQuantity,
-                                            int acceptedQualifiedQuantity, int defectiveQuantity,
-                                            int cancelledUnshipped, int listedSellableQuantity,
-                                            int settledQuantity) {
+    /** 采购行数量链视图：只映射拥有者已派生的行级数量链，不自行计算任何数量。 */
+    private QuantityChainView lineQuantityChainView(FulfillmentFacts.LineFulfillment line,
+                                                    PlatformOrderRow platformOrder) {
         boolean orderPaid = platformOrder != null
                 && PLATFORM_ORDER_STATUS_PAID.equals(platformOrder.status());
-        int platformPaidQuantity = orderPaid ? orderedQuantity : 0;
-        int inTransitQuantity = Math.max(0, declaredShipped - receivedQuantity);
-        int receivedNotAcceptedQuantity = Math.max(0, receivedQuantity - acceptedQualifiedQuantity
-                - defectiveQuantity);
-        // 待上架 = 验收合格累计量 - 已上架可卖（上架事实来自 T10 goods_listings）。
-        int pendingListingQuantity = Math.max(0, acceptedQualifiedQuantity - listedSellableQuantity);
-        int unshippedQuantity = Math.max(0, orderedQuantity - declaredShipped - cancelledUnshipped);
         String platformNote = platformPaidNote(platformOrder, orderPaid);
+        int settledQuantity = 0;
         return new QuantityChainView(
-                orderedQuantity,
-                platformPaidQuantity,
-                declaredShipped,
-                inTransitQuantity,
-                unshippedQuantity,
-                receivedQuantity,
-                receivedNotAcceptedQuantity,
-                acceptedQualifiedQuantity,
-                pendingListingQuantity,
-                listedSellableQuantity,
-                defectiveQuantity,
-                cancelledUnshipped,
+                line.orderedQuantity(),
+                line.platformPaidQuantity(),
+                line.declaredShippedQuantity(),
+                line.inTransitQuantity(),
+                line.unshippedRemainingQuantity(),
+                line.receivedQuantity(),
+                line.receivedNotAcceptedQuantity(),
+                line.acceptedQualifiedQuantity(),
+                line.pendingListingQuantity(),
+                line.listedSellableQuantity(),
+                line.defectiveQuantity(),
+                line.cancelledUnshippedQuantity(),
                 settledQuantity,
                 DataSourceKinds.SERVER_DERIVED,
                 DataSourceKinds.label(DataSourceKinds.SERVER_DERIVED),
-                "独立数量口径由服务端按事实派生：下单量 " + orderedQuantity + "，平台已付量 " + platformPaidQuantity
-                        + "（" + platformNote + "），供应商声明发货量 " + declaredShipped + "，在途 " + inTransitQuantity
-                        + "（供应商声明发货量 - 仓库实收量 " + receivedQuantity + "），未发余量 " + unshippedQuantity
-                        + "（下单数量 - 已声明发货量 - 已取消未发 " + cancelledUnshipped
-                        + "）；仓库实收量 " + receivedQuantity + "，未验收 " + receivedNotAcceptedQuantity
-                        + "（实收 - 验收合格 - 残次），验收合格 " + acceptedQualifiedQuantity + "、待上架 "
-                        + pendingListingQuantity + "、残次 " + defectiveQuantity + "、上架可卖 "
-                        + listedSellableQuantity + "、已结算 " + settledQuantity
+                "独立数量口径由服务端按事实派生：下单量 " + line.orderedQuantity() + "，平台已付量 "
+                        + line.platformPaidQuantity()
+                        + "（" + platformNote + "），供应商声明发货量 " + line.declaredShippedQuantity()
+                        + "，在途 " + line.inTransitQuantity()
+                        + "（供应商声明发货量 - 仓库实收量 " + line.receivedQuantity() + "），未发余量 "
+                        + line.unshippedRemainingQuantity()
+                        + "（下单数量 - 已声明发货量 - 已取消未发 " + line.cancelledUnshippedQuantity()
+                        + "）；仓库实收量 " + line.receivedQuantity() + "，未验收 "
+                        + line.receivedNotAcceptedQuantity()
+                        + "（实收 - 验收合格 - 残次），验收合格 " + line.acceptedQualifiedQuantity() + "、待上架 "
+                        + line.pendingListingQuantity() + "、残次 " + line.defectiveQuantity() + "、上架可卖 "
+                        + line.listedSellableQuantity() + "、已结算 " + settledQuantity
                         + "（已确认退款到账的差异数量，T12）。验收合格进入待上架库存桶，残次进入残次品库存桶"
                         + "并自动生成待处理破损差异；上架只由仓库在当前仓库上下文把验收合格待上架转为同仓可卖库存，"
                         + "待上架 = 验收合格 - 已上架可卖；已取消未发只来自已处理为退款、不补发的 SHORT 差异；"
@@ -3195,13 +2980,11 @@ public class PurchaseOrderService {
         return "已模拟下单但尚未拉取订单，未视为已支付，平台已付量为 0";
     }
 
-    private ShipmentSummaryView shipmentSummary(int orderedQuantity, int declaredShipped, int cancelledUnshipped,
+    private ShipmentSummaryView shipmentSummary(int declaredShipped, int inTransitQuantity,
+                                                int unshippedRemaining, int cancelledUnshipped,
                                                 int batchCount, int receivedQuantity,
+                                                int receivedNotAcceptedQuantity,
                                                 int acceptedQualifiedQuantity, int defectiveQuantity) {
-        int unshippedRemaining = Math.max(0, orderedQuantity - declaredShipped - cancelledUnshipped);
-        int inTransitQuantity = Math.max(0, declaredShipped - receivedQuantity);
-        int receivedNotAcceptedQuantity = Math.max(0, receivedQuantity - acceptedQualifiedQuantity
-                - defectiveQuantity);
         return new ShipmentSummaryView(
                 declaredShipped,
                 inTransitQuantity,
@@ -3220,28 +3003,28 @@ public class PurchaseOrderService {
                         + " 个；未验收不进入待上架或可卖库存，不增加已验收成本或预付款，不自动生成未发差异。");
     }
 
-    private ShipmentBatchView shipmentBatchView(ShipmentBatchRow row) {
-        return shipmentBatchView(row, 0, 0, 0, 0, 0, 0);
+    private ShipmentBatchView shipmentBatchView(FulfillmentFacts.BatchFulfillment batch) {
+        return shipmentBatchView(batch.batch(), batch.receivedQuantity(), batch.remainingReceivableQuantity(),
+                batch.lineReceivableRemainingQuantity(), batch.acceptedQualifiedQuantity(),
+                batch.defectiveQuantity(), batch.receivedNotAcceptedQuantity(), batch.receiptStatus());
     }
 
-    private ShipmentBatchView shipmentBatchView(ShipmentBatchRow row, int receivedQuantity, int lineOrderedQuantity,
-                                                int lineReceivedQuantity, int cancelledUnshipped,
-                                                int acceptedQualifiedQuantity, int defectiveQuantity) {
-        int remainingReceivable = Math.max(0, row.supplierDeclaredQuantity() - receivedQuantity);
-        int lineReceivableRemaining = Math.max(0,
-                lineOrderedQuantity - lineReceivedQuantity - cancelledUnshipped);
-        int receivedNotAcceptedQuantity = Math.max(0, receivedQuantity - acceptedQualifiedQuantity
-                - defectiveQuantity);
-        String receiptStatus;
+    /** 写入动作刚创建的批次尚无实收/验收事实，保持既有响应口径（未实收、批次剩余 = 声明量）。 */
+    private ShipmentBatchView shipmentBatchView(ShipmentBatchRow row) {
+        return shipmentBatchView(row, 0, row.supplierDeclaredQuantity(), 0, 0, 0, 0,
+                PurchaseOrderFulfillment.BATCH_RECEIPT_STATUS_PENDING);
+    }
+
+    private ShipmentBatchView shipmentBatchView(ShipmentBatchRow row, int receivedQuantity, int remainingReceivable,
+                                                int lineReceivableRemaining, int acceptedQualifiedQuantity,
+                                                int defectiveQuantity, int receivedNotAcceptedQuantity,
+                                                String receiptStatus) {
         String receiptStatusLabel;
-        if (receivedQuantity <= 0) {
-            receiptStatus = "PENDING_RECEIPT";
+        if (PurchaseOrderFulfillment.BATCH_RECEIPT_STATUS_PENDING.equals(receiptStatus)) {
             receiptStatusLabel = "待实收";
-        } else if (receivedQuantity < row.supplierDeclaredQuantity()) {
-            receiptStatus = "PARTIALLY_RECEIVED";
+        } else if (PurchaseOrderFulfillment.BATCH_RECEIPT_STATUS_PARTIALLY_RECEIVED.equals(receiptStatus)) {
             receiptStatusLabel = "部分实收（未验收）";
         } else {
-            receiptStatus = "RECEIVED";
             receiptStatusLabel = "已全部实收（未验收）";
         }
         Map<String, String> notes = new LinkedHashMap<>();
@@ -3555,11 +3338,6 @@ public class PurchaseOrderService {
     }
 
     /** 已验收成本行金额：只按验收合格量 × 采购行冻结单价确认，使用十进制两位小数。 */
-    private static BigDecimal lineCost(LineRow line, int acceptedQualifiedQuantity) {
-        return line.unitPrice().multiply(BigDecimal.valueOf(acceptedQualifiedQuantity))
-                .setScale(2, RoundingMode.HALF_UP);
-    }
-
     private static String formatTime(OffsetDateTime value) {
         if (value == null) {
             return null;
@@ -3585,6 +3363,4 @@ public class PurchaseOrderService {
     private record ShortDiscrepancyRequest(Long lineId, Integer lineNo, int quantity, String discrepancyType) {
     }
 
-    private record PendingReceipt(int batchCount, int quantity) {
-    }
 }
