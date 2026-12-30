@@ -46,7 +46,7 @@ class PurchaseOrderFulfillmentTest {
     }
 
     private PurchaseOrderFulfillment fulfillment(FulfillmentFactSnapshot snapshot) {
-        return new PurchaseOrderFulfillment(new InMemoryFactSource(snapshot));
+        return new PurchaseOrderFulfillment(new InMemoryFactSource(snapshot), skuCode -> List.of());
     }
 
     private OrderRow order(int totalQuantity, OffsetDateTime closedAt) {
@@ -417,7 +417,7 @@ class PurchaseOrderFulfillmentTest {
                         WarehouseAcceptanceViews.DISCREPANCY_STATUS_PROCESSED, 5, "19.32", null)),
                 List.of(listing(1L, "SHIP-0001", 93)),
                 List.of(arrival("96.60", 5))));
-        PurchaseOrderFulfillment module = new PurchaseOrderFulfillment(source);
+        PurchaseOrderFulfillment module = new PurchaseOrderFulfillment(source, skuCode -> List.of());
 
         FulfillmentFacts facts = module.facts(order);
 
@@ -1094,5 +1094,30 @@ class PurchaseOrderFulfillmentTest {
         // 采购行不存在的 SHIP-X 不计入。
         assertThat(facts.pendingReceipt().batchCount()).isEqualTo(4);
         assertThat(facts.pendingReceipt().quantity()).isEqualTo(10);
+    }
+
+    @Test
+    void incoming_not_accepted_sums_per_line_max_zero_across_unclosed_purchase_order_lines_for_sku() {
+        // 直接给出未关闭采购单的采购行数量分量（跨多张采购单的多行），期望值按业务口径独立计算：
+        // 行 1：100 - 93 - 2 - 5 = 0；行 2：100 - 50 - 10 - 0 = 40；
+        // 行 3：10 - 8 - 1 - 3 = -2 → 该行按 0 计；行 4：100 - 93 - 2 - 0 = 5。合计 45。
+        List<IncomingNotAcceptedFactSource.IncomingNotAcceptedLineFacts> lines = List.of(
+                new IncomingNotAcceptedFactSource.IncomingNotAcceptedLineFacts(100, 93, 2, 5),
+                new IncomingNotAcceptedFactSource.IncomingNotAcceptedLineFacts(100, 50, 10, 0),
+                new IncomingNotAcceptedFactSource.IncomingNotAcceptedLineFacts(10, 8, 1, 3),
+                new IncomingNotAcceptedFactSource.IncomingNotAcceptedLineFacts(100, 93, 2, 0));
+        String[] requestedSku = new String[1];
+        PurchaseOrderFulfillment module = new PurchaseOrderFulfillment(
+                new InMemoryFactSource(snapshot(List.of(), List.of(), List.of(), List.of(), List.of(), List.of(),
+                        List.of())),
+                skuCode -> {
+                    requestedSku[0] = skuCode;
+                    return lines;
+                });
+
+        int incoming = module.incomingNotAcceptedQuantity("SKU-0001");
+
+        assertThat(requestedSku[0]).isEqualTo("SKU-0001");
+        assertThat(incoming).isEqualTo(45);
     }
 }

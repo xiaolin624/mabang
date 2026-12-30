@@ -576,42 +576,6 @@ public class PurchaseOrderRepository {
                 lineId);
     }
 
-    /**
-     * 已采购未验收入库数量：未关闭采购单中尚未验收合格、且未被残次或取消扣除的已采购预期入库数量。
-     * 按采购行计算：下单数量 - 累计验收合格数量 - 累计残次品数量（T9 验收事实）- 已取消未发数量
-     * （T11：已处理为退款、不补发的 SHORT 差异；待处理 SHORT 不计入）。未验收的实收仍属于预期入库数量，不在此扣除。
-     * 该值只由服务端计算，客户端不能提交。
-     */
-    public int incomingNotAcceptedQuantity(String skuCode) {
-        Integer incoming = jdbc.queryForObject("""
-                        SELECT COALESCE(SUM(
-                            CASE WHEN l.ordered_quantity
-                                      - COALESCE((SELECT SUM(a.accepted_qualified_quantity + a.defective_quantity)
-                                                  FROM goods_acceptances a
-                                                  WHERE a.line_id = l.line_id), 0)
-                                      - COALESCE((SELECT SUM(d.quantity)
-                                                  FROM discrepancy_items d
-                                                  WHERE d.line_id = l.line_id
-                                                    AND d.discrepancy_type = 'SHORT'
-                                                    AND d.status = 'PROCESSED'), 0) > 0
-                                 THEN l.ordered_quantity
-                                      - COALESCE((SELECT SUM(a.accepted_qualified_quantity + a.defective_quantity)
-                                                  FROM goods_acceptances a
-                                                  WHERE a.line_id = l.line_id), 0)
-                                      - COALESCE((SELECT SUM(d.quantity)
-                                                  FROM discrepancy_items d
-                                                  WHERE d.line_id = l.line_id
-                                                    AND d.discrepancy_type = 'SHORT'
-                                                    AND d.status = 'PROCESSED'), 0)
-                                 ELSE 0 END), 0)
-                        FROM purchase_order_lines l
-                        JOIN purchase_orders o ON o.purchase_order_id = l.purchase_order_id
-                        WHERE l.sku_code = ? AND o.closed_at IS NULL
-                        """,
-                Integer.class, skuCode);
-        return incoming == null ? 0 : incoming;
-    }
-
     private static void setNullableInt(PreparedStatement statement, int index, Integer value)
             throws SQLException {
         if (value == null) {
