@@ -25,7 +25,6 @@ import com.mabang.purchase.PurchaseOrderRepository;
 import com.mabang.purchase.PurchaseOrderRepository.LineRow;
 import com.mabang.purchase.PurchaseOrderRepository.OrderRow;
 import com.mabang.purchase.PurchaseOrderService;
-import com.mabang.purchase.SupplierRefundLedger;
 import com.mabang.store.StoreDtos.ProductView;
 import com.mabang.store.StoreDtos.StoreInventoryView;
 import com.mabang.store.StoreDtos.StoreOverviewView;
@@ -51,22 +50,18 @@ import java.util.Set;
 public class OverviewService {
 
     private static final List<StageDefinition> STAGES = List.of(
-            new StageDefinition(PurchaseOrderService.STAGE_PENDING_SIMULATED_ORDER,
-                    PurchaseOrderService.STAGE_PENDING_SIMULATED_ORDER_LABEL),
-            new StageDefinition(PurchaseOrderService.STAGE_PENDING_ORDER_PULL,
-                    PurchaseOrderService.STAGE_PENDING_ORDER_PULL_LABEL),
-            new StageDefinition(PurchaseOrderService.STAGE_PENDING_SHIPMENT,
-                    PurchaseOrderService.STAGE_PENDING_SHIPMENT_LABEL),
-            new StageDefinition(PurchaseOrderService.STAGE_PERFORMANCE_IN_PROGRESS,
-                    PurchaseOrderService.STAGE_PERFORMANCE_IN_PROGRESS_LABEL),
-            new StageDefinition(PurchaseOrderService.STAGE_PENDING_DISCREPANCY,
-                    PurchaseOrderService.STAGE_PENDING_DISCREPANCY_LABEL),
-            new StageDefinition(PurchaseOrderService.STAGE_PENDING_REFUND_ARRIVAL,
-                    PurchaseOrderService.STAGE_PENDING_REFUND_ARRIVAL_LABEL),
-            new StageDefinition(PurchaseOrderService.STAGE_CLOSED,
-                    PurchaseOrderService.STAGE_CLOSED_LABEL));
+            new StageDefinition(PurchaseOrderService.STAGE_PENDING_SIMULATED_ORDER),
+            new StageDefinition(PurchaseOrderService.STAGE_PENDING_ORDER_PULL),
+            new StageDefinition(PurchaseOrderService.STAGE_PENDING_SHIPMENT),
+            new StageDefinition(PurchaseOrderService.STAGE_PERFORMANCE_IN_PROGRESS),
+            new StageDefinition(PurchaseOrderService.STAGE_PENDING_DISCREPANCY),
+            new StageDefinition(PurchaseOrderService.STAGE_PENDING_REFUND_ARRIVAL),
+            new StageDefinition(PurchaseOrderService.STAGE_CLOSED));
 
     private record StageDefinition(String code, String label) {
+        StageDefinition(String code) {
+            this(code, PurchaseOrderService.stageLabel(code));
+        }
     }
 
     private final StoreService storeService;
@@ -173,7 +168,7 @@ public class OverviewService {
         for (FulfillmentFacts facts : orders) {
             OrderRow order = facts.order();
             String stageCode = facts.stageCode();
-            String stageLabel = stageLabel(stageCode);
+            String stageLabel = PurchaseOrderService.stageLabel(stageCode);
             for (FulfillmentFacts.BatchFulfillment batch : facts.batches()) {
                 if (batch.remainingReceivableQuantity() <= 0) {
                     continue;
@@ -212,14 +207,12 @@ public class OverviewService {
         List<PendingDiscrepancyItemView> items = new ArrayList<>();
         for (FulfillmentFacts facts : orders) {
             OrderRow order = facts.order();
-            for (DiscrepancyRow row : facts.baseFacts().discrepancies()) {
-                if (!WarehouseAcceptanceViews.DISCREPANCY_STATUS_PENDING.equals(row.status())) {
-                    continue;
-                }
-                count += 1;
-                totalQuantity += row.quantity();
-                BigDecimal amount = SupplierRefundLedger.computedRefundAmount(row.unitPrice(), row.quantity());
-                totalAmount = totalAmount.add(amount);
+            count += facts.pendingDiscrepancyCount();
+            totalQuantity += facts.pendingDiscrepancyQuantity();
+            totalAmount = totalAmount.add(facts.pendingDiscrepancyAmount());
+            for (FulfillmentFacts.PendingDiscrepancy pending : facts.pendingDiscrepancies()) {
+                DiscrepancyRow row = pending.discrepancy();
+                BigDecimal amount = pending.amount();
                 String unitPrice = formatMoney(row.unitPrice());
                 items.add(new PendingDiscrepancyItemView(
                         row.discrepancyId(),
@@ -283,7 +276,7 @@ public class OverviewService {
                     facts.refundStatus(),
                     PurchaseOrderService.refundStatusLabel(facts.refundStatus()),
                     stageCode,
-                    stageLabel(stageCode),
+                    PurchaseOrderService.stageLabel(stageCode),
                     "/purchase-orders/" + order.purchaseOrderId() + "#purchase-order-closing",
                     "/finance"));
         }
@@ -320,7 +313,7 @@ public class OverviewService {
                     order.supplierName(),
                     facts.baseFacts().lines().stream().map(LineRow::skuCode).distinct().toList(),
                     stageCode,
-                    stageLabel(stageCode),
+                    PurchaseOrderService.stageLabel(stageCode),
                     formatMoney(order.totalAmount()),
                     order.totalQuantity(),
                     chain.platformPaidQuantity(),
@@ -370,14 +363,6 @@ public class OverviewService {
         String note = "统一时间线共 " + latest.total() + " 条审计事件，采购单详情内与全局时间线使用同一组审计事件；"
                 + "可按角色和对象过滤，默认展示全部核心事实。";
         return new TimelineSummaryView(latest.total(), latestOccurredAt, "/timeline", note);
-    }
-
-    private static String stageLabel(String stageCode) {
-        return STAGES.stream()
-                .filter(stage -> stage.code().equals(stageCode))
-                .map(StageDefinition::label)
-                .findFirst()
-                .orElseThrow(() -> new IllegalStateException("未知阶段代码：" + stageCode));
     }
 
     private static String formatMoney(BigDecimal value) {

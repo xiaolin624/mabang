@@ -54,7 +54,7 @@ public class PurchaseOrderFulfillment {
     public static final String BATCH_RECEIPT_STATUS_PARTIALLY_RECEIVED = "PARTIALLY_RECEIVED";
     public static final String BATCH_RECEIPT_STATUS_RECEIVED = "RECEIVED";
 
-    private static final String PLATFORM_ORDER_STATUS_PAID = "PAID";
+    public static final String PLATFORM_ORDER_STATUS_PAID = "PAID";
 
     private final FulfillmentFactSource factSource;
     private final IncomingNotAcceptedFactSource incomingNotAcceptedFactSource;
@@ -74,6 +74,9 @@ public class PurchaseOrderFulfillment {
         int total = 0;
         for (IncomingNotAcceptedFactSource.IncomingNotAcceptedLineFacts line
                 : incomingNotAcceptedFactSource.linesForSku(skuCode)) {
+            if (line.closed()) {
+                continue;
+            }
             total += Math.max(0, line.orderedQuantity() - line.acceptedQualifiedQuantity()
                     - line.defectiveQuantity() - line.cancelledUnshippedQuantity());
         }
@@ -129,18 +132,30 @@ public class PurchaseOrderFulfillment {
         Map<Long, Integer> pendingShortByLine = new LinkedHashMap<>();
         int cancelledTotal = 0;
         int pendingShortTotal = 0;
+        int pendingDiscrepancyQuantity = 0;
+        BigDecimal pendingDiscrepancyAmount = BigDecimal.ZERO;
+        List<FulfillmentFacts.PendingDiscrepancy> pendingDiscrepancies = new ArrayList<>();
+        List<ClassifiedDiscrepancy> classifiedDiscrepancies = new ArrayList<>();
         for (DiscrepancyRow discrepancy : baseFacts.discrepancies()) {
-            if (WarehouseAcceptanceViews.DISCREPANCY_STATUS_PROCESSED.equals(discrepancy.status())
-                    && WarehouseAcceptanceViews.DISCREPANCY_TYPE_SHORT.equals(discrepancy.discrepancyType())) {
+            ClassifiedDiscrepancy classified = classify(discrepancy);
+            classifiedDiscrepancies.add(classified);
+            if (classified.processed() && classified.shortType()) {
                 cancelledShortByLine.merge(discrepancy.lineId(), discrepancy.quantity(), Integer::sum);
                 cancelledTotal += discrepancy.quantity();
             }
-            if (WarehouseAcceptanceViews.DISCREPANCY_STATUS_PENDING.equals(discrepancy.status())
-                    && WarehouseAcceptanceViews.DISCREPANCY_TYPE_SHORT.equals(discrepancy.discrepancyType())) {
+            if (classified.pending() && classified.shortType()) {
                 pendingShortByLine.merge(discrepancy.lineId(), discrepancy.quantity(), Integer::sum);
                 pendingShortTotal += discrepancy.quantity();
             }
+            if (classified.pending()) {
+                BigDecimal amount = SupplierRefundLedger.computedRefundAmount(
+                        discrepancy.unitPrice(), discrepancy.quantity());
+                pendingDiscrepancyQuantity += discrepancy.quantity();
+                pendingDiscrepancyAmount = pendingDiscrepancyAmount.add(amount);
+                pendingDiscrepancies.add(new FulfillmentFacts.PendingDiscrepancy(discrepancy, amount));
+            }
         }
+        pendingDiscrepancyAmount = pendingDiscrepancyAmount.setScale(2, RoundingMode.HALF_UP);
 
         int receivableRemainingTotal = 0;
         int unshippedRemainingTotal = 0;
@@ -230,59 +245,43 @@ public class PurchaseOrderFulfillment {
                     batch, received, remainingReceivable, lineReceivableRemaining,
                     qualified, defective, receivedNotAccepted, receiptStatus));
         }
+        // 待收批次直接复用 batchFacts 已派生的批次剩余与采购行可收余量，不再从原始行重算。
         Map<Long, Integer> batchRemainingByLine = new LinkedHashMap<>();
         int pendingReceiptBatchCount = 0;
-        for (ShipmentBatchRow batch : baseFacts.shipmentBatches()) {
-            int batchRemaining = Math.max(0, batch.supplierDeclaredQuantity()
-                    - receivedByBatch.getOrDefault(batch.shipmentBatchId(), 0));
-            if (batchRemaining <= 0) {
-                continue;
-            }
-            LineRow line = lineById.get(batch.lineId());
-            if (line == null) {
-                continue;
-            }
-            int lineRemaining = Math.max(0, line.orderedQuantity()
-                    - receivedByLine.getOrDefault(batch.lineId(), 0)
-                    - cancelledShortByLine.getOrDefault(batch.lineId(), 0));
-            if (lineRemaining <= 0) {
+        for (FulfillmentFacts.BatchFulfillment batch : batchFacts) {
+            if (batch.remainingReceivableQuantity() <= 0 || batch.lineReceivableRemainingQuantity() <= 0) {
                 continue;
             }
             pendingReceiptBatchCount += 1;
-            batchRemainingByLine.merge(batch.lineId(), batchRemaining, Integer::sum);
+            batchRemainingByLine.merge(batch.batch().lineId(), batch.remainingReceivableQuantity(), Integer::sum);
+        }
+        Map<Long, Integer> lineReceivableRemainingByLine = new LinkedHashMap<>();
+        for (FulfillmentFacts.LineFulfillment line : lineFacts) {
+            lineReceivableRemainingByLine.put(line.lineId(), line.receivableRemainingQuantity());
         }
         int pendingReceiptQuantity = 0;
         for (Map.Entry<Long, Integer> entry : batchRemainingByLine.entrySet()) {
-            LineRow line = lineById.get(entry.getKey());
-            int lineRemaining = Math.max(0, line.orderedQuantity()
-                    - receivedByLine.getOrDefault(entry.getKey(), 0)
-                    - cancelledShortByLine.getOrDefault(entry.getKey(), 0));
+            int lineRemaining = lineReceivableRemainingByLine.getOrDefault(entry.getKey(), 0);
             pendingReceiptQuantity += Math.min(lineRemaining, entry.getValue());
         }
 
         List<RefundArrivalRow> arrivals = baseFacts.refundArrivals();
         List<DiscrepancyRow> discrepancies = baseFacts.discrepancies();
         SupplierRefundLedger.RefundSummary refund = SupplierRefundLedger.summarize(discrepancies, arrivals);
-        int pendingDiscrepancyCount = refund.pendingDiscrepancyCount();
-        int processedDiscrepancyCount = refund.processedDiscrepancyCount();
-        BigDecimal supplierPendingRefund = refund.pendingAmount();
-        int supplierPendingRefundQuantity = refund.pendingQuantity();
-        BigDecimal refundArrivedAmount = refund.arrivedAmount();
-        int refundArrivedQuantity = refund.arrivedQuantity();
-        BigDecimal outstanding = refund.outstandingAmount();
-        int outstandingQuantity = refund.outstandingQuantity();
-        String refundStatus = refundStatus(processedDiscrepancyCount, outstanding, outstandingQuantity);
+        String refundStatus = refundStatus(refund.processedDiscrepancyCount(), refund.outstandingAmount(),
+                refund.outstandingQuantity());
         int processedShortQuantity = 0;
         int processedDamagedQuantity = 0;
         List<FulfillmentFacts.RefundLine> refundLines = new ArrayList<>();
-        for (DiscrepancyRow row : discrepancies) {
-            if (!WarehouseAcceptanceViews.DISCREPANCY_STATUS_PROCESSED.equals(row.status())) {
+        for (ClassifiedDiscrepancy classified : classifiedDiscrepancies) {
+            if (!classified.processed()) {
                 continue;
             }
+            DiscrepancyRow row = classified.row();
             refundLines.add(new FulfillmentFacts.RefundLine(row, SupplierRefundLedger.refundAmountFor(row)));
-            if (WarehouseAcceptanceViews.DISCREPANCY_TYPE_SHORT.equals(row.discrepancyType())) {
+            if (classified.shortType()) {
                 processedShortQuantity += row.quantity();
-            } else if (WarehouseAcceptanceViews.DISCREPANCY_TYPE_DAMAGED.equals(row.discrepancyType())) {
+            } else if (classified.damagedType()) {
                 processedDamagedQuantity += row.quantity();
             }
         }
@@ -294,8 +293,8 @@ public class PurchaseOrderFulfillment {
         int inTransitQuantity = Math.max(0, declaredShippedTotal - receivedTotal);
         int orderUnshippedQuantity = Math.max(0,
                 order.totalQuantity() - declaredShippedTotal - cancelledTotal);
-        String stageCode = stageCode(order, baseFacts.platformOrder(), pendingDiscrepancyCount, outstanding,
-                declaredShippedTotal);
+        String stageCode = stageCode(order, baseFacts.platformOrder(), refund.pendingDiscrepancyCount(),
+                refund.outstandingAmount(), declaredShippedTotal);
         boolean closed = order.closedAt() != null;
         FulfillmentFacts.OrderQuantityChain quantityChain = new FulfillmentFacts.OrderQuantityChain(
                 order.totalQuantity(),
@@ -310,11 +309,11 @@ public class PurchaseOrderFulfillment {
                 listedTotal,
                 defectiveTotal,
                 cancelledTotal,
-                refundArrivedQuantity);
+                refund.arrivedQuantity());
 
-        CloseReadinessView closeReadiness = closeReadiness(order, declaredShippedTotal, receivedTotal, cancelledTotal,
-                receivableRemainingTotal, unshippedRemainingTotal, acceptedTotal, acceptedQualifiedTotal,
-                defectiveTotal, listedTotal, refund, !arrivals.isEmpty(), closed);
+        CloseReadinessView closeReadiness = closeReadiness(new CloseReadinessInput(order, declaredShippedTotal,
+                receivedTotal, cancelledTotal, receivableRemainingTotal, unshippedRemainingTotal, acceptedTotal,
+                acceptedQualifiedTotal, defectiveTotal, listedTotal, refund, !arrivals.isEmpty(), closed));
 
         return new FulfillmentFacts(
                 order,
@@ -338,18 +337,13 @@ public class PurchaseOrderFulfillment {
                 baseFacts.shipmentBatches().size(),
                 acceptedCostTotal,
                 List.copyOf(acceptedCostLines),
-                pendingDiscrepancyCount,
-                processedDiscrepancyCount,
                 processedShortQuantity,
                 processedDamagedQuantity,
                 List.copyOf(refundLines),
-                supplierPendingRefund,
-                supplierPendingRefundQuantity,
-                refundArrivedAmount,
-                refundArrivedQuantity,
-                outstanding,
-                outstandingQuantity,
+                refund,
                 refundStatus,
+                new FulfillmentFacts.PendingDiscrepancySummary(pendingDiscrepancyQuantity, pendingDiscrepancyAmount,
+                        List.copyOf(pendingDiscrepancies)),
                 stageCode,
                 platformPaidQuantity,
                 quantityChain,
@@ -357,12 +351,55 @@ public class PurchaseOrderFulfillment {
                 closeReadiness);
     }
 
-    private CloseReadinessView closeReadiness(OrderRow order, int declaredShippedTotal, int receivedTotal,
-                                              int cancelledTotal, int receivableRemainingTotal,
-                                              int unshippedRemainingTotal, int acceptedTotal,
-                                              int acceptedQualified, int defective, int listed,
-                                              SupplierRefundLedger.RefundSummary refund, boolean hasRefundArrivals,
-                                              boolean closed) {
+    /** 单条差异的状态与类型分类：采购单履约内的状态/类型判定只保留这一处。 */
+    private static ClassifiedDiscrepancy classify(DiscrepancyRow discrepancy) {
+        return new ClassifiedDiscrepancy(
+                discrepancy,
+                WarehouseAcceptanceViews.DISCREPANCY_STATUS_PROCESSED.equals(discrepancy.status()),
+                WarehouseAcceptanceViews.DISCREPANCY_STATUS_PENDING.equals(discrepancy.status()),
+                WarehouseAcceptanceViews.DISCREPANCY_TYPE_SHORT.equals(discrepancy.discrepancyType()),
+                WarehouseAcceptanceViews.DISCREPANCY_TYPE_DAMAGED.equals(discrepancy.discrepancyType()));
+    }
+
+    private record ClassifiedDiscrepancy(
+            DiscrepancyRow row,
+            boolean processed,
+            boolean pending,
+            boolean shortType,
+            boolean damagedType) {
+    }
+
+    /** 关闭就绪评估的输入聚合，避免十几个原始聚合值在方法间裸传；退款汇总直接复用同一份摘要。 */
+    private record CloseReadinessInput(
+            OrderRow order,
+            int declaredShippedTotal,
+            int receivedTotal,
+            int cancelledTotal,
+            int receivableRemainingTotal,
+            int unshippedRemainingTotal,
+            int acceptedTotal,
+            int acceptedQualified,
+            int defective,
+            int listed,
+            SupplierRefundLedger.RefundSummary refund,
+            boolean hasRefundArrivals,
+            boolean closed) {
+    }
+
+    private CloseReadinessView closeReadiness(CloseReadinessInput input) {
+        OrderRow order = input.order();
+        int declaredShippedTotal = input.declaredShippedTotal();
+        int receivedTotal = input.receivedTotal();
+        int cancelledTotal = input.cancelledTotal();
+        int receivableRemainingTotal = input.receivableRemainingTotal();
+        int unshippedRemainingTotal = input.unshippedRemainingTotal();
+        int acceptedTotal = input.acceptedTotal();
+        int acceptedQualified = input.acceptedQualified();
+        int defective = input.defective();
+        int listed = input.listed();
+        SupplierRefundLedger.RefundSummary refund = input.refund();
+        boolean hasRefundArrivals = input.hasRefundArrivals();
+        boolean closed = input.closed();
         int pendingDiscrepancyCount = refund.pendingDiscrepancyCount();
         int processedDiscrepancyCount = refund.processedDiscrepancyCount();
         BigDecimal supplierPendingRefund = refund.pendingAmount();
