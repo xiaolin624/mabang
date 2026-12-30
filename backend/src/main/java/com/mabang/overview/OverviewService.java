@@ -19,16 +19,18 @@ import com.mabang.overview.OverviewDtos.StageBucketView;
 import com.mabang.overview.OverviewDtos.StoreShortageItemView;
 import com.mabang.overview.OverviewDtos.StoreStatusView;
 import com.mabang.overview.OverviewDtos.TimelineSummaryView;
-import com.mabang.purchase.PurchaseOrderDtos.PurchaseOrderDetailView;
-import com.mabang.purchase.PurchaseOrderDtos.ShipmentBatchView;
+import com.mabang.purchase.FulfillmentFacts;
+import com.mabang.purchase.PurchaseOrderFulfillment;
 import com.mabang.purchase.PurchaseOrderRepository;
+import com.mabang.purchase.PurchaseOrderRepository.LineRow;
+import com.mabang.purchase.PurchaseOrderRepository.OrderRow;
 import com.mabang.purchase.PurchaseOrderService;
 import com.mabang.store.StoreDtos.ProductView;
 import com.mabang.store.StoreDtos.StoreInventoryView;
 import com.mabang.store.StoreDtos.StoreOverviewView;
 import com.mabang.store.StoreService;
+import com.mabang.warehouse.WarehouseAcceptanceRepository.DiscrepancyRow;
 import com.mabang.warehouse.WarehouseAcceptanceViews;
-import com.mabang.warehouse.WarehouseReceiptDtos.DiscrepancyItemView;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
@@ -48,35 +50,31 @@ import java.util.Set;
 public class OverviewService {
 
     private static final List<StageDefinition> STAGES = List.of(
-            new StageDefinition(PurchaseOrderService.STAGE_PENDING_SIMULATED_ORDER,
-                    PurchaseOrderService.STAGE_PENDING_SIMULATED_ORDER_LABEL),
-            new StageDefinition(PurchaseOrderService.STAGE_PENDING_ORDER_PULL,
-                    PurchaseOrderService.STAGE_PENDING_ORDER_PULL_LABEL),
-            new StageDefinition(PurchaseOrderService.STAGE_PENDING_SHIPMENT,
-                    PurchaseOrderService.STAGE_PENDING_SHIPMENT_LABEL),
-            new StageDefinition(PurchaseOrderService.STAGE_PERFORMANCE_IN_PROGRESS,
-                    PurchaseOrderService.STAGE_PERFORMANCE_IN_PROGRESS_LABEL),
-            new StageDefinition(PurchaseOrderService.STAGE_PENDING_DISCREPANCY,
-                    PurchaseOrderService.STAGE_PENDING_DISCREPANCY_LABEL),
-            new StageDefinition(PurchaseOrderService.STAGE_PENDING_REFUND_ARRIVAL,
-                    PurchaseOrderService.STAGE_PENDING_REFUND_ARRIVAL_LABEL),
-            new StageDefinition(PurchaseOrderService.STAGE_CLOSED,
-                    PurchaseOrderService.STAGE_CLOSED_LABEL));
+            new StageDefinition(PurchaseOrderService.STAGE_PENDING_SIMULATED_ORDER),
+            new StageDefinition(PurchaseOrderService.STAGE_PENDING_ORDER_PULL),
+            new StageDefinition(PurchaseOrderService.STAGE_PENDING_SHIPMENT),
+            new StageDefinition(PurchaseOrderService.STAGE_PERFORMANCE_IN_PROGRESS),
+            new StageDefinition(PurchaseOrderService.STAGE_PENDING_DISCREPANCY),
+            new StageDefinition(PurchaseOrderService.STAGE_PENDING_REFUND_ARRIVAL),
+            new StageDefinition(PurchaseOrderService.STAGE_CLOSED));
 
     private record StageDefinition(String code, String label) {
+        StageDefinition(String code) {
+            this(code, PurchaseOrderService.stageLabel(code));
+        }
     }
 
     private final StoreService storeService;
-    private final PurchaseOrderService purchaseOrderService;
+    private final PurchaseOrderFulfillment fulfillment;
     private final PurchaseOrderRepository purchaseOrderRepository;
     private final AuditService auditService;
     private final DemoClock clock;
 
-    public OverviewService(StoreService storeService, PurchaseOrderService purchaseOrderService,
+    public OverviewService(StoreService storeService, PurchaseOrderFulfillment fulfillment,
                            PurchaseOrderRepository purchaseOrderRepository, AuditService auditService,
                            DemoClock clock) {
         this.storeService = storeService;
-        this.purchaseOrderService = purchaseOrderService;
+        this.fulfillment = fulfillment;
         this.purchaseOrderRepository = purchaseOrderRepository;
         this.auditService = auditService;
         this.clock = clock;
@@ -87,17 +85,18 @@ public class OverviewService {
         StoreStatusView store = storeStatus(storeOverview);
 
         long totalOrders = purchaseOrderRepository.countOrders();
-        List<PurchaseOrderDetailView> details = new ArrayList<>();
+        List<FulfillmentFacts> orders = new ArrayList<>();
         if (totalOrders > 0) {
             int limit = (int) Math.min(totalOrders, Integer.MAX_VALUE);
-            purchaseOrderRepository.findOrderPage(limit, 0).forEach(
-                    row -> details.add(purchaseOrderService.detail(row.purchaseOrderId())));
+            for (OrderRow row : purchaseOrderRepository.findOrderPage(limit, 0)) {
+                orders.add(fulfillment.facts(row));
+            }
         }
 
-        InTransitView inTransit = inTransit(details);
-        PendingDiscrepancyView pendingDiscrepancies = pendingDiscrepancies(details);
-        PendingRefundView pendingRefunds = pendingRefunds(details);
-        PurchaseOrderStageSummaryView purchaseOrders = purchaseOrders(details);
+        InTransitView inTransit = inTransit(orders);
+        PendingDiscrepancyView pendingDiscrepancies = pendingDiscrepancies(orders);
+        PendingRefundView pendingRefunds = pendingRefunds(orders);
+        PurchaseOrderStageSummaryView purchaseOrders = purchaseOrders(orders);
         TimelineSummaryView timeline = timeline();
 
         Map<String, String> notes = new LinkedHashMap<>();
@@ -162,34 +161,38 @@ public class OverviewService {
                 "/store");
     }
 
-    private InTransitView inTransit(List<PurchaseOrderDetailView> details) {
+    private InTransitView inTransit(List<FulfillmentFacts> orders) {
         int totalQuantity = 0;
         Set<String> orderIds = new LinkedHashSet<>();
         List<InTransitItemView> items = new ArrayList<>();
-        for (PurchaseOrderDetailView detail : details) {
-            for (ShipmentBatchView batch : detail.shipmentBatches()) {
+        for (FulfillmentFacts facts : orders) {
+            OrderRow order = facts.order();
+            String stageCode = facts.stageCode();
+            String stageLabel = PurchaseOrderService.stageLabel(stageCode);
+            for (FulfillmentFacts.BatchFulfillment batch : facts.batches()) {
                 if (batch.remainingReceivableQuantity() <= 0) {
                     continue;
                 }
                 totalQuantity += batch.remainingReceivableQuantity();
-                orderIds.add(detail.purchaseOrderId());
+                orderIds.add(order.purchaseOrderId());
                 items.add(new InTransitItemView(
-                        detail.purchaseOrderId(),
-                        "/purchase-orders/" + detail.purchaseOrderId(),
-                        detail.supplierName(),
-                        detail.stage().code(),
-                        detail.stage().label(),
-                        batch.shipmentBatchId(),
-                        batch.shipmentBatchNo(),
-                        batch.lineNo(),
-                        batch.skuCode(),
-                        batch.skuName(),
-                        batch.warehouseId(),
-                        batch.warehouseName(),
-                        batch.supplierDeclaredQuantity(),
-                        batch.warehouseReceivedQuantity(),
+                        order.purchaseOrderId(),
+                        "/purchase-orders/" + order.purchaseOrderId(),
+                        order.supplierName(),
+                        stageCode,
+                        stageLabel,
+                        batch.batch().shipmentBatchId(),
+                        batch.batch().shipmentBatchNo(),
+                        batch.batch().lineNo(),
+                        batch.batch().skuCode(),
+                        batch.batch().skuName(),
+                        batch.batch().warehouseId(),
+                        batch.batch().warehouseName(),
+                        batch.batch().supplierDeclaredQuantity(),
+                        batch.receivedQuantity(),
                         batch.remainingReceivableQuantity(),
-                        "/purchase-orders/" + detail.purchaseOrderId() + "#batch-" + batch.shipmentBatchId()));
+                        "/purchase-orders/" + order.purchaseOrderId() + "#batch-"
+                                + batch.batch().shipmentBatchId()));
             }
         }
         String note = "在途库存合计 " + totalQuantity + " 个，来自 " + orderIds.size() + " 张采购单、" + items.size()
@@ -197,38 +200,40 @@ public class OverviewService {
         return new InTransitView(totalQuantity, orderIds.size(), items.size(), items, note);
     }
 
-    private PendingDiscrepancyView pendingDiscrepancies(List<PurchaseOrderDetailView> details) {
+    private PendingDiscrepancyView pendingDiscrepancies(List<FulfillmentFacts> orders) {
         int count = 0;
         int totalQuantity = 0;
         BigDecimal totalAmount = BigDecimal.ZERO;
         List<PendingDiscrepancyItemView> items = new ArrayList<>();
-        for (PurchaseOrderDetailView detail : details) {
-            for (DiscrepancyItemView item : detail.discrepancyItems()) {
-                if (!WarehouseAcceptanceViews.DISCREPANCY_STATUS_PENDING.equals(item.status())) {
-                    continue;
-                }
-                count += 1;
-                totalQuantity += item.quantity();
-                BigDecimal amount = new BigDecimal(item.amount());
-                totalAmount = totalAmount.add(amount);
+        for (FulfillmentFacts facts : orders) {
+            OrderRow order = facts.order();
+            count += facts.pendingDiscrepancyCount();
+            totalQuantity += facts.pendingDiscrepancyQuantity();
+            totalAmount = totalAmount.add(facts.pendingDiscrepancyAmount());
+            for (FulfillmentFacts.PendingDiscrepancy pending : facts.pendingDiscrepancies()) {
+                DiscrepancyRow row = pending.discrepancy();
+                BigDecimal amount = pending.amount();
+                String unitPrice = formatMoney(row.unitPrice());
                 items.add(new PendingDiscrepancyItemView(
-                        item.discrepancyId(),
-                        detail.purchaseOrderId(),
-                        "/purchase-orders/" + detail.purchaseOrderId(),
-                        detail.supplierName(),
-                        item.lineNo(),
-                        item.skuCode(),
-                        item.skuName(),
-                        item.discrepancyType(),
-                        item.typeLabel(),
-                        item.quantity(),
-                        item.unitPrice(),
-                        item.amount(),
-                        item.quantity() + " 个 × ¥" + item.unitPrice() + "（采购行冻结单价，待处理尚未形成供应商待退）",
-                        item.status(),
-                        item.statusLabel(),
-                        item.createdAt(),
-                        "/purchase-orders/" + detail.purchaseOrderId() + "#discrepancy-" + item.discrepancyId()));
+                        row.discrepancyId(),
+                        order.purchaseOrderId(),
+                        "/purchase-orders/" + order.purchaseOrderId(),
+                        order.supplierName(),
+                        row.lineNo(),
+                        row.skuCode(),
+                        row.skuName(),
+                        row.discrepancyType(),
+                        WarehouseAcceptanceViews.discrepancyTypeLabel(row.discrepancyType()),
+                        row.quantity(),
+                        unitPrice,
+                        formatMoney(amount),
+                        row.quantity() + " 个 × ¥" + unitPrice
+                                + "（采购行冻结单价，待处理尚未形成供应商待退）",
+                        row.status(),
+                        WarehouseAcceptanceViews.discrepancyStatusLabel(row.status()),
+                        WarehouseAcceptanceViews.formatTime(row.createdAt()),
+                        "/purchase-orders/" + order.purchaseOrderId() + "#discrepancy-"
+                                + row.discrepancyId()));
             }
         }
         String note = "待处理差异 " + count + " 条、共 " + totalQuantity + " 个，差异金额合计 ¥" + formatMoney(totalAmount)
@@ -236,41 +241,43 @@ public class OverviewService {
         return new PendingDiscrepancyView(count, totalQuantity, formatMoney(totalAmount), items, note);
     }
 
-    private PendingRefundView pendingRefunds(List<PurchaseOrderDetailView> details) {
+    private PendingRefundView pendingRefunds(List<FulfillmentFacts> orders) {
         int orderCount = 0;
         int outstandingQuantity = 0;
         BigDecimal processedTotal = BigDecimal.ZERO;
         BigDecimal arrivedTotal = BigDecimal.ZERO;
         BigDecimal outstandingTotal = BigDecimal.ZERO;
         List<PendingRefundItemView> items = new ArrayList<>();
-        for (PurchaseOrderDetailView detail : details) {
-            BigDecimal processed = new BigDecimal(detail.supplierPendingRefund());
-            BigDecimal arrived = new BigDecimal(detail.refundArrivedAmount());
-            BigDecimal outstanding = new BigDecimal(detail.supplierRefundOutstandingAmount());
+        for (FulfillmentFacts facts : orders) {
+            OrderRow order = facts.order();
+            BigDecimal processed = facts.supplierPendingRefundAmount();
+            BigDecimal arrived = facts.refundArrivedAmount();
+            BigDecimal outstanding = facts.refundOutstandingAmount();
             processedTotal = processedTotal.add(processed);
             arrivedTotal = arrivedTotal.add(arrived);
             if (outstanding.signum() <= 0) {
                 continue;
             }
-            int outstandingQty = Math.max(0, detail.supplierPendingRefundQuantity() - detail.refundArrivedQuantity());
+            int outstandingQty = facts.refundOutstandingQuantity();
             orderCount += 1;
             outstandingQuantity += outstandingQty;
             outstandingTotal = outstandingTotal.add(outstanding);
+            String stageCode = facts.stageCode();
             items.add(new PendingRefundItemView(
-                    detail.purchaseOrderId(),
-                    "/purchase-orders/" + detail.purchaseOrderId(),
-                    detail.supplierId(),
-                    detail.supplierName(),
-                    detail.supplierRefundOutstandingAmount(),
+                    order.purchaseOrderId(),
+                    "/purchase-orders/" + order.purchaseOrderId(),
+                    order.supplierId(),
+                    order.supplierName(),
+                    formatMoney(outstanding),
                     outstandingQty,
-                    detail.supplierPendingRefund(),
-                    detail.refundArrivedAmount(),
-                    detail.refundArrivedQuantity(),
-                    detail.refundStatus(),
-                    detail.refundStatusLabel(),
-                    detail.stage().code(),
-                    detail.stage().label(),
-                    "/purchase-orders/" + detail.purchaseOrderId() + "#purchase-order-closing",
+                    formatMoney(processed),
+                    formatMoney(arrived),
+                    facts.refundArrivedQuantity(),
+                    facts.refundStatus(),
+                    PurchaseOrderService.refundStatusLabel(facts.refundStatus()),
+                    stageCode,
+                    PurchaseOrderService.stageLabel(stageCode),
+                    "/purchase-orders/" + order.purchaseOrderId() + "#purchase-order-closing",
                     "/finance"));
         }
         String note = "供应商待退（已处理差异形成）合计 ¥" + formatMoney(processedTotal) + "，已确认退款到账 ¥"
@@ -280,55 +287,59 @@ public class OverviewService {
                 formatMoney(processedTotal), formatMoney(arrivedTotal), items, note);
     }
 
-    private PurchaseOrderStageSummaryView purchaseOrders(List<PurchaseOrderDetailView> details) {
+    private PurchaseOrderStageSummaryView purchaseOrders(List<FulfillmentFacts> orders) {
         int openOrders = 0;
         int closedOrders = 0;
         int totalQuantity = 0;
         BigDecimal totalAmount = BigDecimal.ZERO;
-        Map<String, List<PurchaseOrderDetailView>> byStage = new LinkedHashMap<>();
+        Map<String, List<FulfillmentFacts>> byStage = new LinkedHashMap<>();
         STAGES.forEach(stage -> byStage.put(stage.code(), new ArrayList<>()));
         List<OrderOverviewItemView> orderItems = new ArrayList<>();
-        for (PurchaseOrderDetailView detail : details) {
-            if (detail.closed()) {
+        for (FulfillmentFacts facts : orders) {
+            OrderRow order = facts.order();
+            boolean closed = facts.closed();
+            if (closed) {
                 closedOrders += 1;
             } else {
                 openOrders += 1;
             }
-            totalQuantity += detail.totalQuantity();
-            totalAmount = totalAmount.add(new BigDecimal(detail.totalAmount()));
-            byStage.computeIfAbsent(detail.stage().code(), key -> new ArrayList<>()).add(detail);
+            totalQuantity += order.totalQuantity();
+            totalAmount = totalAmount.add(order.totalAmount().setScale(2, RoundingMode.HALF_UP));
+            String stageCode = facts.stageCode();
+            byStage.computeIfAbsent(stageCode, key -> new ArrayList<>()).add(facts);
+            FulfillmentFacts.OrderQuantityChain chain = facts.quantityChain();
             orderItems.add(new OrderOverviewItemView(
-                    detail.purchaseOrderId(),
-                    detail.supplierName(),
-                    detail.lines().stream().map(line -> line.skuCode()).distinct().toList(),
-                    detail.stage().code(),
-                    detail.stage().label(),
-                    detail.totalAmount(),
-                    detail.totalQuantity(),
-                    detail.quantityChain().platformPaidQuantity(),
-                    detail.quantityChain().supplierDeclaredShippedQuantity(),
-                    detail.quantityChain().inTransitQuantity(),
-                    detail.quantityChain().warehouseReceivedQuantity(),
-                    detail.quantityChain().acceptedQualifiedQuantity(),
-                    detail.quantityChain().listedSellableQuantity(),
-                    detail.quantityChain().defectiveQuantity(),
-                    detail.quantityChain().cancelledUnshippedQuantity(),
-                    detail.quantityChain().settledQuantity(),
-                    detail.pendingDiscrepancyCount(),
-                    detail.acceptedCost(),
-                    detail.supplierPendingRefund(),
-                    detail.refundArrivedAmount(),
-                    detail.supplierRefundOutstandingAmount(),
-                    detail.closed(),
-                    detail.createdAt(),
-                    "/purchase-orders/" + detail.purchaseOrderId()));
+                    order.purchaseOrderId(),
+                    order.supplierName(),
+                    facts.baseFacts().lines().stream().map(LineRow::skuCode).distinct().toList(),
+                    stageCode,
+                    PurchaseOrderService.stageLabel(stageCode),
+                    formatMoney(order.totalAmount()),
+                    order.totalQuantity(),
+                    chain.platformPaidQuantity(),
+                    chain.declaredShippedQuantity(),
+                    chain.inTransitQuantity(),
+                    chain.receivedQuantity(),
+                    chain.acceptedQualifiedQuantity(),
+                    chain.listedSellableQuantity(),
+                    chain.defectiveQuantity(),
+                    chain.cancelledUnshippedQuantity(),
+                    chain.settledQuantity(),
+                    facts.pendingDiscrepancyCount(),
+                    formatMoney(facts.acceptedCostAmount()),
+                    formatMoney(facts.supplierPendingRefundAmount()),
+                    formatMoney(facts.refundArrivedAmount()),
+                    formatMoney(facts.refundOutstandingAmount()),
+                    closed,
+                    WarehouseAcceptanceViews.formatTime(order.createdAt()),
+                    "/purchase-orders/" + order.purchaseOrderId()));
         }
         List<StageBucketView> stageBuckets = new ArrayList<>();
         for (StageDefinition stage : STAGES) {
-            List<PurchaseOrderDetailView> bucket = byStage.getOrDefault(stage.code(), List.of());
-            int quantity = bucket.stream().mapToInt(PurchaseOrderDetailView::totalQuantity).sum();
+            List<FulfillmentFacts> bucket = byStage.getOrDefault(stage.code(), List.of());
+            int quantity = bucket.stream().mapToInt(item -> item.order().totalQuantity()).sum();
             BigDecimal amount = bucket.stream()
-                    .map(item -> new BigDecimal(item.totalAmount()))
+                    .map(item -> item.order().totalAmount().setScale(2, RoundingMode.HALF_UP))
                     .reduce(BigDecimal.ZERO, BigDecimal::add);
             stageBuckets.add(new StageBucketView(
                     stage.code(),
@@ -336,13 +347,13 @@ public class OverviewService {
                     bucket.size(),
                     quantity,
                     formatMoney(amount),
-                    bucket.stream().map(PurchaseOrderDetailView::purchaseOrderId).toList(),
+                    bucket.stream().map(item -> item.order().purchaseOrderId()).toList(),
                     "/purchase-orders?stage=" + stage.code()));
         }
-        String note = "采购单共 " + details.size() + " 张（未关闭 " + openOrders + "、已关闭 " + closedOrders
+        String note = "采购单共 " + orders.size() + " 张（未关闭 " + openOrders + "、已关闭 " + closedOrders
                 + "），下单合计 " + totalQuantity + " 个，冻结总金额 ¥" + formatMoney(totalAmount)
                 + "；阶段是事实派生摘要，不是覆盖数量的唯一状态。";
-        return new PurchaseOrderStageSummaryView(details.size(), openOrders, closedOrders,
+        return new PurchaseOrderStageSummaryView(orders.size(), openOrders, closedOrders,
                 formatMoney(totalAmount), totalQuantity, stageBuckets, orderItems, note);
     }
 

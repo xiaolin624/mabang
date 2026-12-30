@@ -7,13 +7,7 @@ import com.mabang.common.DemoClock;
 import com.mabang.identity.OperatorContext;
 import com.mabang.purchase.PurchaseOrderDtos.CloseConditionView;
 import com.mabang.purchase.PurchaseOrderDtos.CloseReadinessView;
-import com.mabang.purchase.PurchaseOrderRepository.LineRow;
 import com.mabang.purchase.PurchaseOrderRepository.OrderRow;
-import com.mabang.purchase.SupplierRefundArrivalRepository.RefundArrivalRow;
-import com.mabang.warehouse.WarehouseAcceptanceRepository;
-import com.mabang.warehouse.WarehouseAcceptanceRepository.DiscrepancyRow;
-import com.mabang.warehouse.WarehouseListingRepository;
-import com.mabang.warehouse.WarehouseReceiptRepository;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
@@ -25,16 +19,9 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * T12 采购单关闭派生：关闭条件全部由真实事实表计算，不依赖客户端提交或额外“关闭”按钮。
- * 关闭条件（全部满足才关闭）：
- * <ul>
- *   <li>所有采购行的采购行可收余量为 0：下单数量 − 累计实收 − 已取消未发；</li>
- *   <li>所有采购行的未发余量为 0：下单数量 − 已声明发货 − 已取消未发；</li>
- *   <li>全部仓库实收量都完成验收：实收 = 验收合格 + 残次；</li>
- *   <li>全部验收合格量都完成上架：验收合格 = 已上架可卖；</li>
- *   <li>没有待处理（PENDING）差异事项；</li>
- *   <li>本单供应商待退全部退款到账：已到账金额/数量不少于已处理差异形成的待退（无待退时自然满足）。</li>
- * </ul>
+ * T12/T17 采购单关闭写入侧：只负责加锁、终态拒绝、closeIfEligible 流程、标记关闭与关闭审计。
+ * 逐项关闭条件、标签、说明与阻塞原因全部来自 {@link PurchaseOrderFulfillment} 的关闭就绪结果，
+ * 本类不再自行读取或计算履约数量、退款余额与关闭条件。
  * 最后一个满足条件的写入动作在同一事务内触发关闭：写入 closed_at 与触发动作的操作人，
  * 并追加一条 PURCHASE_ORDER_CLOSED 审计事件。关闭是终态，closed_at 一旦写入不再更新。
  */
@@ -43,137 +30,19 @@ public class PurchaseOrderCloseService {
 
     public static final String ACTION_PURCHASE_ORDER_CLOSED = "PURCHASE_ORDER_CLOSED";
 
-    public static final String CONDITION_RECEIVABLE_ZERO = "RECEIVABLE_REMAINING_ZERO";
-    public static final String CONDITION_UNSHIPPED_CANCELLED = "UNSHIPPED_ALL_CANCELLED";
-    public static final String CONDITION_RECEIVED_ACCEPTED = "RECEIVED_ALL_ACCEPTED";
-    public static final String CONDITION_QUALIFIED_LISTED = "QUALIFIED_ALL_LISTED";
-    public static final String CONDITION_NO_PENDING_DISCREPANCY = "PENDING_DISCREPANCIES_NONE";
-    public static final String CONDITION_REFUND_ARRIVED = "SUPPLIER_REFUND_ALL_ARRIVED";
-
     private final PurchaseOrderRepository purchaseOrderRepository;
-    private final WarehouseReceiptRepository receiptRepository;
-    private final WarehouseAcceptanceRepository acceptanceRepository;
-    private final WarehouseListingRepository listingRepository;
-    private final SupplierRefundArrivalRepository refundArrivalRepository;
+    private final PurchaseOrderFulfillment fulfillment;
     private final AuditService auditService;
     private final DemoClock clock;
 
     public PurchaseOrderCloseService(PurchaseOrderRepository purchaseOrderRepository,
-                                     WarehouseReceiptRepository receiptRepository,
-                                     WarehouseAcceptanceRepository acceptanceRepository,
-                                     WarehouseListingRepository listingRepository,
-                                     SupplierRefundArrivalRepository refundArrivalRepository,
+                                     PurchaseOrderFulfillment fulfillment,
                                      AuditService auditService,
                                      DemoClock clock) {
         this.purchaseOrderRepository = purchaseOrderRepository;
-        this.receiptRepository = receiptRepository;
-        this.acceptanceRepository = acceptanceRepository;
-        this.listingRepository = listingRepository;
-        this.refundArrivalRepository = refundArrivalRepository;
+        this.fulfillment = fulfillment;
         this.auditService = auditService;
         this.clock = clock;
-    }
-
-    /** 只读派生：返回当前关闭条件逐项结果与阻塞原因（供采购单详情、财务视图与关闭判定共用）。 */
-    public CloseReadinessView assess(OrderRow order) {
-        String purchaseOrderId = order.purchaseOrderId();
-        List<LineRow> lines = purchaseOrderRepository.findLines(purchaseOrderId);
-        int declaredShippedTotal = 0;
-        int receivedTotal = 0;
-        int cancelledTotal = 0;
-        int receivableRemainingTotal = 0;
-        int unshippedRemainingTotal = 0;
-        for (LineRow line : lines) {
-            int received = receiptRepository.receivedQuantityByLine(line.lineId());
-            int declared = purchaseOrderRepository.declaredQuantityByLine(line.lineId());
-            int cancelled = acceptanceRepository.processedShortQuantityByLine(line.lineId());
-            int receivable = Math.max(0, line.orderedQuantity() - received - cancelled);
-            int unshipped = Math.max(0, line.orderedQuantity() - declared - cancelled);
-            receivedTotal += received;
-            declaredShippedTotal += declared;
-            cancelledTotal += cancelled;
-            receivableRemainingTotal += receivable;
-            unshippedRemainingTotal += unshipped;
-        }
-        int acceptedQualified = acceptanceRepository.acceptedQualifiedByOrder(purchaseOrderId);
-        int defective = acceptanceRepository.defectiveByOrder(purchaseOrderId);
-        int acceptedTotal = acceptedQualified + defective;
-        int listed = listingRepository.listedQuantityByOrder(purchaseOrderId);
-        int receivedOrder = receiptRepository.receivedQuantityByOrder(purchaseOrderId);
-
-        List<RefundArrivalRow> arrivals = refundArrivalRepository.findByOrder(purchaseOrderId);
-        List<DiscrepancyRow> discrepancies = acceptanceRepository.findDiscrepancyItemsByOrder(purchaseOrderId);
-        // 与采购单详情/财务视图/退款到账确认共用同一计算来源，避免关闭条件与视图金额分叉。
-        SupplierRefundLedger.RefundSummary refund = SupplierRefundLedger.summarize(discrepancies, arrivals);
-        int pendingDiscrepancyCount = refund.pendingDiscrepancyCount();
-        int processedDiscrepancyCount = refund.processedDiscrepancyCount();
-        BigDecimal supplierPendingRefund = refund.pendingAmount();
-        int supplierPendingRefundQuantity = refund.pendingQuantity();
-        BigDecimal refundArrivedAmount = refund.arrivedAmount();
-        int refundArrivedQuantity = refund.arrivedQuantity();
-        BigDecimal outstanding = refund.outstandingAmount();
-        int outstandingQuantity = refund.outstandingQuantity();
-
-        List<CloseConditionView> conditions = new ArrayList<>();
-        conditions.add(new CloseConditionView(
-                CONDITION_RECEIVABLE_ZERO,
-                "所有采购行可收余量为 0",
-                receivableRemainingTotal == 0,
-                "采购行可收余量合计 = Σ max(0, 下单数量 − 累计实收 − 已取消未发) = " + receivableRemainingTotal
-                        + " 个（下单 " + order.totalQuantity() + "、实收 " + receivedTotal + "、已取消未发 "
-                        + cancelledTotal + "）；要求所有采购行为 0。"));
-        conditions.add(new CloseConditionView(
-                CONDITION_UNSHIPPED_CANCELLED,
-                "未发余量全部取消",
-                unshippedRemainingTotal == 0,
-                "未发余量合计 = Σ max(0, 下单数量 − 已声明发货 − 已取消未发) = " + unshippedRemainingTotal
-                        + " 个（下单 " + order.totalQuantity() + "、已声明发货 " + declaredShippedTotal
-                        + "、已取消未发 " + cancelledTotal + "）；要求所有采购行未发余量为 0（全部发货或已取消）。"));
-        conditions.add(new CloseConditionView(
-                CONDITION_RECEIVED_ACCEPTED,
-                "全部仓库实收量完成验收",
-                receivedOrder == acceptedTotal,
-                "仓库实收 " + receivedOrder + " 个，已验收 " + acceptedTotal + " 个（验收合格 " + acceptedQualified
-                        + " + 残次 " + defective + "），待验收 " + Math.max(0, receivedOrder - acceptedTotal)
-                        + " 个；要求两者相等。"));
-        conditions.add(new CloseConditionView(
-                CONDITION_QUALIFIED_LISTED,
-                "全部验收合格量完成上架",
-                acceptedQualified == listed,
-                "验收合格 " + acceptedQualified + " 个，已上架可卖 " + listed + " 个，待上架 "
-                        + Math.max(0, acceptedQualified - listed) + " 个；要求两者相等。"));
-        conditions.add(new CloseConditionView(
-                CONDITION_NO_PENDING_DISCREPANCY,
-                "没有待处理差异",
-                pendingDiscrepancyCount == 0,
-                "待处理（PENDING）差异 " + pendingDiscrepancyCount + " 条；要求全部由采购处理为退款、不补发。"));
-        boolean refundSettled = refundArrivedAmount.compareTo(supplierPendingRefund) >= 0
-                && refundArrivedQuantity >= supplierPendingRefundQuantity
-                && (processedDiscrepancyCount == 0 || !arrivals.isEmpty());
-        conditions.add(new CloseConditionView(
-                CONDITION_REFUND_ARRIVED,
-                "供应商待退全部退款到账",
-                refundSettled,
-                "供应商待退 ¥" + formatMoney(supplierPendingRefund) + "（" + supplierPendingRefundQuantity
-                        + " 个），已退款到账 ¥" + formatMoney(refundArrivedAmount) + "（" + refundArrivedQuantity
-                        + " 个），待退余额 ¥" + formatMoney(outstanding) + "（" + outstandingQuantity
-                        + " 个）；要求本单待退全部到账" + (processedDiscrepancyCount == 0 ? "（本单无待退，视为满足）" : "")
-                        + "。"));
-
-        boolean allSatisfied = conditions.stream().allMatch(CloseConditionView::satisfied);
-        List<String> blockingReasons = new ArrayList<>();
-        for (CloseConditionView condition : conditions) {
-            if (!condition.satisfied()) {
-                blockingReasons.add(condition.label() + "（未满足）：" + condition.detail());
-            }
-        }
-        return new CloseReadinessView(order.closedAt() != null, allSatisfied, conditions, blockingReasons);
-    }
-
-    public CloseReadinessView assess(String purchaseOrderId) {
-        OrderRow order = purchaseOrderRepository.findOrder(purchaseOrderId)
-                .orElseThrow(() -> ApiException.notFound("未找到采购单：" + purchaseOrderId + "。"));
-        return assess(order);
     }
 
     /**
@@ -187,7 +56,8 @@ public class PurchaseOrderCloseService {
         if (order.closedAt() != null) {
             return false;
         }
-        CloseReadinessView readiness = assess(order);
+        // 关闭条件只由履约事实拥有者产出，基于已锁定的同一采购单头与同一事务视图评估。
+        CloseReadinessView readiness = fulfillment.facts(order).closeReadiness();
         if (!readiness.allSatisfied()) {
             return false;
         }
