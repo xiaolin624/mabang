@@ -153,13 +153,7 @@ export default function PurchaseOrdersPage() {
     <div className="page">
       <div className="page-head">
         <div>
-          <div className="page-eyebrow">采购履约工作台 · 采购单与独立数量链 · 仅采购可创建</div>
           <h1 className="page-title">采购单</h1>
-          <p className="page-subtitle">
-            采购单只对应一个供应商，可包含一个或多个采购行；单价、标题、供应商与来源快照在创建时冻结。
-            创建采购单后阶段为“待模拟下单”；采购可在详情页执行模拟下单与订单拉取（模拟视为已支付并只生成一笔预付款）。
-            创建采购单本身不会创建 1688 平台订单、预付款、库存、验收或财务记录。
-          </p>
         </div>
         <div className="page-actions">
           <Button icon={<ReloadOutlined />} onClick={() => setReloadTick((tick) => tick + 1)}>
@@ -199,8 +193,6 @@ export default function PurchaseOrdersPage() {
             <Link to="/sourcing">
               <SwapOutlined /> 去供应商比较页人工确认货源
             </Link>
-            <span className="meta-sep">·</span>
-            未人工确认的货源不能用于创建采购单，系统不会自动选源
           </span>
         </div>
 
@@ -219,7 +211,6 @@ export default function PurchaseOrdersPage() {
             >
               清除阶段筛选
             </Button>
-            <span className="mini-note">来自老板总览的阶段摘要下钻；只缩小列表范围，不改变采购单事实。</span>
           </div>
         )}
 
@@ -253,10 +244,7 @@ export default function PurchaseOrdersPage() {
               emptyText: (
                 <div className="empty-state">
                   <div className="empty-title">暂无采购单</div>
-                  <div className="empty-note">
-                    采购需先在“供应商比较”页人工确认真实 1688 货源，再在采购单创建入口使用补货建议（或覆盖数量与原因）
-                    创建采购单。补货建议与 AI 推荐都不会自动生成采购单。
-                  </div>
+                  <div className="empty-note">请先在“供应商比较”页确认货源，再创建采购单。</div>
                 </div>
               ),
             }}
@@ -264,18 +252,6 @@ export default function PurchaseOrdersPage() {
         )}
       </section>
 
-      <div className="panel po-scope-note">
-        <p>
-          口径说明：采购单、采购行与仓库分配是内部采购记录；货源标题、供应商、单价与来源快照来自真实 1688 列表快照并在创建时冻结；
-          补货建议与采购覆盖为内部模拟数据。阶段与独立数量链由服务端从业务事实派生，客户端不能提交结果。
-        </p>
-        <p>
-          边界：模拟下单只生成待拉取的模拟平台订单，不生成预付款；订单拉取在同一事务内把模拟平台订单视为已支付并只生成一笔预付款，
-          重复拉取幂等；两者均为模拟平台动作，不代表真实交易或真实付款。未完成订单拉取的采购单不能发货或收货。
-           发货、收货、验收、差异处理已分别由 T7/T8/T9/T11 交付；上架由 T10 交付；退款到账由财务确认（T12），
-           全部关闭条件满足后采购单自动关闭，关闭后所有写入拒绝。
-        </p>
-      </div>
     </div>
   );
 }

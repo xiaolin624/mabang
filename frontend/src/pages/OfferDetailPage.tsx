@@ -6,7 +6,6 @@ import {
   ArrowRightOutlined,
   ExportOutlined,
   FileSearchOutlined,
-  InfoCircleOutlined,
   LockOutlined,
   PlusOutlined,
   ShopOutlined,
@@ -88,7 +87,7 @@ export default function OfferDetailPage() {
     );
   }
 
-  const { offer, snapshot } = detail;
+  const { offer } = detail;
   const canCreateSku = me?.permissions.includes('SKU_CREATE_FROM_OFFER') === true;
 
   return (
@@ -149,8 +148,7 @@ export default function OfferDetailPage() {
           <h1 className="offer-detail-title">{offer.title}</h1>
           {!offer.activeForNewPurchase && (
             <div className="inline-warning" role="status">
-              <WarningOutlined /> 该货源不在最近一次导入的快照中，已标记为不可用于新采购（仅停用，不删除）；
-              历史采购单冻结值、绑定关系与基线来源证据保留。
+              <WarningOutlined /> 该货源已停用，不可用于新采购。
             </div>
           )}
 
@@ -161,7 +159,6 @@ export default function OfferDetailPage() {
                 <span className="cny">¥</span>{offer.listPrice ?? '—'}
                 <span className="currency">{offer.currency}</span>
               </div>
-              <span className="fact-tile-note">{offer.priceNote}</span>
             </div>
             <div className="fact-tile fact-tile-moq">
               <span className="fact-tile-label">起订量（1688 列表卡片）</span>
@@ -171,12 +168,10 @@ export default function OfferDetailPage() {
                     <WarningOutlined /> {offer.moqLabel}
                   </div>
                   <span className="raw-moq">原始文案：{offer.moqText ?? '未展示'}</span>
-                  <span className="fact-tile-note">{offer.moqNote}</span>
                 </>
               ) : (
                 <>
                   <div className="big-moq">{offer.moqLabel}</div>
-                  <span className="fact-tile-note">来自 1688 列表卡片；未在详情页复核，起订量单位以原始文案为准。</span>
                 </>
               )}
             </div>
@@ -194,9 +189,6 @@ export default function OfferDetailPage() {
               <div className={offer.supplier.yearsOnPlatformMissing ? 'years-missing' : 'years-value'}>
                 {offer.supplier.yearsOnPlatformDisplay}
               </div>
-              {offer.supplier.yearsOnPlatformMissing && (
-                <span className="fact-tile-note">快照未展示平台年限，保持为空，不做推断。</span>
-              )}
             </div>
           </div>
 
@@ -235,7 +227,6 @@ export default function OfferDetailPage() {
             >
               打开 1688 原始货源页
             </Button>
-            <span className="action-note">另开浏览器标签访问真实来源，需自行联网；目录页面本身不访问 1688。</span>
           </div>
         </section>
       </div>
@@ -244,10 +235,6 @@ export default function OfferDetailPage() {
         <div className="create-sku-entry-main">
           <div className="create-sku-entry-copy">
             <h2 className="panel-title"><PlusOutlined /> 从这条真实 1688 货源创建内部 SKU</h2>
-            <p className="panel-hint">
-              没有可靠内部 SKU 匹配时，采购可人工从此真实货源创建新的内部 SKU 并绑定为主货源；
-              原货源的标题、来源链接、图片、价格、起订量与供应商完整保留，不修改原始货源，也不由 AI 自动完成。
-            </p>
           </div>
           <Button
             type="primary"
@@ -336,20 +323,6 @@ export default function OfferDetailPage() {
           </dl>
         </section>
 
-        <section className="panel evidence-card">
-          <div className="panel-head">
-            <h2 className="panel-title"><InfoCircleOutlined /> 快照口径说明</h2>
-          </div>
-          <ul className="caveat-list">
-            {snapshot.caveats.map((caveat) => (
-              <li key={caveat}>{caveat}</li>
-            ))}
-          </ul>
-          <div className="price-explain">
-            <strong>列表展示价 ≠ 阶梯价、成交价或当前有效报价</strong>
-            <p>{offer.priceNote}</p>
-          </div>
-        </section>
       </div>
 
       <CreateSkuFromOfferModal

@@ -149,7 +149,6 @@ test.describe('T3 供应商比较、选择与内部 SKU 建档', () => {
     await expect(confirmedPanel).toContainText('永康市璟航工贸有限公司');
     await expect(confirmedPanel).toContainText('林采购');
     await expect(confirmedPanel).toContainText('采购人工确认');
-    await expect(confirmedPanel).toContainText('不创建采购单');
     await expect(mainCard.getByRole('button', { name: '当前已确认' })).toBeDisabled();
     const reco = page.getByLabel('AI 推荐排序（仅建议）');
     await expect(reco).toContainText(MAIN_OFFER_ID);

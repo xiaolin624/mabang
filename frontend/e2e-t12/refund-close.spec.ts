@@ -240,7 +240,6 @@ test.describe.serial('T12 退款到账与采购单关闭', () => {
     await expect(financeRow).toContainText('¥1380.00');
     await expect(financeRow).toContainText('¥1283.40');
     await expect(financeRow).toContainText('待退款到账');
-    await expect(financeRow).toContainText('尚未确认退款到账');
     await expect(financeRow).toContainText('采购单未关闭');
     await expect(financeRow).toContainText('待退余额');
     const confirmButton = page.getByRole('button', { name: '确认退款到账 PO-0001' });

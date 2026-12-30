@@ -121,7 +121,7 @@ test.describe('T14 真实快照刷新与只读导入记录', () => {
     // 只读目录页：停用货源明确标识不可用于新采购；被更新货源显示新快照值。
     await page.goto('/catalog/offers/1055156460227');
     await expect(page.getByText('已停用 · 不可用于新采购')).toBeVisible();
-    await expect(page.getByText(/历史采购单冻结值、绑定关系与基线来源证据保留/)).toBeVisible();
+    await expect(page.getByText('该货源已停用，不可用于新采购。')).toBeVisible();
 
     await page.goto('/catalog/offers/962583634459');
     await expect(page.getByRole('heading', { level: 1 }))

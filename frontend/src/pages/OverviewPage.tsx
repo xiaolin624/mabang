@@ -1,13 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Button, Popover } from 'antd';
+import { Button } from 'antd';
 import {
   AccountBookOutlined,
   ArrowRightOutlined,
-  DashboardOutlined,
   FileTextOutlined,
   HistoryOutlined,
-  InfoCircleOutlined,
   LockOutlined,
   ReloadOutlined,
   SendOutlined,
@@ -16,7 +14,6 @@ import {
 } from '@ant-design/icons';
 import { apiGet, asApiError, type ApiRequestError } from '../api/client';
 import type { OwnerOverview } from '../api/types';
-import { DataSourceLegend } from '../components/DataSourceLegend';
 import { DataSourceTag } from '../components/DataSourceTag';
 import { ErrorBlock, LoadingBlock } from '../components/PageStates';
 import { useOperator } from '../context/OperatorContext';
@@ -58,26 +55,12 @@ export default function OverviewPage() {
   const pageHead = (
     <div className="page-head">
       <div>
-        <div className="page-eyebrow">运营指挥台 · 老板总览 · 真实业务事实派生 · 只读</div>
         <h1 className="page-title">老板总览</h1>
-        <p className="page-subtitle">
-          缺货、店铺状态、在途、待处理差异、供应商待退/待退款与采购单阶段摘要都来自真实业务事实，并随主线进展实时变化。
-          每个摘要都可下钻到对应内部 SKU、采购单、差异、店铺或统一时间线；总览是只读视图，不提供任何写操作。
-        </p>
       </div>
       <div className="page-actions">
         <Button icon={<ReloadOutlined />} onClick={() => setReloadTick((tick) => tick + 1)}>
           刷新总览
         </Button>
-        {data && (
-          <Popover
-            title="数据口径：五类数据来源"
-            trigger="click"
-            content={<DataSourceLegend items={data.dataSourceLegend} />}
-          >
-            <Button icon={<InfoCircleOutlined />}>数据口径说明</Button>
-          </Popover>
-        )}
       </div>
     </div>
   );
@@ -170,15 +153,13 @@ export default function OverviewPage() {
                 ))}
               </ul>
             ) : (
-              <p className="mini-note" role="note">当前没有缺货 SKU；店铺由全仓上架可卖库存派生状态。</p>
+              <p className="mini-note" role="note">当前没有缺货 SKU。</p>
             )}
             <div className="overview-links overview-links-bottom">
               <Link className="overview-more" to={store.drillPath}>
                 进入店铺库存页 <ArrowRightOutlined />
               </Link>
             </div>
-            <p className="mini-note">{store.statusNote}</p>
-            <p className="mini-note">{store.outOfStockNote}</p>
           </div>
         </section>
 
@@ -194,7 +175,7 @@ export default function OverviewPage() {
           <div className="overview-card-body">
             <div className="overview-big-number">
               <strong>{inTransit.totalQuantity}</strong>
-              <span>个在途（供应商已声明发货、仓库尚未实收）</span>
+              <span>个在途</span>
             </div>
             {inTransit.items.length > 0 ? (
               <ul className="overview-list" aria-label="在途批次列表">
@@ -219,9 +200,8 @@ export default function OverviewPage() {
                 ))}
               </ul>
             ) : (
-              <p className="mini-note" role="note">当前没有在途库存：供应商声明发货量已全部被仓库实收，或尚未发货。</p>
+              <p className="mini-note" role="note">当前没有在途库存。</p>
             )}
-            <p className="mini-note">{inTransit.note}</p>
           </div>
         </section>
 
@@ -239,7 +219,7 @@ export default function OverviewPage() {
           <div className="overview-card-body">
             <div className="overview-big-number">
               <strong>¥{pendingDiscrepancies.totalAmount}</strong>
-              <span>{pendingDiscrepancies.count} 条待处理，尚未形成供应商待退</span>
+              <span>{pendingDiscrepancies.count} 条待处理</span>
             </div>
             {pendingDiscrepancies.items.length > 0 ? (
               <ul className="overview-list" aria-label="待处理差异列表">
@@ -263,14 +243,13 @@ export default function OverviewPage() {
                 ))}
               </ul>
             ) : (
-              <p className="mini-note" role="note">当前没有待处理差异；验收残次与未发差异均已处理。</p>
+              <p className="mini-note" role="note">当前没有待处理差异。</p>
             )}
             <div className="overview-links overview-links-bottom">
               <Link to={`/timeline?objectType=DISCREPANCY_ITEM`}>
                 按差异对象查看时间线 <ArrowRightOutlined />
               </Link>
             </div>
-            <p className="mini-note">{pendingDiscrepancies.note}</p>
           </div>
         </section>
 
@@ -316,16 +295,13 @@ export default function OverviewPage() {
                 ))}
               </ul>
             ) : (
-              <p className="mini-note" role="note">
-                当前没有待退款余额；退款到账由财务确认，为模拟财务记录。
-              </p>
+              <p className="mini-note" role="note">当前没有待退款余额。</p>
             )}
             <div className="overview-links overview-links-bottom">
               <Link to="/finance" className="overview-more">
                 进入财务对账页 <ArrowRightOutlined />
               </Link>
             </div>
-            <p className="mini-note">{pendingRefunds.note}</p>
           </div>
         </section>
       </div>
@@ -410,11 +386,8 @@ export default function OverviewPage() {
             ))}
           </div>
         ) : (
-          <p className="mini-note overview-empty" role="note">
-            尚未创建采购单；采购需先在供应商比较页人工确认货源，再创建采购单。总览会随采购单从待模拟下单到已关闭逐步变化。
-          </p>
+          <p className="mini-note overview-empty" role="note">尚未创建采购单。</p>
         )}
-        <p className="mini-note overview-section-note">{purchaseOrders.note}</p>
       </section>
 
       <section className="panel" aria-label="统一时间线摘要">
@@ -429,10 +402,6 @@ export default function OverviewPage() {
           </span>
         </div>
         <div className="overview-timeline-summary">
-          <p>
-            采购、仓库、财务、老板和店铺读取同一张审计事件表中的同一组事件；采购单详情内时间线与全局时间线展示同一组事实，
-            可按角色与对象过滤但不隐藏核心事实。每个事件包含操作人、角色、时间、对象、关键数量、金额依据与来源。
-          </p>
           <div className="overview-links">
             <Link className="overview-more" to={timeline.drillPath}>
               进入全局统一时间线 <ArrowRightOutlined />
@@ -446,23 +415,7 @@ export default function OverviewPage() {
               </Link>
             ))}
           </div>
-          <p className="mini-note">{timeline.note}</p>
         </div>
-      </section>
-
-      <section className="panel" aria-label="总览口径与边界说明">
-        <div className="panel-head">
-          <h2 className="panel-title">
-            <DashboardOutlined />
-            口径与边界
-          </h2>
-          <span className="panel-hint">真实 1688 快照、内部模拟数据、模拟平台动作与 AI 建议分别标识</span>
-        </div>
-        <ul className="po-order-notes">
-          {Object.entries(data.notes).map(([key, value]) => (
-            <li key={key}>{value}</li>
-          ))}
-        </ul>
       </section>
     </div>
   );

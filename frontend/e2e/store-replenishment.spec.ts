@@ -28,7 +28,6 @@ test.describe('T4 店铺断货与模拟销量', () => {
     await expect(page.getByRole('heading', { level: 1, name: '店铺库存' })).toBeVisible();
     await page.getByRole('button', { name: '切换到店铺视角' }).click();
     await expect(page.getByText('苏店长')).toBeVisible();
-    await expect(page.getByText('马帮模拟店铺').first()).toBeVisible();
 
     // 店铺状态与可卖库存：只读、内部模拟数据标识，可卖库存 0、已断货 2 天。
     const status = page.getByLabel('店铺库存状态');
@@ -61,7 +60,6 @@ test.describe('T4 店铺断货与模拟销量', () => {
     await expect(sales).toContainText('最近 7 个完整日');
     await expect(sales).toContainText('35');
     await expect(sales).toContainText('5.00');
-    await expect(sales).toContainText('不排除断货日');
     await expect(sales.getByText('内部模拟数据').first()).toBeVisible();
     const days = sales.getByRole('listitem');
     await expect(days).toHaveCount(7);
@@ -125,7 +123,6 @@ test.describe('T4 采购补货建议', () => {
     await expect(inputs).toContainText('目标库存');
     await expect(inputs).toContainText('100 个');
     await expect(inputs).toContainText('内部模拟');
-    await expect(inputs).toContainText('不是 1688 平台字段');
 
     // 公式与展开计算：结果 100 不是黑盒数字。
     const formula = card.getByLabel('补货公式', { exact: true });
@@ -133,11 +130,8 @@ test.describe('T4 采购补货建议', () => {
       'max(0, ceil(日均销量 ×（交期天数 + 覆盖天数）− 可卖库存 − 已采购未验收入库数量))',
     );
     await expect(formula).toContainText('max(0, ceil(5.00 ×（7 + 13）− 0 − 0)) = 100');
-    await expect(formula).toContainText('内部模拟交期 7 天');
-    await expect(formula).toContainText('不是 1688 平台字段');
 
     // 补货建议不自动生成采购单。
-    await expect(card).toContainText('不会自动生成采购单');
     await expect(page.getByRole('button', { name: /创建采购单|生成采购单/ })).toHaveCount(0);
 
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);

@@ -10,8 +10,7 @@ test.describe('T14 来源与导入记录（只读）', () => {
 
     await expect(page.getByRole('heading', { level: 1, name: '来源与导入记录' })).toBeVisible();
     await expect(page.getByRole('link', { name: '来源与导入' })).toBeVisible();
-    await expect(page.getByText('只读页面 · 导入是独立的演示/运维能力')).toBeVisible();
-    await expect(page.getByText(/不新增第六个业务角色/).first()).toBeVisible();
+    await expect(page.getByText('只读页面 · 导入由独立的运维入口执行')).toBeVisible();
 
     // 基线种子导入记录：快照版本、导入时间、快照内/目录货源总数与变更摘要。
     const baselineRow = page.getByRole('row').filter({ hasText: '1688-public-seo-2026-12-29' });

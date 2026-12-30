@@ -310,7 +310,7 @@ export function DiscrepancyPanel({
           </select>
         </div>
         <div className="po-field">
-          <span className="po-field-label">未发差异数量（只能对未发余量创建 SHORT）</span>
+          <span className="po-field-label">未发差异数量</span>
           <InputNumber
             aria-label="未发差异数量"
             min={1}
@@ -356,19 +356,8 @@ export function DiscrepancyPanel({
         )}
       </div>
 
-      <p className="mini-note" aria-label="差异处理规则说明">
-        未发（SHORT）差异只能对未发余量创建，确认后对应数量记为已取消未发；到货破损（DAMAGED）差异由验收残次自动生成，
-        确认后数量仍保留在残次品库存桶。两类差异都只能处理为「退款、不补发」，金额 = 差异数量 × 采购行冻结单价；
-        同一采购行待处理（PENDING）SHORT 的累计数量不能超过未发余量：可创建未发差异余量 = max(0, 未发余量 − 待处理 SHORT 预占)，
-        待处理预占尚未取消、不是已取消未发，也不能再被声明发货；处理成功后预占转为已取消未发。
-        确认后不能撤回或重复处理；不补发、不退货、不换货、不人工改金额；退款到账由财务在财务对账页确认（T12），
-        采购单在全部关闭条件满足后自动关闭。
-      </p>
-
       {order.discrepancyItems.length === 0 ? (
-        <p className="mini-note" role="note">
-          本单尚无差异事项；验收录入残次数量后自动生成待处理到货破损差异，采购可对未发余量创建未发差异。
-        </p>
+        <p className="mini-note" role="note">本单尚无差异事项。</p>
       ) : (
         <Table<DiscrepancyItem>
           rowKey="discrepancyId"

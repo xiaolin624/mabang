@@ -266,9 +266,6 @@ export default function FinancePage() {
               </span>
             ))
           )}
-          <span className="mini-note" aria-label="供应商待退口径说明">
-            {item.supplierPendingRefundNote}
-          </span>
         </div>
       ),
     },
@@ -370,15 +367,7 @@ export default function FinancePage() {
     <div className="page">
       <div className="page-head">
         <div>
-          <div className="page-eyebrow">财务对账 · 预付款 · 已验收成本 · 上架可卖 · 供应商待退 · 退款到账 · 采购单关闭</div>
           <h1 className="page-title">财务对账</h1>
-          <p className="page-subtitle">
-            财务可查看订单拉取后生成的模拟预付款与平台已付数量、只按验收合格数量 × 采购行冻结单价确认的已验收成本、
-            供应商待退与退款到账。供应商待退只来自已处理为「退款、不补发」的未发与到货破损差异；
-            存在待处理差异时不能确认退款到账。财务确认一次退款到账即结清本单当前全部待退，重复确认幂等且不新增记录；
-            确认本身不等于无条件关闭采购单：只有可收余量为 0、未发全部取消、实收全部验收、合格全部上架、
-            无待处理差异且供应商待退全部到账时才自动关闭。
-          </p>
         </div>
         <div className="page-actions">
           <Button icon={<ReloadOutlined />} onClick={() => setReloadTick((tick) => tick + 1)}>
@@ -431,9 +420,6 @@ export default function FinancePage() {
             <span className="count-chip">{data?.total ?? '—'} 张采购单</span>
             <DataSourceTag kind="SIMULATED_PLATFORM_ACTION" label="模拟平台动作" />
           </h2>
-          <span className="panel-hint">
-            预付款在订单拉取时生成且只生成一笔，金额等于采购单/模拟平台订单整单总额；重复拉取幂等
-          </span>
         </div>
 
         {error && !data ? (
@@ -466,10 +452,7 @@ export default function FinancePage() {
               emptyText: (
                 <div className="empty-state">
                   <div className="empty-title">暂无预付款记录</div>
-                  <div className="empty-note">
-                    采购需先在采购单详情执行“模拟下单”和“订单拉取”，模拟平台订单视为已支付后才会生成一笔预付款；
-                    财务视图随后可看到预付款金额与平台已付数量、供应商待退与退款到账。
-                  </div>
+                  <div className="empty-note">完成订单拉取后生成预付款。</div>
                 </div>
               ),
             }}
@@ -477,26 +460,6 @@ export default function FinancePage() {
         )}
       </section>
 
-      <div className="panel po-scope-note">
-        <p>
-          口径说明：预付款仅在订单拉取时生成一笔，金额等于采购单/模拟平台订单整单总额，平台已付数量等于整单数量；
-          未拉取订单不视为已支付，不生成预付款，平台已付量为 0。
-        </p>
-        <p>
-          退款到账：只结清本单供应商待退，不改变已验收成本、预付款或库存；确认前必须没有任何待处理（PENDING）差异；
-          每次确认按已处理差异形成的未到账待退金额一次性入账，重复确认幂等且不新增到账记录与审计。
-          退款到账是财务确认的模拟记录，不代表真实银行流水。
-        </p>
-        <p>
-          采购单关闭：必须同时满足所有采购行可收余量为 0、未发余量全部取消、全部仓库实收完成验收、
-          全部验收合格量完成上架、无待处理差异、供应商待退全部退款到账；满足后由最后一个动作自动关闭，
-          关闭为终态，关闭后所有写入均返回 409。
-        </p>
-        <p>
-          角色：五个角色均可只读查看本页；模拟下单与订单拉取只能由采购执行，验收与上架只能由仓库执行，
-          差异处理只能由采购执行，确认退款到账只能由财务执行（其他角色 403）。
-        </p>
-      </div>
     </div>
   );
 }

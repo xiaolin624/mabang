@@ -5,7 +5,6 @@ import {
   ArrowLeftOutlined,
   ArrowRightOutlined,
   ExportOutlined,
-  InfoCircleOutlined,
   ShopOutlined,
   SwapOutlined,
   WarningOutlined,
@@ -82,7 +81,7 @@ export default function SkuDetailPage() {
     );
   }
 
-  const { sku, offers, notes } = detail;
+  const { sku, offers } = detail;
   const primaryOffer = offers.find((offer) => offer.offerId === sku.primaryOfferId) ?? offers[0];
 
   const renderOffer = (offer: Offer) => (
@@ -136,7 +135,6 @@ export default function SkuDetailPage() {
             <span className="cny">¥</span>{offer.listPrice ?? '—'}
             <span className="offer-currency">{offer.currency}</span>
           </div>
-          <span className="fact-note">未在详情页复核</span>
         </div>
         <div className="offer-fact">
           <span className="fact-label">起订量</span>
@@ -150,7 +148,6 @@ export default function SkuDetailPage() {
           ) : (
             <>
               <span className="offer-moq">{offer.moqLabel}</span>
-              <span className="fact-note">1688 列表卡片口径</span>
             </>
           )}
         </div>
@@ -203,20 +200,8 @@ export default function SkuDetailPage() {
             <span className="meta-sep">·</span>
             <span>主货源 <span className="mono">{sku.primaryOfferId}</span></span>
           </div>
-          {sku.isMainSku ? (
-            <div className="hero-callout">
-              4 个相似的 316 不锈钢吸管保温杯货源归入此主内部 SKU。演示中选中的主货源是
-              <span className="mono"> 962583634459</span>（列表价 ¥13.80，50 个起订，供应商永康市璟航工贸有限公司）；
-              其余 3 个货源保留为可比较的真实候选。
-            </div>
-          ) : (
-            <div className="hero-callout hero-callout-quiet">
-              此内部 SKU 由 1 条真实 1688 货源形成。内部 SKU 与分类为本系统整理的目录主数据，货源字段来自真实 1688 快照。
-            </div>
-          )}
           <div className="hero-legend">
             <DataSourceTag kind="REAL_1688_SNAPSHOT" />
-            <span>价格与起订量为列表展示口径，未在详情页复核；缺失起订量显示“平台列表未展示”。</span>
           </div>
         </div>
       </section>
@@ -227,7 +212,6 @@ export default function SkuDetailPage() {
             关联的 1688 货源
             <span className="count-chip">{offers.length} 个货源</span>
           </h2>
-          <span className="panel-hint">按快照采集顺序展示；主货源标记为「主货源」</span>
         </div>
         <div className="offer-list">
           {offers.length > 0
@@ -235,23 +219,12 @@ export default function SkuDetailPage() {
             : (
               <div className="empty-state">
                 <div className="empty-title">该内部 SKU 暂未绑定 1688 货源</div>
-                <div className="empty-note">T1 目录种子中的每个内部 SKU 至少关联一条真实货源。</div>
+                <div className="empty-note">暂无关联货源。</div>
               </div>
             )}
         </div>
       </section>
 
-      <section className="panel notes-panel">
-        <div className="panel-head">
-          <h2 className="panel-title"><InfoCircleOutlined /> 数据口径说明</h2>
-        </div>
-        <dl className="notes-list">
-          <div><dt>内部 SKU</dt><dd>{notes.sku}</dd></div>
-          <div><dt>分类</dt><dd>{notes.category}</dd></div>
-          <div><dt>价格</dt><dd>{notes.price}</dd></div>
-          <div><dt>起订量</dt><dd>{notes.moq}</dd></div>
-        </dl>
-      </section>
     </div>
   );
 }

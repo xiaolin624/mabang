@@ -175,7 +175,6 @@ test.describe('T8 仓库实收与收货边界', () => {
     await expect(szReceivedRow).toContainText('0 个 / 0 个 / 0 个');
     await expect(recordsPanel.getByRole('row').filter({ hasText: 'RCPT-0001' })).toContainText('20 个');
     await expect(recordsPanel.getByRole('row').filter({ hasText: 'RCPT-0002' })).toContainText('28 个');
-    await expect(recordsPanel).toContainText('不写库存、成本、预付款或退款');
 
     // 切换仓库上下文到义乌仓：只显示义乌仓的 SHIP-0002，不再出现深圳仓已实收批次。
     await contextGroup.getByRole('button', { name: '切换到义乌仓上下文' }).click();

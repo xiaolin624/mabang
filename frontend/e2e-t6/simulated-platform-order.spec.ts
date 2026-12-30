@@ -46,7 +46,6 @@ test.describe('T6 模拟下单、订单拉取与预付款', () => {
     // 尚未模拟下单：没有平台订单、没有预付款、平台已付 0，不能发货或收货。
     await expect(platformPanel).toContainText('尚未模拟下单');
     await expect(platformPanel.getByLabel('财务视图 预付款')).toContainText('尚未生成预付款');
-    await expect(platformPanel.getByLabel('财务视图 预付款')).toContainText('未拉取订单不视为已支付');
     await expect(simulateButton).toBeEnabled();
     await expect(pullButton).toBeDisabled();
     const chain = page.getByLabel('采购单独立数量口径');
@@ -114,7 +113,6 @@ test.describe('T6 模拟下单、订单拉取与预付款', () => {
     await expect(prepaymentPanel).toContainText('100 个');
     await expect(prepaymentPanel).toContainText('已记录（模拟）');
     await expect(prepaymentPanel).toContainText('模拟平台动作');
-    await expect(prepaymentPanel).toContainText('不代表真实付款');
     await expect(page.getByLabel('采购单独立数量口径').getByLabel('平台已付量 100', { exact: true }))
       .toBeVisible();
     await expect(page.getByLabel('采购单独立数量口径').getByLabel('仓库实收 0', { exact: true }))

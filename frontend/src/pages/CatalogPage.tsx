@@ -1,19 +1,17 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Button, Input, Popover, Select, Table, Tooltip } from 'antd';
+import { Button, Input, Select, Table } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import {
   ArrowRightOutlined,
   DatabaseOutlined,
   FileSearchOutlined,
-  InfoCircleOutlined,
   ReloadOutlined,
   SearchOutlined,
   WarningOutlined,
 } from '@ant-design/icons';
 import { apiGet, asApiError, type ApiRequestError } from '../api/client';
 import type { CatalogSummary, SkuListItem, SkuPage } from '../api/types';
-import { DataSourceLegend } from '../components/DataSourceLegend';
 import { DataSourceTag } from '../components/DataSourceTag';
 import { ErrorBlock, LoadingBlock } from '../components/PageStates';
 import { ProductImage } from '../components/ProductImage';
@@ -159,7 +157,6 @@ export default function CatalogPage() {
       render: (_, item) => (
         <div className="stack-cell">
           <span className="category-value">{item.category}</span>
-          <span className="mini-note">内部整理</span>
         </div>
       ),
     },
@@ -173,9 +170,6 @@ export default function CatalogPage() {
             <span className="cny">¥</span>
             <strong>{item.primaryOffer?.listPrice ?? '—'}</strong>
           </div>
-          <Tooltip title={item.primaryOffer?.priceNote}>
-            <span className="mini-note mini-note-strong">列表展示价 · 未在详情页复核</span>
-          </Tooltip>
           <DataSourceTag kind={item.primaryOffer?.dataSource ?? 'REAL_1688_SNAPSHOT'} />
         </div>
       ),
@@ -202,7 +196,6 @@ export default function CatalogPage() {
         return (
           <div className="stack-cell">
             <span className="moq-value">{offer.moqLabel}</span>
-            <span className="mini-note">列表卡片口径</span>
           </div>
         );
       },
@@ -249,23 +242,7 @@ export default function CatalogPage() {
     <div className="page">
       <div className="page-head">
         <div>
-          <div className="page-eyebrow">商品与货源 · T1</div>
           <h1 className="page-title">真实货源目录</h1>
-          <p className="page-subtitle">
-            由 {counts?.offers ?? '—'} 条真实 1688 货源形成的 {counts?.internalSkus ?? '—'} 个内部 SKU。
-            价格、起订量与采集证据来自仓库内的本地快照；
-            分类为本系统内部整理字段，不冒充 1688 分类。
-          </p>
-        </div>
-        <div className="page-actions">
-          <Popover
-            trigger="click"
-            placement="bottomRight"
-            title="数据口径：五类数据来源"
-            content={<DataSourceLegend items={summary?.dataSourceLegend ?? []} />}
-          >
-            <Button icon={<InfoCircleOutlined />}>数据口径说明</Button>
-          </Popover>
         </div>
       </div>
 
@@ -274,7 +251,7 @@ export default function CatalogPage() {
           <div className="metric-label">真实 1688 货源</div>
           <div className="metric-value ok">{counts?.offers ?? '—'}</div>
           <div className="metric-sub">
-            {summary ? `${formatDateTime(summary.snapshot.capturedAt)} 采集 · 列表展示口径` : '列表展示口径'}
+            {summary ? `${formatDateTime(summary.snapshot.capturedAt)} 采集` : '—'}
           </div>
         </div>
         <div className="metric">
@@ -285,7 +262,6 @@ export default function CatalogPage() {
         <div className="metric">
           <div className="metric-label">起订量未展示</div>
           <div className="metric-value accent">{counts?.missingMoqOffers ?? '—'}</div>
-          <div className="metric-sub">保留原始文案，不推定数字</div>
         </div>
         <div className="metric">
           <div className="metric-label">商品图本地缓存</div>
@@ -302,7 +278,6 @@ export default function CatalogPage() {
         <div className="metric">
           <div className="metric-label">原始采集页</div>
           <div className="metric-value">{summary?.sources.length ?? '—'}</div>
-          <div className="metric-sub">原始 HTML 与 SHA-256 随仓库留存</div>
         </div>
       </section>
 
@@ -373,9 +348,6 @@ export default function CatalogPage() {
           <Button icon={<ReloadOutlined />} onClick={resetFilters} disabled={!hasActiveFilter && !keywordInput}>
             重置
           </Button>
-          <span className="filter-note">
-            价格与起订量均为 1688 列表展示口径，未在详情页复核；缺失起订量显示“平台列表未展示”。
-          </span>
         </div>
 
         {!list ? (
@@ -425,7 +397,6 @@ export default function CatalogPage() {
           </h2>
           <div className="legend-line">
             <DataSourceTag kind="REAL_1688_SNAPSHOT" />
-            <span className="panel-hint">原始采集页与快照随仓库保留；页面运行时不访问 1688</span>
           </div>
         </div>
         {summary ? (
@@ -443,17 +414,7 @@ export default function CatalogPage() {
                 <span>来源类型</span>
                 <strong>1688 公开 SEO 频道页 · 未登录、未绕过验证码</strong>
               </div>
-              <div className="evidence-kv">
-                <span>数据口径</span>
-                <strong>列表展示价与起订量，未在详情页二次核验</strong>
-              </div>
             </div>
-
-            <ul className="caveat-list">
-              {summary.snapshot.caveats.map((caveat) => (
-                <li key={caveat}>{caveat}</li>
-              ))}
-            </ul>
 
             <div className="source-grid">
               {summary.sources.map((sourceItem) => (
@@ -483,7 +444,6 @@ export default function CatalogPage() {
                     <span>原始页 SHA-256</span>
                     <code className="hash">{sourceItem.sha256}</code>
                   </div>
-                  {sourceItem.note && <div className="source-note">{sourceItem.note}</div>}
                 </div>
               ))}
             </div>

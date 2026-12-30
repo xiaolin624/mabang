@@ -34,7 +34,6 @@ test.describe('T1 真实货源目录', () => {
     await expect(mainRow).toContainText('永康市璟航工贸有限公司');
     await expect(mainRow.getByText('真实 1688 快照')).toBeVisible();
     await expect(mainRow.getByText('内部目录主数据')).toBeVisible();
-    await expect(mainRow.getByText('列表展示价 · 未在详情页复核')).toBeVisible();
 
     // 10 条缺失起订量的货源：显示“平台列表未展示”并保留原始文案
     await expect(page.getByText('平台列表未展示').first()).toBeVisible();
@@ -54,18 +53,11 @@ test.describe('T1 真实货源目录', () => {
     await expect(page.getByText('data/raw/1688/chanpin-B1A3CEF1B1AD.html')).toBeVisible();
     await expect(page.getByText('ac55415c694e7bc7dc245649ff110ed3e26a2325b7fa53bf4beab6f23f0aa8d9')).toBeVisible();
     await expect(page.getByText('2026-12-29 18:02:53').first()).toBeVisible();
-    await expect(page.getByText('列表展示价与起订量，未在详情页二次核验').first()).toBeVisible();
 
     // 1366×768 下页面不出现横向溢出
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(overflow).toBeLessThanOrEqual(0);
 
-    // 数据口径说明：五类数据来源可访问
-    await page.getByRole('button', { name: '数据口径说明' }).click();
-    await expect(page.getByText('数据口径：五类数据来源')).toBeVisible();
-    await expect(page.getByText('真实 1688 快照').last()).toBeVisible();
-    await expect(page.getByText('内部模拟数据').first()).toBeVisible();
-    await expect(page.getByText('AI 建议').first()).toBeVisible();
   });
 
   test('角色切换：五个演示操作人逐一可切换，只读标记由服务端角色决定并跨刷新保留', async ({ page }) => {
@@ -123,7 +115,6 @@ test.describe('T1 真实货源目录', () => {
       await expect(card).toContainText(offer.supplier);
       await expect(card).toContainText(offer.moq);
       await expect(card.getByText('真实 1688 快照')).toBeVisible();
-      await expect(card).toContainText('未在详情页复核');
     }
     const mainOfferCard = page.getByRole('article', { name: '货源 962583634459' });
     await expect(mainOfferCard.getByText('主货源', { exact: true })).toBeVisible();
@@ -139,7 +130,6 @@ test.describe('T1 真实货源目录', () => {
     await expect(page.getByText('永康市璟航工贸有限公司').first()).toBeVisible();
     await expect(page.getByText('10 年').first()).toBeVisible();
     await expect(page.getByText('1688 列表展示价').first()).toBeVisible();
-    await expect(page.getByText('1688 列表展示价，未在详情页复核').first()).toBeVisible();
     await expect(page.getByText('2026-12-29 18:02:53').first()).toBeVisible();
     await expect(page.getByText('data/raw/1688/chanpin-B1A3CEF1B1AD.html').first()).toBeVisible();
     await expect(page.getByText('ac55415c694e7bc7dc245649ff110ed3e26a2325b7fa53bf4beab6f23f0aa8d9').first()).toBeVisible();
@@ -160,7 +150,6 @@ test.describe('T1 真实货源目录', () => {
     await expect(page.getByText(/原始文案：已售100\+件/)).toBeVisible();
     await expect(page.getByText('平台年限', { exact: true })).toBeVisible();
     await expect(page.getByText('平台列表未展示').nth(1)).toBeVisible();
-    await expect(page.getByText(/未将缺失起订量推定为数字/)).toBeVisible();
   });
 
   test('筛选与分页：关键词、来源频道、分类与服务端分页', async ({ page }) => {

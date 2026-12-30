@@ -249,7 +249,6 @@ test.describe.serial('T11 未发与破损差异：退款不补发', () => {
     await expect(financeRow).toContainText('未发 5 个：5 × ¥13.80 = ¥69.00');
     await expect(financeRow).toContainText('到货破损 2 个：2 × ¥13.80 = ¥27.60');
     await expect(financeRow).toContainText('采购单未关闭');
-    await expect(financeRow).toContainText('尚未确认退款到账');
     await expect(financeRow).toContainText('待退款到账');
     await expect(financeRow).toContainText('¥1380.00');
     await expect(financeRow).toContainText('¥1283.40');

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Button, Input, Pagination, Select } from 'antd';
-import { FilterOutlined, HistoryOutlined, ReloadOutlined } from '@ant-design/icons';
+import { HistoryOutlined, ReloadOutlined } from '@ant-design/icons';
 import { apiGet, asApiError, type ApiRequestError } from '../api/client';
 import type { TimelinePage as TimelinePageData } from '../api/types';
 import { ErrorBlock, LoadingBlock } from '../components/PageStates';
@@ -127,14 +127,7 @@ export default function TimelinePage() {
   const pageHead = (
     <div className="page-head">
       <div>
-        <div className="page-eyebrow">统一时间线 · 采购 / 仓库 / 财务 / 老板 / 店铺共享同一组审计事件 · 只读</div>
         <h1 className="page-title">统一时间线</h1>
-        <p className="page-subtitle">
-          采购单详情内时间线与全局时间线读取同一张只追加审计事件表：以图找货及候选来源、货源确认、采购单创建、
-          模拟下单、订单拉取与预付款、两批发货、两批实收、验收、上架、店铺恢复、差异创建/处理、供应商待退、
-          退款到账与采购单关闭都在同一组事件中展示。每个事件包含操作人、角色、时间、对象、关键数量、金额依据与来源。
-          可按角色与对象过滤；过滤只缩小显示范围，不会隐藏核心事实。
-        </p>
       </div>
       <div className="page-actions">
         <Button icon={<ReloadOutlined />} onClick={() => setReloadTick((tick) => tick + 1)}>
@@ -155,9 +148,6 @@ export default function TimelinePage() {
             审计事件时间线
             <span className="count-chip">{data?.total ?? '—'} 条</span>
           </h2>
-          <span className="panel-hint">
-            <FilterOutlined /> 角色 / 对象过滤只缩小显示范围；清除筛选可看到全部核心事实
-          </span>
         </div>
         <div className="timeline-filter-bar" role="group" aria-label="时间线过滤条件">
           <label className="timeline-filter-field">
@@ -239,9 +229,6 @@ export default function TimelinePage() {
             时间线事件
             <span className="count-chip">第 {data?.page ?? 1} / {data?.totalPages ?? 0} 页</span>
           </h2>
-          <span className="panel-hint">
-            {data?.notes?.join(' ')}
-          </span>
         </div>
         {error && !data ? (
           <ErrorBlock error={error} onRetry={() => setReloadTick((tick) => tick + 1)} />

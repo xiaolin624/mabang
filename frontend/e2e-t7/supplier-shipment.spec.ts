@@ -53,7 +53,6 @@ test.describe('T7 模拟供应商分批发货', () => {
     const shipmentPanel = page.getByLabel('模拟供应商分批发货');
     await expect(shipmentPanel).toBeVisible();
     await expect(shipmentPanel).toContainText('模拟');
-    await expect(shipmentPanel).toContainText('不代表真实物流');
     await expect(shipmentPanel.getByLabel('模拟发货批次列表')).toContainText('尚未创建模拟发货批次');
     const chain = page.getByLabel('采购单独立数量口径');
     await expect(chain.getByLabel('供应商声明发货量 0', { exact: true })).toBeVisible();

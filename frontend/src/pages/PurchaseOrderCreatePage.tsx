@@ -1,10 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Button, Checkbox, InputNumber, Popover } from 'antd';
+import { Button, Checkbox, InputNumber } from 'antd';
 import {
   ArrowLeftOutlined,
   DeleteOutlined,
-  InfoCircleOutlined,
   LockOutlined,
   PlusOutlined,
   SwapOutlined,
@@ -16,7 +15,6 @@ import type {
   PurchaseOrderCreationResult,
   PurchaseOrderWarehouseOption,
 } from '../api/types';
-import { DataSourceLegend } from '../components/DataSourceLegend';
 import { DataSourceTag } from '../components/DataSourceTag';
 import { ErrorBlock, LoadingBlock } from '../components/PageStates';
 import { ProductImage } from '../components/ProductImage';
@@ -243,13 +241,7 @@ export default function PurchaseOrderCreatePage() {
   const pageHead = (
     <div className="page-head">
       <div>
-        <div className="page-eyebrow">创建采购单 · 已人工确认货源 + T4 补货建议/覆盖 · 仅采购可写</div>
         <h1 className="page-title">创建采购单</h1>
-        <p className="page-subtitle">
-          使用采购已人工确认的真实 1688 货源与 T4 补货建议（或覆盖数量及原因）创建采购单。
-          单价由货源快照冻结、总额由服务端按十进制两位小数计算；每个采购行的仓库分配之和必须等于下单数量。
-          创建采购单不会创建 1688 平台订单、预付款、库存、验收或财务记录。
-        </p>
         <div className="page-crumbs">
           <Link to="/purchase-orders">
             <ArrowLeftOutlined /> 返回采购单列表
@@ -260,17 +252,6 @@ export default function PurchaseOrderCreatePage() {
           </Link>
         </div>
       </div>
-      {options && (
-        <div className="page-actions">
-          <Popover
-            title="数据口径：五类数据来源"
-            trigger="click"
-            content={<DataSourceLegend items={options.dataSourceLegend} />}
-          >
-            <Button icon={<InfoCircleOutlined />}>数据口径说明</Button>
-          </Popover>
-        </div>
-      )}
     </div>
   );
 
@@ -310,10 +291,7 @@ export default function PurchaseOrderCreatePage() {
         <section className="panel" aria-label="暂无可创建货源">
           <div className="empty-state">
             <div className="empty-title">暂无可创建采购单的已确认货源</div>
-            <div className="empty-note">
-              采购需先在“供应商比较”页人工确认真实 1688 货源（系统不会自动选择货源）；
-              若补货生效数量为 0，请先在补货建议页覆盖数量并填写原因。
-            </div>
+            <div className="empty-note">请先在“供应商比较”页确认货源。</div>
             <div className="po-empty-actions">
               <Link className="ant-btn ant-btn-primary po-create-link" to="/sourcing">
                 <SwapOutlined />
@@ -356,14 +334,6 @@ export default function PurchaseOrderCreatePage() {
                 <span className="pill pill-ghost">仅采购可创建</span>
               </div>
             </div>
-            <p className="po-hint-text">
-              所有采购行只能选择同一供应商的已确认货源；一张采购单可包含一个或多个采购行，不同供应商请分别创建采购单。
-              添加多个采购行时，货源下拉只显示同一供应商的其他已确认货源。
-            </p>
-            <p className="po-hint-text">
-              提交只写采购单、采购行、仓库分配与审计事件；不创建 1688 平台订单、预付款、库存、验收或财务记录。
-              当前客户端的单价/总金额/数量链结果不会被服务端接受，客户端也不能修改冻结单价。
-            </p>
           </section>
 
           {lines.map((line, index) => {
@@ -425,9 +395,6 @@ export default function PurchaseOrderCreatePage() {
                         </option>
                       ))}
                     </select>
-                    <span className="mini-note">
-                      来源：采购人工确认（{source.confirmedBy} · {formatDateTime(source.confirmedAt)}）；未确认货源不会被列出或接受。
-                    </span>
                   </label>
                 </div>
 
@@ -467,15 +434,13 @@ export default function PurchaseOrderCreatePage() {
                       <div className="po-meta-item">
                         <span className="po-meta-label">冻结单价（来自货源快照，不可修改）</span>
                         <strong className="mono po-price">¥{source.unitPrice ?? '—'}</strong>
-                        <span className="mini-note">列表展示价，未在详情页复核；客户端不能改写</span>
                       </div>
                       <div className="po-meta-item">
                         <span className="po-meta-label">起订量</span>
                         <strong>{source.moq?.missing ? '平台列表未展示' : (source.moq?.label ?? '—')}</strong>
                         {source.moq?.missing && (
-                          <span className="mini-note">原始文案：{source.moq?.text ?? '—'}；不推定数字、不用价格补齐</span>
+                          <span className="mini-note">原文：{source.moq?.text ?? '—'}</span>
                         )}
-                        {source.moq?.note && <span className="mini-note">{source.moq.note}</span>}
                       </div>
                       <div className="po-meta-item">
                         <span className="po-meta-label">来源快照（创建时冻结）</span>
@@ -504,9 +469,6 @@ export default function PurchaseOrderCreatePage() {
                         >
                           我已确认：平台列表未展示起订量（列表未展示，不视为满足）
                         </Checkbox>
-                        <span className="mini-note">
-                          起订量缺失时必须显式确认“列表未展示起订量”才能继续；不推定数字、不用价格补齐。
-                        </span>
                       </div>
                     )}
 
@@ -531,20 +493,13 @@ export default function PurchaseOrderCreatePage() {
                           }
                           style={{ width: '100%' }}
                         />
-                        {monitored ? (
-                          <span className="mini-note">
-                            数量来自 T4 服务端补货生效数量：{replenishment.effectiveQuantity} 个（
-                            {override
-                              ? `采购覆盖，原建议 ${override.originalSuggestion} → 覆盖 ${override.quantity}`
-                              : `补货建议 ${replenishment.suggestion}`}
-                            ）。如需调整，请先到 <Link to="/replenishment">补货建议页</Link> 覆盖数量并填写原因。
-                          </span>
-                        ) : (
-                          <span className="mini-note">
-                            该内部 SKU 未纳入补货告警，按手工数量创建；数量必须为正整数并满足起订量。
-                          </span>
-                        )}
                       </div>
+                      {monitored && (
+                        <span className="mini-note">
+                          补货建议 {replenishment.suggestion} 个
+                          {override ? ` → 覆盖 ${override.quantity} 个` : ''}
+                        </span>
+                      )}
 
                       {override && (
                         <div className="po-reason" role="note" aria-label={`第 ${index + 1} 行补货覆盖原因`}>
@@ -557,9 +512,6 @@ export default function PurchaseOrderCreatePage() {
                         </div>
                       )}
 
-                      {!monitored && replenishment.note && (
-                        <p className="mini-note po-replenishment-note">{replenishment.note}</p>
-                      )}
                     </div>
 
                     <div className="po-alloc-form" role="group" aria-label={`第 ${index + 1} 行仓库分配`}>
@@ -635,16 +587,6 @@ export default function PurchaseOrderCreatePage() {
             >
               创建采购单
             </Button>
-            <span className="mini-note">
-              提交后由服务端校验已确认货源、起订量、数量、仓库分配合计、供应商一致性与 T4 补货生效数量；
-              任何非法输入都会被拒绝且不落采购单。单价与总金额只由服务端冻结/计算。
-            </span>
-          </div>
-
-          <div className="panel po-scope-note">
-            <p>{options.notes.supplier}</p>
-            <p>{options.notes.replenishment}</p>
-            <p>{options.notes.boundary}</p>
           </div>
         </>
       )}
