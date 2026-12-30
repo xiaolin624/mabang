@@ -4,6 +4,7 @@ import com.mabang.purchase.PurchaseOrderDtos.CloseConditionView;
 import com.mabang.purchase.PurchaseOrderDtos.CloseReadinessView;
 import com.mabang.purchase.PurchaseOrderRepository.LineRow;
 import com.mabang.purchase.PurchaseOrderRepository.OrderRow;
+import com.mabang.purchase.PurchaseOrderRepository.PlatformOrderRow;
 import com.mabang.purchase.PurchaseOrderRepository.ShipmentBatchRow;
 import com.mabang.purchase.SupplierRefundArrivalRepository.RefundArrivalRow;
 import com.mabang.warehouse.WarehouseAcceptanceRepository.AcceptanceQuantityRow;
@@ -56,9 +57,13 @@ class PurchaseOrderFulfillmentTest {
     }
 
     private LineRow line(long lineId, int lineNo, int orderedQuantity) {
+        return line(lineId, lineNo, orderedQuantity, "19.32");
+    }
+
+    private LineRow line(long lineId, int lineNo, int orderedQuantity, String unitPrice) {
         return new LineRow(
                 lineId, "PO-0001", lineNo, "SKU-0001", "主杯", "OFFER-1", "优惠标题", "1688",
-                "SUP-0001", "供应商", new BigDecimal("19.32"), "CNY", orderedQuantity,
+                "SUP-0001", "供应商", new BigDecimal(unitPrice), "CNY", orderedQuantity,
                 new BigDecimal("1000.00"), null, null, null, null, false, false, null, null, null,
                 false, "SNAP-1", "2026-12-01", "raw.json", "sha", "keyword", "https://example.test",
                 "extraction", "REAL_1688", "MANUAL", null, null, null, null, null, T0);
@@ -106,6 +111,16 @@ class PurchaseOrderFulfillmentTest {
                 "ARRIVED", true, "FINANCE_REFUND_ACTION", T0, "op-finance", "周财务", "FINANCE", 3L);
     }
 
+    private PlatformOrderRow platformOrder(String status, int totalQuantity) {
+        boolean paid = "PAID".equals(status);
+        return new PlatformOrderRow(
+                1L, "PLAT-0001", "PLAT-NO-0001", "PO-0001", status, "CNY", totalQuantity,
+                new BigDecimal("1000.00"), true, "INTERNAL_SIMULATION", T0,
+                "op-purchaser", "林采购", "PURCHASER",
+                paid ? T0 : null, paid ? "op-purchaser" : null, paid ? "林采购" : null,
+                paid ? "PURCHASER" : null, paid ? 2L : null);
+    }
+
     private FulfillmentFactSnapshot snapshot(List<LineRow> lines,
                                              List<ShipmentBatchRow> batches,
                                              List<ReceiptQuantityRow> receipts,
@@ -123,6 +138,192 @@ class PurchaseOrderFulfillmentTest {
                 .filter(item -> code.equals(item.code()))
                 .findFirst()
                 .orElseThrow(() -> new AssertionError("缺少关闭条件：" + code));
+    }
+
+    @Test
+    void facts_derives_received_not_accepted_and_pending_listing_with_defensive_max_zero() {
+        OrderRow order = order(20, null);
+        FulfillmentFactSnapshot snapshot = new FulfillmentFactSnapshot(
+                List.of(line(1L, 1, 10), line(2L, 2, 10)),
+                List.of(), null, null, List.of(),
+                List.of(receipt(1L, "SHIP-1", 7), receipt(2L, "SHIP-2", 3)),
+                List.of(acceptance(1L, "SHIP-1", 8, 1), acceptance(2L, "SHIP-2", 4, 0)),
+                List.of(), List.of(),
+                List.of(listing(1L, "SHIP-1", 5), listing(2L, "SHIP-2", 4)),
+                List.of(), List.of());
+
+        FulfillmentFacts facts = fulfillment(snapshot).facts(order);
+
+        // 实收 10 - 合格 12 - 残次 1 = -3 → max(0) = 0。
+        assertThat(facts.receivedQuantity()).isEqualTo(10);
+        assertThat(facts.acceptedQualifiedQuantity()).isEqualTo(12);
+        assertThat(facts.defectiveQuantity()).isEqualTo(1);
+        assertThat(facts.receivedNotAcceptedQuantity()).isZero();
+        // 待上架 = max(0, 合格 12 - 已上架 9) = 3。
+        assertThat(facts.listedSellableQuantity()).isEqualTo(9);
+        assertThat(facts.pendingListingQuantity()).isEqualTo(3);
+
+        FulfillmentFactSnapshot overListed = new FulfillmentFactSnapshot(
+                List.of(line(1L, 1, 10), line(2L, 2, 10)),
+                List.of(), null, null, List.of(),
+                List.of(receipt(1L, "SHIP-1", 7), receipt(2L, "SHIP-2", 3)),
+                List.of(acceptance(1L, "SHIP-1", 8, 1), acceptance(2L, "SHIP-2", 4, 0)),
+                List.of(), List.of(),
+                List.of(listing(1L, "SHIP-1", 8), listing(2L, "SHIP-2", 8)),
+                List.of(), List.of());
+
+        FulfillmentFacts overListedFacts = fulfillment(overListed).facts(order);
+
+        // 已上架 16 超过合格 12 时待上架取 max(0) = 0。
+        assertThat(overListedFacts.listedSellableQuantity()).isEqualTo(16);
+        assertThat(overListedFacts.pendingListingQuantity()).isZero();
+    }
+
+    @Test
+    void facts_exposes_processed_refund_lines_with_stored_or_computed_amount_basis() {
+        OrderRow order = order(10, null);
+        PurchaseOrderFulfillment module = fulfillment(snapshot(
+                List.of(line(1L, 1, 10)),
+                List.of(),
+                List.of(),
+                List.of(),
+                List.of(
+                        discrepancy(1L, 1L, "SHIP-1", WarehouseAcceptanceViews.DISCREPANCY_TYPE_SHORT,
+                                WarehouseAcceptanceViews.DISCREPANCY_STATUS_PENDING, 2, "10.00", null),
+                        // 已保存 refund_amount 优先：2 × 10.00 本应 20.00，保存值 19.99 生效。
+                        discrepancy(1L, 2L, "SHIP-1", WarehouseAcceptanceViews.DISCREPANCY_TYPE_SHORT,
+                                WarehouseAcceptanceViews.DISCREPANCY_STATUS_PROCESSED, 2, "10.00", "19.99"),
+                        // 缺失保存值时按数量 × 冻结单价：3 × 10.00 = 30.00。
+                        discrepancy(1L, 3L, "SHIP-1", WarehouseAcceptanceViews.DISCREPANCY_TYPE_DAMAGED,
+                                WarehouseAcceptanceViews.DISCREPANCY_STATUS_PROCESSED, 3, "10.00", null),
+                        // 缺失保存值时按数量 × 冻结单价并两位 HALF_UP：1 × 0.005 = 0.01。
+                        discrepancy(1L, 4L, "SHIP-1", WarehouseAcceptanceViews.DISCREPANCY_TYPE_SHORT,
+                                WarehouseAcceptanceViews.DISCREPANCY_STATUS_PROCESSED, 1, "0.005", null)),
+                List.of(),
+                List.of()));
+
+        FulfillmentFacts facts = module.facts(order);
+
+        assertThat(facts.refundLines()).hasSize(3);
+        FulfillmentFacts.RefundLine stored = facts.refundLines().get(0);
+        assertThat(stored.discrepancy().discrepancyId()).isEqualTo("DIFF-0002");
+        assertThat(stored.refundAmount()).isEqualByComparingTo("19.99");
+        FulfillmentFacts.RefundLine computedDamaged = facts.refundLines().get(1);
+        assertThat(computedDamaged.discrepancy().discrepancyId()).isEqualTo("DIFF-0003");
+        assertThat(computedDamaged.refundAmount()).isEqualByComparingTo("30.00");
+        FulfillmentFacts.RefundLine computedShort = facts.refundLines().get(2);
+        assertThat(computedShort.discrepancy().discrepancyId()).isEqualTo("DIFF-0004");
+        assertThat(computedShort.refundAmount()).isEqualByComparingTo("0.01");
+        // 待处理差异不形成待退明细。
+        assertThat(facts.refundLines()).noneMatch(line -> line.discrepancy().discrepancyId().equals("DIFF-0001"));
+        assertThat(facts.supplierPendingRefundAmount()).isEqualByComparingTo("50.00");
+        assertThat(facts.supplierPendingRefundQuantity()).isEqualTo(6);
+        // 已处理差异的待退数量按类型拆分：未发 2 + 1 = 3，破损 3。
+        assertThat(facts.processedShortQuantity()).isEqualTo(3);
+        assertThat(facts.processedDamagedQuantity()).isEqualTo(3);
+    }
+
+    @Test
+    void facts_derives_stage_code_by_priority_and_platform_paid_quantity() {
+        OrderRow order = order(10, null);
+
+        // 尚未模拟下单。
+        FulfillmentFacts noPlatform = fulfillment(snapshot(
+                List.of(line(1L, 1, 10)), List.of(), List.of(), List.of(), List.of(), List.of(), List.of())
+        ).facts(order);
+        assertThat(noPlatform.stageCode()).isEqualTo("PENDING_SIMULATED_ORDER");
+        assertThat(noPlatform.platformPaidQuantity()).isZero();
+
+        // 平台订单待拉取（未视为已支付）。
+        FulfillmentFacts pendingPull = fulfillment(new FulfillmentFactSnapshot(
+                List.of(line(1L, 1, 10)), List.of(), platformOrder("PENDING_PULL", 7), null,
+                List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of())
+        ).facts(order);
+        assertThat(pendingPull.stageCode()).isEqualTo("PENDING_ORDER_PULL");
+        assertThat(pendingPull.platformPaidQuantity()).isZero();
+
+        // 已支付但尚未声明发货：待发货；平台已付数量取采购单整单数量。
+        FulfillmentFacts pendingShipment = fulfillment(new FulfillmentFactSnapshot(
+                List.of(line(1L, 1, 10)), List.of(), platformOrder("PAID", 7), null,
+                List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of())
+        ).facts(order);
+        assertThat(pendingShipment.stageCode()).isEqualTo("PENDING_SHIPMENT");
+        assertThat(pendingShipment.platformPaidQuantity()).isEqualTo(10);
+
+        // 已支付且已声明发货：履约中。
+        FulfillmentFacts performance = fulfillment(new FulfillmentFactSnapshot(
+                List.of(line(1L, 1, 10)), List.of(), platformOrder("PAID", 10), null,
+                List.of(batch(1L, "SHIP-1", "WH-SZ", 4)), List.of(), List.of(), List.of(), List.of(),
+                List.of(), List.of(), List.of())
+        ).facts(order);
+        assertThat(performance.stageCode()).isEqualTo("PERFORMANCE_IN_PROGRESS");
+
+        // 待处理差异优先于履约中。
+        FulfillmentFacts pendingDiscrepancy = fulfillment(new FulfillmentFactSnapshot(
+                List.of(line(1L, 1, 10)), List.of(), platformOrder("PAID", 10), null,
+                List.of(batch(1L, "SHIP-1", "WH-SZ", 8)),
+                List.of(receipt(1L, "SHIP-1", 8)), List.of(), List.of(),
+                List.of(discrepancy(1L, 1L, "SHIP-1", WarehouseAcceptanceViews.DISCREPANCY_TYPE_SHORT,
+                        WarehouseAcceptanceViews.DISCREPANCY_STATUS_PENDING, 2, "10.00", null)),
+                List.of(), List.of(), List.of())
+        ).facts(order);
+        assertThat(pendingDiscrepancy.stageCode()).isEqualTo("PENDING_DISCREPANCY");
+
+        // 已处理差异尚有未到账余额优先于履约中。
+        FulfillmentFacts pendingRefund = fulfillment(new FulfillmentFactSnapshot(
+                List.of(line(1L, 1, 10)), List.of(), platformOrder("PAID", 10), null,
+                List.of(batch(1L, "SHIP-1", "WH-SZ", 8)),
+                List.of(receipt(1L, "SHIP-1", 8)), List.of(), List.of(),
+                List.of(discrepancy(1L, 1L, "SHIP-1", WarehouseAcceptanceViews.DISCREPANCY_TYPE_SHORT,
+                        WarehouseAcceptanceViews.DISCREPANCY_STATUS_PROCESSED, 2, "10.00", null)),
+                List.of(), List.of(), List.of())
+        ).facts(order);
+        assertThat(pendingRefund.stageCode()).isEqualTo("PENDING_REFUND_ARRIVAL");
+
+        // 已关闭优先于其他所有阶段。
+        OrderRow closedOrder = order(10, T0.plusHours(2));
+        FulfillmentFacts closed = fulfillment(new FulfillmentFactSnapshot(
+                List.of(line(1L, 1, 10)), List.of(), platformOrder("PAID", 10), null,
+                List.of(), List.of(), List.of(), List.of(),
+                List.of(discrepancy(1L, 1L, "SHIP-1", WarehouseAcceptanceViews.DISCREPANCY_TYPE_SHORT,
+                        WarehouseAcceptanceViews.DISCREPANCY_STATUS_PENDING, 2, "10.00", null)),
+                List.of(), List.of(), List.of())
+        ).facts(closedOrder);
+        assertThat(closed.stageCode()).isEqualTo("CLOSED");
+    }
+
+    @Test
+    void facts_derives_accepted_cost_per_line_from_qualified_quantity_and_frozen_unit_price() {
+        OrderRow order = order(5, null);
+        PurchaseOrderFulfillment module = fulfillment(new FulfillmentFactSnapshot(
+                List.of(
+                        line(1L, 1, 5, "0.005"),
+                        line(2L, 2, 5, "0.005"),
+                        line(3L, 3, 5, "10.005")),
+                List.of(), null, null, List.of(),
+                List.of(receipt(1L, "SHIP-1", 3), receipt(2L, "SHIP-2", 1), receipt(3L, "SHIP-3", 1)),
+                List.of(acceptance(1L, "SHIP-1", 1, 1), acceptance(2L, "SHIP-2", 1, 0),
+                        acceptance(3L, "SHIP-3", 1, 0)),
+                List.of(), List.of(), List.of(), List.of(), List.of()));
+
+        FulfillmentFacts facts = module.facts(order);
+
+        assertThat(facts.acceptedCostLines()).hasSize(3);
+        FulfillmentFacts.AcceptedCostLine first = facts.acceptedCostLines().get(0);
+        assertThat(first.lineId()).isEqualTo(1L);
+        assertThat(first.lineNo()).isEqualTo(1);
+        assertThat(first.skuCode()).isEqualTo("SKU-0001");
+        assertThat(first.skuName()).isEqualTo("主杯");
+        assertThat(first.unitPrice()).isEqualByComparingTo("0.005");
+        assertThat(first.acceptedQualifiedQuantity()).isEqualTo(1);
+        // 0.005 × 1 = 0.005，两位小数 HALF_UP → 0.01；残次 1 个不计入成本。
+        assertThat(first.acceptedCostAmount()).isEqualByComparingTo("0.01");
+        assertThat(facts.acceptedCostLines().get(1).acceptedCostAmount()).isEqualByComparingTo("0.01");
+        // 10.005 × 1 = 10.005，两位小数 HALF_UP → 10.01。
+        assertThat(facts.acceptedCostLines().get(2).acceptedCostAmount()).isEqualByComparingTo("10.01");
+        assertThat(facts.acceptedCostLines().get(2).acceptedQualifiedQuantity()).isEqualTo(1);
+        // 行金额先分别两位 HALF_UP 再求和：0.01 + 0.01 + 10.01 = 10.03（不是 10.015 → 10.02）。
+        assertThat(facts.acceptedCostAmount()).isEqualByComparingTo("10.03");
     }
 
     @Test

@@ -2,6 +2,7 @@ package com.mabang.purchase;
 
 import com.mabang.purchase.PurchaseOrderDtos.CloseReadinessView;
 import com.mabang.purchase.PurchaseOrderRepository.OrderRow;
+import com.mabang.warehouse.WarehouseAcceptanceRepository.DiscrepancyRow;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -23,8 +24,15 @@ public record FulfillmentFacts(
         int acceptedQualifiedQuantity,
         int defectiveQuantity,
         int listedSellableQuantity,
+        int receivedNotAcceptedQuantity,
+        int pendingListingQuantity,
+        BigDecimal acceptedCostAmount,
+        List<AcceptedCostLine> acceptedCostLines,
         int pendingDiscrepancyCount,
         int processedDiscrepancyCount,
+        int processedShortQuantity,
+        int processedDamagedQuantity,
+        List<RefundLine> refundLines,
         BigDecimal supplierPendingRefundAmount,
         int supplierPendingRefundQuantity,
         BigDecimal refundArrivedAmount,
@@ -32,6 +40,8 @@ public record FulfillmentFacts(
         BigDecimal refundOutstandingAmount,
         int refundOutstandingQuantity,
         String refundStatus,
+        String stageCode,
+        int platformPaidQuantity,
         boolean closed,
         CloseReadinessView closeReadiness) {
 
@@ -45,5 +55,22 @@ public record FulfillmentFacts(
             int pendingShortQuantity,
             int receivableRemainingQuantity,
             int unshippedRemainingQuantity) {
+    }
+
+    /** 采购行级已验收成本：只按验收合格量 × 采购行冻结单价计算，行金额两位小数 HALF_UP。 */
+    public record AcceptedCostLine(
+            long lineId,
+            int lineNo,
+            String skuCode,
+            String skuName,
+            BigDecimal unitPrice,
+            int acceptedQualifiedQuantity,
+            BigDecimal acceptedCostAmount) {
+    }
+
+    /** 已处理差异的待退明细金额依据：差异行 + 待退金额（优先保存值，缺失时数量 × 冻结单价）。 */
+    public record RefundLine(
+            DiscrepancyRow discrepancy,
+            BigDecimal refundAmount) {
     }
 }

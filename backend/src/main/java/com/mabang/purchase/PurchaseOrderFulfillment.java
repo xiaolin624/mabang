@@ -41,6 +41,16 @@ public class PurchaseOrderFulfillment {
     public static final String REFUND_STATUS_PENDING_ARRIVAL = "PENDING_ARRIVAL";
     public static final String REFUND_STATUS_ARRIVED = "ARRIVED";
 
+    public static final String STAGE_PENDING_SIMULATED_ORDER = "PENDING_SIMULATED_ORDER";
+    public static final String STAGE_PENDING_ORDER_PULL = "PENDING_ORDER_PULL";
+    public static final String STAGE_PENDING_SHIPMENT = "PENDING_SHIPMENT";
+    public static final String STAGE_PERFORMANCE_IN_PROGRESS = "PERFORMANCE_IN_PROGRESS";
+    public static final String STAGE_PENDING_DISCREPANCY = "PENDING_DISCREPANCY";
+    public static final String STAGE_PENDING_REFUND_ARRIVAL = "PENDING_REFUND_ARRIVAL";
+    public static final String STAGE_CLOSED = "CLOSED";
+
+    private static final String PLATFORM_ORDER_STATUS_PAID = "PAID";
+
     private final FulfillmentFactSource factSource;
 
     public PurchaseOrderFulfillment(FulfillmentFactSource factSource) {
@@ -65,9 +75,11 @@ public class PurchaseOrderFulfillment {
         }
         int acceptedQualifiedTotal = 0;
         int defectiveTotal = 0;
+        Map<Long, Integer> qualifiedByLine = new LinkedHashMap<>();
         for (AcceptanceQuantityRow acceptance : baseFacts.acceptanceQuantities()) {
             acceptedQualifiedTotal += acceptance.acceptedQualifiedQuantity();
             defectiveTotal += acceptance.defectiveQuantity();
+            qualifiedByLine.merge(acceptance.lineId(), acceptance.acceptedQualifiedQuantity(), Integer::sum);
         }
         int acceptedTotal = acceptedQualifiedTotal + defectiveTotal;
         int listedTotal = 0;
@@ -92,6 +104,8 @@ public class PurchaseOrderFulfillment {
         int receivableRemainingTotal = 0;
         int unshippedRemainingTotal = 0;
         List<FulfillmentFacts.LineFulfillment> lineFacts = new ArrayList<>();
+        List<FulfillmentFacts.AcceptedCostLine> acceptedCostLines = new ArrayList<>();
+        BigDecimal acceptedCostTotal = BigDecimal.ZERO;
         for (LineRow line : baseFacts.lines()) {
             int declared = declaredByLine.getOrDefault(line.lineId(), 0);
             int received = receivedByLine.getOrDefault(line.lineId(), 0);
@@ -110,6 +124,18 @@ public class PurchaseOrderFulfillment {
                     pendingShort,
                     receivableRemaining,
                     unshippedRemaining));
+            int qualified = qualifiedByLine.getOrDefault(line.lineId(), 0);
+            BigDecimal lineCost = line.unitPrice().multiply(BigDecimal.valueOf(qualified))
+                    .setScale(2, RoundingMode.HALF_UP);
+            acceptedCostTotal = acceptedCostTotal.add(lineCost);
+            acceptedCostLines.add(new FulfillmentFacts.AcceptedCostLine(
+                    line.lineId(),
+                    line.lineNo(),
+                    line.skuCode(),
+                    line.skuName(),
+                    line.unitPrice(),
+                    qualified,
+                    lineCost));
         }
 
         List<RefundArrivalRow> arrivals = baseFacts.refundArrivals();
@@ -124,6 +150,27 @@ public class PurchaseOrderFulfillment {
         BigDecimal outstanding = refund.outstandingAmount();
         int outstandingQuantity = refund.outstandingQuantity();
         String refundStatus = refundStatus(processedDiscrepancyCount, outstanding, outstandingQuantity);
+        int processedShortQuantity = 0;
+        int processedDamagedQuantity = 0;
+        List<FulfillmentFacts.RefundLine> refundLines = new ArrayList<>();
+        for (DiscrepancyRow row : discrepancies) {
+            if (!WarehouseAcceptanceViews.DISCREPANCY_STATUS_PROCESSED.equals(row.status())) {
+                continue;
+            }
+            refundLines.add(new FulfillmentFacts.RefundLine(row, SupplierRefundLedger.refundAmountFor(row)));
+            if (WarehouseAcceptanceViews.DISCREPANCY_TYPE_SHORT.equals(row.discrepancyType())) {
+                processedShortQuantity += row.quantity();
+            } else if (WarehouseAcceptanceViews.DISCREPANCY_TYPE_DAMAGED.equals(row.discrepancyType())) {
+                processedDamagedQuantity += row.quantity();
+            }
+        }
+        int receivedNotAccepted = Math.max(0, receivedTotal - acceptedQualifiedTotal - defectiveTotal);
+        int pendingListing = Math.max(0, acceptedQualifiedTotal - listedTotal);
+        int platformPaidQuantity = baseFacts.platformOrder() != null
+                && PLATFORM_ORDER_STATUS_PAID.equals(baseFacts.platformOrder().status())
+                ? order.totalQuantity() : 0;
+        String stageCode = stageCode(order, baseFacts.platformOrder(), pendingDiscrepancyCount, outstanding,
+                declaredShippedTotal);
         boolean closed = order.closedAt() != null;
 
         CloseReadinessView closeReadiness = closeReadiness(order, declaredShippedTotal, receivedTotal, cancelledTotal,
@@ -142,8 +189,15 @@ public class PurchaseOrderFulfillment {
                 acceptedQualifiedTotal,
                 defectiveTotal,
                 listedTotal,
+                receivedNotAccepted,
+                pendingListing,
+                acceptedCostTotal,
+                List.copyOf(acceptedCostLines),
                 pendingDiscrepancyCount,
                 processedDiscrepancyCount,
+                processedShortQuantity,
+                processedDamagedQuantity,
+                List.copyOf(refundLines),
                 supplierPendingRefund,
                 supplierPendingRefundQuantity,
                 refundArrivedAmount,
@@ -151,6 +205,8 @@ public class PurchaseOrderFulfillment {
                 outstanding,
                 outstandingQuantity,
                 refundStatus,
+                stageCode,
+                platformPaidQuantity,
                 closed,
                 closeReadiness);
     }
@@ -230,6 +286,27 @@ public class PurchaseOrderFulfillment {
         }
         return outstanding.signum() > 0 || outstandingQuantity > 0
                 ? REFUND_STATUS_PENDING_ARRIVAL : REFUND_STATUS_ARRIVED;
+    }
+
+    private static String stageCode(OrderRow order, PurchaseOrderRepository.PlatformOrderRow platformOrder,
+                                    int pendingDiscrepancyCount, BigDecimal refundOutstandingAmount,
+                                    int declaredShippedQuantity) {
+        if (order.closedAt() != null) {
+            return STAGE_CLOSED;
+        }
+        if (platformOrder == null) {
+            return STAGE_PENDING_SIMULATED_ORDER;
+        }
+        if (!PLATFORM_ORDER_STATUS_PAID.equals(platformOrder.status())) {
+            return STAGE_PENDING_ORDER_PULL;
+        }
+        if (pendingDiscrepancyCount > 0) {
+            return STAGE_PENDING_DISCREPANCY;
+        }
+        if (refundOutstandingAmount.signum() > 0) {
+            return STAGE_PENDING_REFUND_ARRIVAL;
+        }
+        return declaredShippedQuantity > 0 ? STAGE_PERFORMANCE_IN_PROGRESS : STAGE_PENDING_SHIPMENT;
     }
 
     private static String formatMoney(BigDecimal value) {

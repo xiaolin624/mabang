@@ -1675,35 +1675,46 @@ public class PurchaseOrderService {
             if (!WarehouseAcceptanceViews.DISCREPANCY_STATUS_PROCESSED.equals(row.status())) {
                 continue;
             }
-            BigDecimal refund = SupplierRefundLedger.refundAmountFor(row);
-            String typeLabel = WarehouseAcceptanceViews.discrepancyTypeLabel(row.discrepancyType());
-            lines.add(new SupplierRefundLineView(
-                    row.discrepancyId(),
-                    row.discrepancyType(),
-                    typeLabel,
-                    row.lineId(),
-                    row.lineNo(),
-                    row.skuCode(),
-                    row.skuName(),
-                    row.quantity(),
-                    formatMoney(row.unitPrice()),
-                    row.currency(),
-                    formatMoney(refund),
-                    row.quantity() + " × ¥" + formatMoney(row.unitPrice()) + " = ¥" + formatMoney(refund),
-                    row.processingType(),
-                    row.processingType() == null ? null
-                            : WarehouseAcceptanceViews.processingTypeLabel(row.processingType()),
-                    formatTime(row.processedAt()),
-                    row.processedByOperatorId() == null ? null
-                            : operatorView(row.processedByOperatorId(), row.processedByOperatorName(),
-                            row.processedByRoleCode()),
-                    row.sourceAcceptanceId(),
-                    "已处理为「" + WarehouseAcceptanceViews.PROCESSING_TYPE_REFUND_NO_REPLACEMENT_LABEL + "」："
-                            + (WarehouseAcceptanceViews.DISCREPANCY_TYPE_SHORT.equals(row.discrepancyType())
-                                    ? "对应数量已记为已取消未发" : "残次品仍保留在残次品库存桶")
-                            + "；计入供应商待退，由财务确认退款到账后结清（T12）。"));
+            lines.add(supplierRefundLineView(row, SupplierRefundLedger.refundAmountFor(row)));
         }
         return lines;
+    }
+
+    private List<SupplierRefundLineView> financeSupplierRefundLines(List<FulfillmentFacts.RefundLine> refundLines) {
+        List<SupplierRefundLineView> lines = new ArrayList<>();
+        for (FulfillmentFacts.RefundLine refundLine : refundLines) {
+            lines.add(supplierRefundLineView(refundLine.discrepancy(), refundLine.refundAmount()));
+        }
+        return lines;
+    }
+
+    private SupplierRefundLineView supplierRefundLineView(DiscrepancyRow row, BigDecimal refund) {
+        String typeLabel = WarehouseAcceptanceViews.discrepancyTypeLabel(row.discrepancyType());
+        return new SupplierRefundLineView(
+                row.discrepancyId(),
+                row.discrepancyType(),
+                typeLabel,
+                row.lineId(),
+                row.lineNo(),
+                row.skuCode(),
+                row.skuName(),
+                row.quantity(),
+                formatMoney(row.unitPrice()),
+                row.currency(),
+                formatMoney(refund),
+                row.quantity() + " × ¥" + formatMoney(row.unitPrice()) + " = ¥" + formatMoney(refund),
+                row.processingType(),
+                row.processingType() == null ? null
+                        : WarehouseAcceptanceViews.processingTypeLabel(row.processingType()),
+                formatTime(row.processedAt()),
+                row.processedByOperatorId() == null ? null
+                        : operatorView(row.processedByOperatorId(), row.processedByOperatorName(),
+                        row.processedByRoleCode()),
+                row.sourceAcceptanceId(),
+                "已处理为「" + WarehouseAcceptanceViews.PROCESSING_TYPE_REFUND_NO_REPLACEMENT_LABEL + "」："
+                        + (WarehouseAcceptanceViews.DISCREPANCY_TYPE_SHORT.equals(row.discrepancyType())
+                                ? "对应数量已记为已取消未发" : "残次品仍保留在残次品库存桶")
+                        + "；计入供应商待退，由财务确认退款到账后结清（T12）。");
     }
 
     private String supplierPendingRefundNote(List<DiscrepancyRow> rows, BigDecimal total, BigDecimal arrived,
@@ -1720,6 +1731,11 @@ public class PurchaseOrderService {
                 damagedQuantity += row.quantity();
             }
         }
+        return supplierPendingRefundNote(shortQuantity, damagedQuantity, total, arrived, outstanding, closed);
+    }
+
+    private String supplierPendingRefundNote(int shortQuantity, int damagedQuantity, BigDecimal total,
+                                              BigDecimal arrived, BigDecimal outstanding, boolean closed) {
         return "供应商待退只来自已处理为「退款、不补发」的差异：未发 " + shortQuantity + " 个、到货破损 "
                 + damagedQuantity + " 个，合计 " + (shortQuantity + damagedQuantity)
                 + " 个 × 对应采购行冻结单价 = ¥" + formatMoney(total)
@@ -2085,64 +2101,49 @@ public class PurchaseOrderService {
     }
 
     private FinancePurchaseOrderView toFinanceView(OrderRow order) {
-        PlatformOrderRow platformOrder = repository.findPlatformOrder(order.purchaseOrderId()).orElse(null);
-        PrepaymentRow prepayment = repository.findPrepayment(order.purchaseOrderId()).orElse(null);
-        int declaredShipped = repository.declaredQuantityByOrder(order.purchaseOrderId());
-        int receivedQuantity = warehouseReceiptRepository.receivedQuantityByOrder(order.purchaseOrderId());
-        List<LineRow> lines = repository.findLines(order.purchaseOrderId());
-        List<AcceptanceQuantityRow> acceptanceRows = warehouseAcceptanceRepository
-                .findAcceptanceQuantitiesByOrder(order.purchaseOrderId());
-        List<DiscrepancyRow> discrepancyRows = warehouseAcceptanceRepository
-                .findDiscrepancyItemsByOrder(order.purchaseOrderId());
-        int pendingDiscrepancyCount = pendingDiscrepancyCount(discrepancyRows);
-        BigDecimal supplierPendingRefund = processedRefundTotal(discrepancyRows);
-        int supplierPendingRefundQuantity = processedRefundQuantity(discrepancyRows);
-        int processedDiscrepancyCount = processedDiscrepancyCount(discrepancyRows);
-        List<RefundArrivalRow> refundArrivalRows = refundArrivalRepository.findByOrder(order.purchaseOrderId());
-        BigDecimal refundArrivedAmount = refundArrivedAmount(refundArrivalRows);
-        int refundArrivedQuantity = refundArrivedQuantity(refundArrivalRows);
-        BigDecimal refundOutstanding = supplierPendingRefund.subtract(refundArrivedAmount)
-                .max(BigDecimal.ZERO).setScale(2, RoundingMode.HALF_UP);
-        int refundOutstandingQuantity = Math.max(0, supplierPendingRefundQuantity - refundArrivedQuantity);
-        String refundStatus = refundStatus(processedDiscrepancyCount, refundOutstanding, refundOutstandingQuantity);
-        boolean canConfirmRefundArrival = order.closedAt() == null && pendingDiscrepancyCount == 0
+        FulfillmentFacts facts = fulfillment.facts(order);
+        FulfillmentFactSnapshot baseFacts = facts.baseFacts();
+        PlatformOrderRow platformOrder = baseFacts.platformOrder();
+        PrepaymentRow prepayment = baseFacts.prepayment();
+        List<RefundArrivalRow> refundArrivalRows = baseFacts.refundArrivals();
+        int pendingDiscrepancyCount = facts.pendingDiscrepancyCount();
+        int processedDiscrepancyCount = facts.processedDiscrepancyCount();
+        BigDecimal supplierPendingRefund = facts.supplierPendingRefundAmount();
+        int supplierPendingRefundQuantity = facts.supplierPendingRefundQuantity();
+        BigDecimal refundArrivedAmount = facts.refundArrivedAmount();
+        int refundArrivedQuantity = facts.refundArrivedQuantity();
+        BigDecimal refundOutstanding = facts.refundOutstandingAmount();
+        int refundOutstandingQuantity = facts.refundOutstandingQuantity();
+        String refundStatus = facts.refundStatus();
+        boolean canConfirmRefundArrival = !facts.closed() && pendingDiscrepancyCount == 0
                 && processedDiscrepancyCount > 0
                 && (refundOutstanding.signum() > 0 || refundOutstandingQuantity > 0);
         List<String> refundBlockedReasons = refundConfirmationBlockedReasons(order, pendingDiscrepancyCount,
                 processedDiscrepancyCount, refundOutstanding, refundOutstandingQuantity);
-        CloseReadinessView closeReadiness = fulfillment.facts(order).closeReadiness();
-        List<SupplierRefundLineView> supplierRefundLines = supplierRefundLines(discrepancyRows);
-        String supplierPendingRefundNote = supplierPendingRefundNote(discrepancyRows, supplierPendingRefund,
-                refundArrivedAmount, refundOutstanding, order.closedAt() != null);
-        Map<Long, Integer> qualifiedByLine = new LinkedHashMap<>();
-        int acceptedQualified = 0;
-        int defective = 0;
-        for (AcceptanceQuantityRow row : acceptanceRows) {
-            qualifiedByLine.merge(row.lineId(), row.acceptedQualifiedQuantity(), Integer::sum);
-            acceptedQualified += row.acceptedQualifiedQuantity();
-            defective += row.defectiveQuantity();
-        }
+        CloseReadinessView closeReadiness = facts.closeReadiness();
+        List<SupplierRefundLineView> supplierRefundLines = financeSupplierRefundLines(facts.refundLines());
+        String supplierPendingRefundNote = supplierPendingRefundNote(facts.processedShortQuantity(),
+                facts.processedDamagedQuantity(), supplierPendingRefund, refundArrivedAmount, refundOutstanding,
+                facts.closed());
         List<AcceptedCostLineView> acceptedCostLines = new ArrayList<>();
-        BigDecimal acceptedCostTotal = BigDecimal.ZERO;
-        for (LineRow line : lines) {
-            int qualified = qualifiedByLine.getOrDefault(line.lineId(), 0);
-            BigDecimal lineCost = lineCost(line, qualified);
-            acceptedCostTotal = acceptedCostTotal.add(lineCost);
+        for (FulfillmentFacts.AcceptedCostLine costLine : facts.acceptedCostLines()) {
             acceptedCostLines.add(new AcceptedCostLineView(
-                    line.lineId(),
-                    line.lineNo(),
-                    line.skuCode(),
-                    line.skuName(),
-                    formatMoney(line.unitPrice()),
-                    qualified,
-                    formatMoney(lineCost),
-                    qualified + " × ¥" + formatMoney(line.unitPrice()) + " = ¥" + formatMoney(lineCost),
+                    costLine.lineId(),
+                    costLine.lineNo(),
+                    costLine.skuCode(),
+                    costLine.skuName(),
+                    formatMoney(costLine.unitPrice()),
+                    costLine.acceptedQualifiedQuantity(),
+                    formatMoney(costLine.acceptedCostAmount()),
+                    costLine.acceptedQualifiedQuantity() + " × ¥" + formatMoney(costLine.unitPrice())
+                            + " = ¥" + formatMoney(costLine.acceptedCostAmount()),
                     "只按验收合格量确认已验收成本；残次品、未验收与未发数量不计入成本。"));
         }
-        int receivedNotAccepted = Math.max(0, receivedQuantity - acceptedQualified - defective);
-        int listedSellable = warehouseListingRepository.listedQuantityByOrder(order.purchaseOrderId());
-        int pendingListing = Math.max(0, acceptedQualified - listedSellable);
-        boolean orderPaid = platformOrder != null && PLATFORM_ORDER_STATUS_PAID.equals(platformOrder.status());
+        int receivedNotAccepted = facts.receivedNotAcceptedQuantity();
+        int acceptedQualified = facts.acceptedQualifiedQuantity();
+        int defective = facts.defectiveQuantity();
+        int listedSellable = facts.listedSellableQuantity();
+        int pendingListing = facts.pendingListingQuantity();
         Map<String, String> notes = new LinkedHashMap<>();
         notes.put("prepayment", "财务只读视图：预付款在订单拉取时生成且只生成一笔，金额等于平台订单整单金额，平台已付数量等于整单数量；"
                 + "预付款为系统内的模拟平台动作，不代表真实付款，也不代表货物已验收或可卖。");
@@ -2171,11 +2172,11 @@ public class PurchaseOrderService {
                 order.currency(),
                 formatMoney(order.totalAmount()),
                 order.totalQuantity(),
-                stageFor(order, platformOrder, declaredShipped, pendingDiscrepancyCount, refundOutstanding),
+                financeStage(facts),
                 platformOrderView(platformOrder),
                 prepaymentView(prepayment, platformOrder),
-                orderPaid ? order.totalQuantity() : 0,
-                formatMoney(acceptedCostTotal),
+                facts.platformPaidQuantity(),
+                formatMoney(facts.acceptedCostAmount()),
                 "已验收成本 = Σ(验收合格数量 × 采购行冻结单价)；残次品、未验收与未发数量不计入成本，"
                         + "仓库实收本身不形成已验收成本；预付款仍为整单已付，不因验收变化。",
                 receivedNotAccepted,
@@ -2183,9 +2184,9 @@ public class PurchaseOrderService {
                 defective,
                 pendingListing,
                 listedSellable,
-                receivableRemainingQuantity(lines),
-                unshippedRemainingQuantity(lines),
-                warehouseAcceptanceRepository.processedShortQuantityByOrder(order.purchaseOrderId()),
+                facts.receivableRemainingQuantity(),
+                facts.unshippedRemainingQuantity(),
+                facts.cancelledUnshippedQuantity(),
                 acceptedCostLines,
                 formatMoney(supplierPendingRefund),
                 supplierPendingRefundQuantity,
@@ -2201,10 +2202,10 @@ public class PurchaseOrderService {
                 canConfirmRefundArrival,
                 refundBlockedReasons,
                 closeReadiness,
-                order.closedAt() == null ? null
+                !facts.closed() ? null
                         : operatorView(order.closedByOperatorId(), order.closedByOperatorName(),
                         order.closedByRoleCode()),
-                order.closedAt() != null,
+                facts.closed(),
                 formatTime(order.closedAt()),
                 prepayment == null ? PREPAYMENT_STATUS_NOT_RECORDED : prepayment.status(),
                 prepayment == null ? "尚未生成" : prepaymentStatusLabel(prepayment.status()),
@@ -2826,66 +2827,103 @@ public class PurchaseOrderService {
                 "阶段由服务端从事实派生：尚未创建 1688 平台订单，阶段为待模拟下单；不表示已发货、已收货、已验收或可卖。");
     }
 
-    private StageView stageFor(OrderRow order, PlatformOrderRow platformOrder, int declaredShipped,
-                               int pendingDiscrepancyCount, BigDecimal supplierRefundOutstanding) {
-        if (order.closedAt() != null) {
-            return new StageView(
-                    STAGE_CLOSED,
-                    STAGE_CLOSED_LABEL,
-                    DataSourceKinds.SERVER_DERIVED,
-                    DataSourceKinds.label(DataSourceKinds.SERVER_DERIVED),
-                    "阶段由服务端从事实派生：采购单已关闭（终态）；全部关闭条件均满足（所有采购行可收余量为 0、"
-                            + "未发余量全部取消、全部仓库实收完成验收、全部验收合格量完成上架、无待处理差异、"
-                            + "供应商待退全部退款到账）；关闭后所有发货、收货、验收、上架、差异处理和退款写入都拒绝。");
-        }
-        if (platformOrder == null) {
-            return pendingStage();
-        }
-        if (PLATFORM_ORDER_STATUS_PAID.equals(platformOrder.status())) {
-            if (pendingDiscrepancyCount > 0) {
-                return new StageView(
-                        STAGE_PENDING_DISCREPANCY,
-                        STAGE_PENDING_DISCREPANCY_LABEL,
-                        DataSourceKinds.SERVER_DERIVED,
-                        DataSourceKinds.label(DataSourceKinds.SERVER_DERIVED),
-                        "阶段由服务端从事实派生：模拟平台订单视为已支付，当前有 " + pendingDiscrepancyCount
-                                + " 条差异事项待处理；差异须由采购处理为退款、不补发（未发确认后取消对应未发数量，"
-                                + "到货破损确认后保留残次品库存），不补发、不退货、不换货；待处理期间不形成供应商待退。");
-            }
-            if (supplierRefundOutstanding.signum() > 0) {
-                return new StageView(
-                        STAGE_PENDING_REFUND_ARRIVAL,
-                        STAGE_PENDING_REFUND_ARRIVAL_LABEL,
-                        DataSourceKinds.SERVER_DERIVED,
-                        DataSourceKinds.label(DataSourceKinds.SERVER_DERIVED),
-                        "阶段由服务端从事实派生：差异已全部处理为退款、不补发，供应商待退尚有 ¥"
-                                + formatMoney(supplierRefundOutstanding)
-                                + " 未确认退款到账；待财务确认退款到账，且全部关闭条件满足后采购单自动关闭；"
-                                + "当前采购单仍未关闭。");
-            }
-            if (declaredShipped > 0) {
-                return new StageView(
-                        STAGE_PERFORMANCE_IN_PROGRESS,
-                        STAGE_PERFORMANCE_IN_PROGRESS_LABEL,
-                        DataSourceKinds.SERVER_DERIVED,
-                        DataSourceKinds.label(DataSourceKinds.SERVER_DERIVED),
-                        "阶段由服务端从事实派生：订单拉取已完成（模拟平台订单视为已支付），且已有模拟供应商发货声明，阶段为履约中；"
-                                + "在途不等于仓库实收、验收合格或可卖，未发余量仍按事实单独显示。");
-            }
-            return new StageView(
-                    STAGE_PENDING_SHIPMENT,
-                    STAGE_PENDING_SHIPMENT_LABEL,
-                    DataSourceKinds.SERVER_DERIVED,
-                    DataSourceKinds.label(DataSourceKinds.SERVER_DERIVED),
-                    "阶段由服务端从事实派生：订单拉取已完成，模拟平台订单视为已支付，预付款已生成；付款后等待发货。"
-                            + "不表示已发货、已收货、已验收或可卖。");
-        }
+    private StageView closedStage() {
+        return new StageView(
+                STAGE_CLOSED,
+                STAGE_CLOSED_LABEL,
+                DataSourceKinds.SERVER_DERIVED,
+                DataSourceKinds.label(DataSourceKinds.SERVER_DERIVED),
+                "阶段由服务端从事实派生：采购单已关闭（终态）；全部关闭条件均满足（所有采购行可收余量为 0、"
+                        + "未发余量全部取消、全部仓库实收完成验收、全部验收合格量完成上架、无待处理差异、"
+                        + "供应商待退全部退款到账）；关闭后所有发货、收货、验收、上架、差异处理和退款写入都拒绝。");
+    }
+
+    private StageView pendingDiscrepancyStage(int pendingDiscrepancyCount) {
+        return new StageView(
+                STAGE_PENDING_DISCREPANCY,
+                STAGE_PENDING_DISCREPANCY_LABEL,
+                DataSourceKinds.SERVER_DERIVED,
+                DataSourceKinds.label(DataSourceKinds.SERVER_DERIVED),
+                "阶段由服务端从事实派生：模拟平台订单视为已支付，当前有 " + pendingDiscrepancyCount
+                        + " 条差异事项待处理；差异须由采购处理为退款、不补发（未发确认后取消对应未发数量，"
+                        + "到货破损确认后保留残次品库存），不补发、不退货、不换货；待处理期间不形成供应商待退。");
+    }
+
+    private StageView pendingRefundArrivalStage(BigDecimal supplierRefundOutstanding) {
+        return new StageView(
+                STAGE_PENDING_REFUND_ARRIVAL,
+                STAGE_PENDING_REFUND_ARRIVAL_LABEL,
+                DataSourceKinds.SERVER_DERIVED,
+                DataSourceKinds.label(DataSourceKinds.SERVER_DERIVED),
+                "阶段由服务端从事实派生：差异已全部处理为退款、不补发，供应商待退尚有 ¥"
+                        + formatMoney(supplierRefundOutstanding)
+                        + " 未确认退款到账；待财务确认退款到账，且全部关闭条件满足后采购单自动关闭；"
+                        + "当前采购单仍未关闭。");
+    }
+
+    private StageView performanceInProgressStage() {
+        return new StageView(
+                STAGE_PERFORMANCE_IN_PROGRESS,
+                STAGE_PERFORMANCE_IN_PROGRESS_LABEL,
+                DataSourceKinds.SERVER_DERIVED,
+                DataSourceKinds.label(DataSourceKinds.SERVER_DERIVED),
+                "阶段由服务端从事实派生：订单拉取已完成（模拟平台订单视为已支付），且已有模拟供应商发货声明，阶段为履约中；"
+                        + "在途不等于仓库实收、验收合格或可卖，未发余量仍按事实单独显示。");
+    }
+
+    private StageView pendingShipmentStage() {
+        return new StageView(
+                STAGE_PENDING_SHIPMENT,
+                STAGE_PENDING_SHIPMENT_LABEL,
+                DataSourceKinds.SERVER_DERIVED,
+                DataSourceKinds.label(DataSourceKinds.SERVER_DERIVED),
+                "阶段由服务端从事实派生：订单拉取已完成，模拟平台订单视为已支付，预付款已生成；付款后等待发货。"
+                        + "不表示已发货、已收货、已验收或可卖。");
+    }
+
+    private StageView pendingOrderPullStage() {
         return new StageView(
                 STAGE_PENDING_ORDER_PULL,
                 STAGE_PENDING_ORDER_PULL_LABEL,
                 DataSourceKinds.SERVER_DERIVED,
                 DataSourceKinds.label(DataSourceKinds.SERVER_DERIVED),
                 "阶段由服务端从事实派生：已模拟下单并生成待拉取平台订单；尚未视为已支付，未生成预付款，不允许发货或收货。");
+    }
+
+    private StageView financeStage(FulfillmentFacts facts) {
+        return switch (facts.stageCode()) {
+            case STAGE_CLOSED -> closedStage();
+            case STAGE_PENDING_SIMULATED_ORDER -> pendingStage();
+            case STAGE_PENDING_DISCREPANCY -> pendingDiscrepancyStage(facts.pendingDiscrepancyCount());
+            case STAGE_PENDING_REFUND_ARRIVAL -> pendingRefundArrivalStage(facts.refundOutstandingAmount());
+            case STAGE_PERFORMANCE_IN_PROGRESS -> performanceInProgressStage();
+            case STAGE_PENDING_SHIPMENT -> pendingShipmentStage();
+            case STAGE_PENDING_ORDER_PULL -> pendingOrderPullStage();
+            default -> throw new IllegalStateException("未知阶段代码：" + facts.stageCode());
+        };
+    }
+
+    private StageView stageFor(OrderRow order, PlatformOrderRow platformOrder, int declaredShipped,
+                               int pendingDiscrepancyCount, BigDecimal supplierRefundOutstanding) {
+        if (order.closedAt() != null) {
+            return closedStage();
+        }
+        if (platformOrder == null) {
+            return pendingStage();
+        }
+        if (PLATFORM_ORDER_STATUS_PAID.equals(platformOrder.status())) {
+            if (pendingDiscrepancyCount > 0) {
+                return pendingDiscrepancyStage(pendingDiscrepancyCount);
+            }
+            if (supplierRefundOutstanding.signum() > 0) {
+                return pendingRefundArrivalStage(supplierRefundOutstanding);
+            }
+            if (declaredShipped > 0) {
+                return performanceInProgressStage();
+            }
+            return pendingShipmentStage();
+        }
+        return pendingOrderPullStage();
     }
 
     private static String shipmentStageCode(int declaredShipped) {
