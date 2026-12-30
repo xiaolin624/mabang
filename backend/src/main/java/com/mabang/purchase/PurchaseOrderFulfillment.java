@@ -57,9 +57,27 @@ public class PurchaseOrderFulfillment {
     private static final String PLATFORM_ORDER_STATUS_PAID = "PAID";
 
     private final FulfillmentFactSource factSource;
+    private final IncomingNotAcceptedFactSource incomingNotAcceptedFactSource;
 
-    public PurchaseOrderFulfillment(FulfillmentFactSource factSource) {
+    public PurchaseOrderFulfillment(FulfillmentFactSource factSource,
+                                    IncomingNotAcceptedFactSource incomingNotAcceptedFactSource) {
         this.factSource = factSource;
+        this.incomingNotAcceptedFactSource = incomingNotAcceptedFactSource;
+    }
+
+    /**
+     * T22 补货输入的「已采购未验收入库数量」：未关闭采购单中按采购行计算
+     * max(0, 下单数量 − 验收合格量 − 残次品量 − 已取消未发量) 并按 SKU 汇总。
+     * 已取消未发量只含已处理为退款、不补发的 SHORT 差异；待处理 SHORT 不扣除。
+     */
+    public int incomingNotAcceptedQuantity(String skuCode) {
+        int total = 0;
+        for (IncomingNotAcceptedFactSource.IncomingNotAcceptedLineFacts line
+                : incomingNotAcceptedFactSource.linesForSku(skuCode)) {
+            total += Math.max(0, line.orderedQuantity() - line.acceptedQualifiedQuantity()
+                    - line.defectiveQuantity() - line.cancelledUnshippedQuantity());
+        }
+        return total;
     }
 
     /** 按调用方已持有的采购单头读取基础事实并派生当前履约事实与关闭就绪。 */

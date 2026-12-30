@@ -8,7 +8,7 @@ import com.mabang.common.DemoClock;
 import com.mabang.common.TimeSupport;
 import com.mabang.identity.OperatorContext;
 import com.mabang.identity.Role;
-import com.mabang.purchase.PurchaseOrderRepository;
+import com.mabang.purchase.PurchaseOrderFulfillment;
 import com.mabang.replenishment.ReplenishmentDtos.InputsView;
 import com.mabang.replenishment.ReplenishmentDtos.OverrideResult;
 import com.mabang.replenishment.ReplenishmentDtos.OverrideRequest;
@@ -45,17 +45,18 @@ public class ReplenishmentService {
     public static final int MAX_REASON_LENGTH = 300;
 
     private final ReplenishmentRepository repository;
-    private final PurchaseOrderRepository purchaseOrderRepository;
+    private final PurchaseOrderFulfillment purchaseOrderFulfillment;
     private final StoreService storeService;
     private final DemoClock clock;
     private final AuditService auditService;
     private final TransactionTemplate transactionTemplate;
 
-    public ReplenishmentService(ReplenishmentRepository repository, PurchaseOrderRepository purchaseOrderRepository,
+    public ReplenishmentService(ReplenishmentRepository repository,
+                                PurchaseOrderFulfillment purchaseOrderFulfillment,
                                 StoreService storeService, DemoClock clock, AuditService auditService,
                                 PlatformTransactionManager transactionManager) {
         this.repository = repository;
-        this.purchaseOrderRepository = purchaseOrderRepository;
+        this.purchaseOrderFulfillment = purchaseOrderFulfillment;
         this.storeService = storeService;
         this.clock = clock;
         this.auditService = auditService;
@@ -194,7 +195,7 @@ public class ReplenishmentService {
         ProductView product = storeService.productView(skuCode);
         SalesHistoryView sales = storeService.salesHistory(skuCode, policy.salesWindowDays());
         int sellable = storeService.sellableStock(skuCode);
-        int incoming = incomingNotAccepted(skuCode);
+        int incoming = purchaseOrderFulfillment.incomingNotAcceptedQuantity(skuCode);
 
         int window = policy.salesWindowDays();
         long numerator = (long) sales.total() * (policy.leadTimeDays() + policy.coverageDays());
@@ -258,14 +259,6 @@ public class ReplenishmentService {
                 DataSourceKinds.INTERNAL_SIMULATION,
                 DataSourceKinds.label(DataSourceKinds.INTERNAL_SIMULATION),
                 notes);
-    }
-
-    /**
-     * 已采购未验收入库数量：未关闭采购单中尚未验收合格且未被残次或取消扣除的预期入库数量。
-     * 由服务端从采购单/采购行事实计算，不接受客户端提交；T9/T11 接入验收、残次与取消事实后在同一查询中扣除。
-     */
-    private int incomingNotAccepted(String skuCode) {
-        return purchaseOrderRepository.incomingNotAcceptedQuantity(skuCode);
     }
 
     private OverrideView toOverrideView(OverrideRow row) {
