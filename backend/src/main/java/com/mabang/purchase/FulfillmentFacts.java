@@ -1,7 +1,9 @@
 package com.mabang.purchase;
 
 import com.mabang.purchase.PurchaseOrderDtos.CloseReadinessView;
+import com.mabang.purchase.PurchaseOrderRepository.AllocationRow;
 import com.mabang.purchase.PurchaseOrderRepository.OrderRow;
+import com.mabang.purchase.PurchaseOrderRepository.ShipmentBatchRow;
 import com.mabang.warehouse.WarehouseAcceptanceRepository.DiscrepancyRow;
 
 import java.math.BigDecimal;
@@ -16,6 +18,8 @@ public record FulfillmentFacts(
         OrderRow order,
         FulfillmentFactSnapshot baseFacts,
         List<LineFulfillment> lines,
+        List<AllocationFulfillment> allocations,
+        List<BatchFulfillment> batches,
         int declaredShippedQuantity,
         int receivedQuantity,
         int receivableRemainingQuantity,
@@ -26,6 +30,10 @@ public record FulfillmentFacts(
         int listedSellableQuantity,
         int receivedNotAcceptedQuantity,
         int pendingListingQuantity,
+        int pendingShortQuantity,
+        int availableAfterShortReservationQuantity,
+        PendingReceipt pendingReceipt,
+        int shipmentBatchCount,
         BigDecimal acceptedCostAmount,
         List<AcceptedCostLine> acceptedCostLines,
         int pendingDiscrepancyCount,
@@ -66,16 +74,48 @@ public record FulfillmentFacts(
             int settledQuantity) {
     }
 
-    /** 采购行级履约派生：采购行可收余量、未发余量与已取消未发等。 */
+    /** 采购行级履约派生：数量链、在途、待处理 SHORT 预占与可继续发货/可创建未发差异余量等。 */
     public record LineFulfillment(
             long lineId,
             int orderedQuantity,
+            int platformPaidQuantity,
             int declaredShippedQuantity,
             int receivedQuantity,
+            int inTransitQuantity,
             int cancelledUnshippedQuantity,
             int pendingShortQuantity,
+            int availableAfterShortReservationQuantity,
             int receivableRemainingQuantity,
-            int unshippedRemainingQuantity) {
+            int unshippedRemainingQuantity,
+            int receivedNotAcceptedQuantity,
+            int acceptedQualifiedQuantity,
+            int defectiveQuantity,
+            int pendingListingQuantity,
+            int listedSellableQuantity,
+            int batchCount) {
+    }
+
+    /** 仓库分配级派生：该采购行在该仓已声明发货量与该仓仓配余量（分配数量 - 已声明发货）。 */
+    public record AllocationFulfillment(
+            AllocationRow allocation,
+            int declaredShippedQuantity,
+            int remainingQuantity) {
+    }
+
+    /** 发货批次级派生：批次已实收、剩余可收、所属采购行可收余量、验收数量与批次收货状态代码。 */
+    public record BatchFulfillment(
+            ShipmentBatchRow batch,
+            int receivedQuantity,
+            int remainingReceivableQuantity,
+            int lineReceivableRemainingQuantity,
+            int acceptedQualifiedQuantity,
+            int defectiveQuantity,
+            int receivedNotAcceptedQuantity,
+            String receiptStatus) {
+    }
+
+    /** 尚未收完的可收批次汇总：仅计入批次剩余与所属采购行可收余量都大于 0 的批次。 */
+    public record PendingReceipt(int batchCount, int quantity) {
     }
 
     /** 采购行级已验收成本：只按验收合格量 × 采购行冻结单价计算，行金额两位小数 HALF_UP。 */

@@ -2,6 +2,7 @@ package com.mabang.purchase;
 
 import com.mabang.purchase.PurchaseOrderDtos.CloseConditionView;
 import com.mabang.purchase.PurchaseOrderDtos.CloseReadinessView;
+import com.mabang.purchase.PurchaseOrderRepository.AllocationRow;
 import com.mabang.purchase.PurchaseOrderRepository.LineRow;
 import com.mabang.purchase.PurchaseOrderRepository.OrderRow;
 import com.mabang.purchase.PurchaseOrderRepository.ShipmentBatchRow;
@@ -49,6 +50,10 @@ public class PurchaseOrderFulfillment {
     public static final String STAGE_PENDING_REFUND_ARRIVAL = "PENDING_REFUND_ARRIVAL";
     public static final String STAGE_CLOSED = "CLOSED";
 
+    public static final String BATCH_RECEIPT_STATUS_PENDING = "PENDING_RECEIPT";
+    public static final String BATCH_RECEIPT_STATUS_PARTIALLY_RECEIVED = "PARTIALLY_RECEIVED";
+    public static final String BATCH_RECEIPT_STATUS_RECEIVED = "RECEIVED";
+
     private static final String PLATFORM_ORDER_STATUS_PAID = "PAID";
 
     private final FulfillmentFactSource factSource;
@@ -62,33 +67,50 @@ public class PurchaseOrderFulfillment {
         FulfillmentFactSnapshot baseFacts = factSource.load(order);
 
         Map<Long, Integer> declaredByLine = new LinkedHashMap<>();
+        Map<Long, Map<String, Integer>> declaredByLineWarehouse = new LinkedHashMap<>();
+        Map<Long, Integer> batchCountByLine = new LinkedHashMap<>();
         int declaredShippedTotal = 0;
         for (ShipmentBatchRow batch : baseFacts.shipmentBatches()) {
             declaredByLine.merge(batch.lineId(), batch.supplierDeclaredQuantity(), Integer::sum);
+            declaredByLineWarehouse
+                    .computeIfAbsent(batch.lineId(), key -> new LinkedHashMap<>())
+                    .merge(batch.warehouseId(), batch.supplierDeclaredQuantity(), Integer::sum);
+            batchCountByLine.merge(batch.lineId(), 1, Integer::sum);
             declaredShippedTotal += batch.supplierDeclaredQuantity();
         }
         Map<Long, Integer> receivedByLine = new LinkedHashMap<>();
+        Map<String, Integer> receivedByBatch = new LinkedHashMap<>();
         int receivedTotal = 0;
         for (ReceiptQuantityRow receipt : baseFacts.receiptQuantities()) {
             receivedByLine.merge(receipt.lineId(), receipt.receivedQuantity(), Integer::sum);
+            receivedByBatch.merge(receipt.shipmentBatchId(), receipt.receivedQuantity(), Integer::sum);
             receivedTotal += receipt.receivedQuantity();
         }
         int acceptedQualifiedTotal = 0;
         int defectiveTotal = 0;
         Map<Long, Integer> qualifiedByLine = new LinkedHashMap<>();
+        Map<Long, Integer> defectiveByLine = new LinkedHashMap<>();
+        Map<String, Integer> qualifiedByBatch = new LinkedHashMap<>();
+        Map<String, Integer> defectiveByBatch = new LinkedHashMap<>();
         for (AcceptanceQuantityRow acceptance : baseFacts.acceptanceQuantities()) {
             acceptedQualifiedTotal += acceptance.acceptedQualifiedQuantity();
             defectiveTotal += acceptance.defectiveQuantity();
             qualifiedByLine.merge(acceptance.lineId(), acceptance.acceptedQualifiedQuantity(), Integer::sum);
+            defectiveByLine.merge(acceptance.lineId(), acceptance.defectiveQuantity(), Integer::sum);
+            qualifiedByBatch.merge(acceptance.shipmentBatchId(), acceptance.acceptedQualifiedQuantity(), Integer::sum);
+            defectiveByBatch.merge(acceptance.shipmentBatchId(), acceptance.defectiveQuantity(), Integer::sum);
         }
         int acceptedTotal = acceptedQualifiedTotal + defectiveTotal;
         int listedTotal = 0;
+        Map<Long, Integer> listedByLine = new LinkedHashMap<>();
         for (ListingQuantityRow listing : baseFacts.listingQuantities()) {
             listedTotal += listing.listedQuantity();
+            listedByLine.merge(listing.lineId(), listing.listedQuantity(), Integer::sum);
         }
         Map<Long, Integer> cancelledShortByLine = new LinkedHashMap<>();
         Map<Long, Integer> pendingShortByLine = new LinkedHashMap<>();
         int cancelledTotal = 0;
+        int pendingShortTotal = 0;
         for (DiscrepancyRow discrepancy : baseFacts.discrepancies()) {
             if (WarehouseAcceptanceViews.DISCREPANCY_STATUS_PROCESSED.equals(discrepancy.status())
                     && WarehouseAcceptanceViews.DISCREPANCY_TYPE_SHORT.equals(discrepancy.discrepancyType())) {
@@ -98,11 +120,15 @@ public class PurchaseOrderFulfillment {
             if (WarehouseAcceptanceViews.DISCREPANCY_STATUS_PENDING.equals(discrepancy.status())
                     && WarehouseAcceptanceViews.DISCREPANCY_TYPE_SHORT.equals(discrepancy.discrepancyType())) {
                 pendingShortByLine.merge(discrepancy.lineId(), discrepancy.quantity(), Integer::sum);
+                pendingShortTotal += discrepancy.quantity();
             }
         }
 
         int receivableRemainingTotal = 0;
         int unshippedRemainingTotal = 0;
+        int availableAfterShortReservationTotal = 0;
+        boolean orderPaid = baseFacts.platformOrder() != null
+                && PLATFORM_ORDER_STATUS_PAID.equals(baseFacts.platformOrder().status());
         List<FulfillmentFacts.LineFulfillment> lineFacts = new ArrayList<>();
         List<FulfillmentFacts.AcceptedCostLine> acceptedCostLines = new ArrayList<>();
         BigDecimal acceptedCostTotal = BigDecimal.ZERO;
@@ -113,18 +139,34 @@ public class PurchaseOrderFulfillment {
             int pendingShort = pendingShortByLine.getOrDefault(line.lineId(), 0);
             int receivableRemaining = Math.max(0, line.orderedQuantity() - received - cancelled);
             int unshippedRemaining = Math.max(0, line.orderedQuantity() - declared - cancelled);
+            int availableAfterShortReservation = Math.max(0, unshippedRemaining - pendingShort);
+            int inTransit = Math.max(0, declared - received);
+            int defective = defectiveByLine.getOrDefault(line.lineId(), 0);
+            int qualified = qualifiedByLine.getOrDefault(line.lineId(), 0);
+            int receivedNotAccepted = Math.max(0, received - qualified - defective);
+            int listed = listedByLine.getOrDefault(line.lineId(), 0);
+            int pendingListing = Math.max(0, qualified - listed);
             receivableRemainingTotal += receivableRemaining;
             unshippedRemainingTotal += unshippedRemaining;
+            availableAfterShortReservationTotal += availableAfterShortReservation;
             lineFacts.add(new FulfillmentFacts.LineFulfillment(
                     line.lineId(),
                     line.orderedQuantity(),
+                    orderPaid ? line.orderedQuantity() : 0,
                     declared,
                     received,
+                    inTransit,
                     cancelled,
                     pendingShort,
+                    availableAfterShortReservation,
                     receivableRemaining,
-                    unshippedRemaining));
-            int qualified = qualifiedByLine.getOrDefault(line.lineId(), 0);
+                    unshippedRemaining,
+                    receivedNotAccepted,
+                    qualified,
+                    defective,
+                    pendingListing,
+                    listed,
+                    batchCountByLine.getOrDefault(line.lineId(), 0)));
             BigDecimal lineCost = line.unitPrice().multiply(BigDecimal.valueOf(qualified))
                     .setScale(2, RoundingMode.HALF_UP);
             acceptedCostTotal = acceptedCostTotal.add(lineCost);
@@ -136,6 +178,68 @@ public class PurchaseOrderFulfillment {
                     line.unitPrice(),
                     qualified,
                     lineCost));
+        }
+
+        List<FulfillmentFacts.AllocationFulfillment> allocationFacts = new ArrayList<>();
+        for (AllocationRow allocation : baseFacts.allocations()) {
+            int declared = declaredByLineWarehouse
+                    .getOrDefault(allocation.lineId(), Map.of())
+                    .getOrDefault(allocation.warehouseId(), 0);
+            allocationFacts.add(new FulfillmentFacts.AllocationFulfillment(
+                    allocation, declared, Math.max(0, allocation.quantity() - declared)));
+        }
+        Map<Long, LineRow> lineById = new LinkedHashMap<>();
+        for (LineRow line : baseFacts.lines()) {
+            lineById.put(line.lineId(), line);
+        }
+        List<FulfillmentFacts.BatchFulfillment> batchFacts = new ArrayList<>();
+        for (ShipmentBatchRow batch : baseFacts.shipmentBatches()) {
+            int received = receivedByBatch.getOrDefault(batch.shipmentBatchId(), 0);
+            int remainingReceivable = Math.max(0, batch.supplierDeclaredQuantity() - received);
+            LineRow line = lineById.get(batch.lineId());
+            int lineOrdered = line == null ? 0 : line.orderedQuantity();
+            int lineReceived = receivedByLine.getOrDefault(batch.lineId(), 0);
+            int cancelled = cancelledShortByLine.getOrDefault(batch.lineId(), 0);
+            int lineReceivableRemaining = Math.max(0, lineOrdered - lineReceived - cancelled);
+            int qualified = qualifiedByBatch.getOrDefault(batch.shipmentBatchId(), 0);
+            int defective = defectiveByBatch.getOrDefault(batch.shipmentBatchId(), 0);
+            int receivedNotAccepted = Math.max(0, received - qualified - defective);
+            String receiptStatus = received <= 0
+                    ? BATCH_RECEIPT_STATUS_PENDING
+                    : received < batch.supplierDeclaredQuantity()
+                    ? BATCH_RECEIPT_STATUS_PARTIALLY_RECEIVED : BATCH_RECEIPT_STATUS_RECEIVED;
+            batchFacts.add(new FulfillmentFacts.BatchFulfillment(
+                    batch, received, remainingReceivable, lineReceivableRemaining,
+                    qualified, defective, receivedNotAccepted, receiptStatus));
+        }
+        Map<Long, Integer> batchRemainingByLine = new LinkedHashMap<>();
+        int pendingReceiptBatchCount = 0;
+        for (ShipmentBatchRow batch : baseFacts.shipmentBatches()) {
+            int batchRemaining = Math.max(0, batch.supplierDeclaredQuantity()
+                    - receivedByBatch.getOrDefault(batch.shipmentBatchId(), 0));
+            if (batchRemaining <= 0) {
+                continue;
+            }
+            LineRow line = lineById.get(batch.lineId());
+            if (line == null) {
+                continue;
+            }
+            int lineRemaining = Math.max(0, line.orderedQuantity()
+                    - receivedByLine.getOrDefault(batch.lineId(), 0)
+                    - cancelledShortByLine.getOrDefault(batch.lineId(), 0));
+            if (lineRemaining <= 0) {
+                continue;
+            }
+            pendingReceiptBatchCount += 1;
+            batchRemainingByLine.merge(batch.lineId(), batchRemaining, Integer::sum);
+        }
+        int pendingReceiptQuantity = 0;
+        for (Map.Entry<Long, Integer> entry : batchRemainingByLine.entrySet()) {
+            LineRow line = lineById.get(entry.getKey());
+            int lineRemaining = Math.max(0, line.orderedQuantity()
+                    - receivedByLine.getOrDefault(entry.getKey(), 0)
+                    - cancelledShortByLine.getOrDefault(entry.getKey(), 0));
+            pendingReceiptQuantity += Math.min(lineRemaining, entry.getValue());
         }
 
         List<RefundArrivalRow> arrivals = baseFacts.refundArrivals();
@@ -198,6 +302,8 @@ public class PurchaseOrderFulfillment {
                 order,
                 baseFacts,
                 List.copyOf(lineFacts),
+                List.copyOf(allocationFacts),
+                List.copyOf(batchFacts),
                 declaredShippedTotal,
                 receivedTotal,
                 receivableRemainingTotal,
@@ -208,6 +314,10 @@ public class PurchaseOrderFulfillment {
                 listedTotal,
                 receivedNotAccepted,
                 pendingListing,
+                pendingShortTotal,
+                availableAfterShortReservationTotal,
+                new FulfillmentFacts.PendingReceipt(pendingReceiptBatchCount, pendingReceiptQuantity),
+                baseFacts.shipmentBatches().size(),
                 acceptedCostTotal,
                 List.copyOf(acceptedCostLines),
                 pendingDiscrepancyCount,
