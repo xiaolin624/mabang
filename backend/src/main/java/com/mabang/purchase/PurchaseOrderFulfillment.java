@@ -1,0 +1,238 @@
+package com.mabang.purchase;
+
+import com.mabang.purchase.PurchaseOrderDtos.CloseConditionView;
+import com.mabang.purchase.PurchaseOrderDtos.CloseReadinessView;
+import com.mabang.purchase.PurchaseOrderRepository.LineRow;
+import com.mabang.purchase.PurchaseOrderRepository.OrderRow;
+import com.mabang.purchase.PurchaseOrderRepository.ShipmentBatchRow;
+import com.mabang.purchase.SupplierRefundArrivalRepository.RefundArrivalRow;
+import com.mabang.warehouse.WarehouseAcceptanceRepository.AcceptanceQuantityRow;
+import com.mabang.warehouse.WarehouseAcceptanceRepository.DiscrepancyRow;
+import com.mabang.warehouse.WarehouseAcceptanceViews;
+import com.mabang.warehouse.WarehouseListingRepository.ListingQuantityRow;
+import com.mabang.warehouse.WarehouseReceiptRepository.ReceiptQuantityRow;
+import org.springframework.stereotype.Service;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * T16 采购单履约事实的唯一拥有者（只读、无副作用）：一次读取一张采购单的基础事实并在内存派生
+ * 关闭评估所需的数量、金额、退款状态与关闭就绪。所有 max(0)、只有已处理为「退款、不补发」的
+ * SHORT 差异计入已取消未发、金额舍入、退款状态与关闭条件规则都藏在实现内部。
+ * <p>
+ * 供应商待退与退款到账汇总继续组合 {@link SupplierRefundLedger}，不复制其金额与到账规则。
+ */
+@Service
+public class PurchaseOrderFulfillment {
+
+    public static final String CONDITION_RECEIVABLE_ZERO = "RECEIVABLE_REMAINING_ZERO";
+    public static final String CONDITION_UNSHIPPED_CANCELLED = "UNSHIPPED_ALL_CANCELLED";
+    public static final String CONDITION_RECEIVED_ACCEPTED = "RECEIVED_ALL_ACCEPTED";
+    public static final String CONDITION_QUALIFIED_LISTED = "QUALIFIED_ALL_LISTED";
+    public static final String CONDITION_NO_PENDING_DISCREPANCY = "PENDING_DISCREPANCIES_NONE";
+    public static final String CONDITION_REFUND_ARRIVED = "SUPPLIER_REFUND_ALL_ARRIVED";
+
+    public static final String REFUND_STATUS_NONE = "NONE";
+    public static final String REFUND_STATUS_PENDING_ARRIVAL = "PENDING_ARRIVAL";
+    public static final String REFUND_STATUS_ARRIVED = "ARRIVED";
+
+    private final FulfillmentFactSource factSource;
+
+    public PurchaseOrderFulfillment(FulfillmentFactSource factSource) {
+        this.factSource = factSource;
+    }
+
+    /** 按调用方已持有的采购单头读取基础事实并派生当前履约事实与关闭就绪。 */
+    public FulfillmentFacts facts(OrderRow order) {
+        FulfillmentFactSnapshot baseFacts = factSource.load(order);
+
+        Map<Long, Integer> declaredByLine = new LinkedHashMap<>();
+        int declaredShippedTotal = 0;
+        for (ShipmentBatchRow batch : baseFacts.shipmentBatches()) {
+            declaredByLine.merge(batch.lineId(), batch.supplierDeclaredQuantity(), Integer::sum);
+            declaredShippedTotal += batch.supplierDeclaredQuantity();
+        }
+        Map<Long, Integer> receivedByLine = new LinkedHashMap<>();
+        int receivedTotal = 0;
+        for (ReceiptQuantityRow receipt : baseFacts.receiptQuantities()) {
+            receivedByLine.merge(receipt.lineId(), receipt.receivedQuantity(), Integer::sum);
+            receivedTotal += receipt.receivedQuantity();
+        }
+        int acceptedQualifiedTotal = 0;
+        int defectiveTotal = 0;
+        for (AcceptanceQuantityRow acceptance : baseFacts.acceptanceQuantities()) {
+            acceptedQualifiedTotal += acceptance.acceptedQualifiedQuantity();
+            defectiveTotal += acceptance.defectiveQuantity();
+        }
+        int acceptedTotal = acceptedQualifiedTotal + defectiveTotal;
+        int listedTotal = 0;
+        for (ListingQuantityRow listing : baseFacts.listingQuantities()) {
+            listedTotal += listing.listedQuantity();
+        }
+        Map<Long, Integer> cancelledShortByLine = new LinkedHashMap<>();
+        Map<Long, Integer> pendingShortByLine = new LinkedHashMap<>();
+        int cancelledTotal = 0;
+        for (DiscrepancyRow discrepancy : baseFacts.discrepancies()) {
+            if (WarehouseAcceptanceViews.DISCREPANCY_STATUS_PROCESSED.equals(discrepancy.status())
+                    && WarehouseAcceptanceViews.DISCREPANCY_TYPE_SHORT.equals(discrepancy.discrepancyType())) {
+                cancelledShortByLine.merge(discrepancy.lineId(), discrepancy.quantity(), Integer::sum);
+                cancelledTotal += discrepancy.quantity();
+            }
+            if (WarehouseAcceptanceViews.DISCREPANCY_STATUS_PENDING.equals(discrepancy.status())
+                    && WarehouseAcceptanceViews.DISCREPANCY_TYPE_SHORT.equals(discrepancy.discrepancyType())) {
+                pendingShortByLine.merge(discrepancy.lineId(), discrepancy.quantity(), Integer::sum);
+            }
+        }
+
+        int receivableRemainingTotal = 0;
+        int unshippedRemainingTotal = 0;
+        List<FulfillmentFacts.LineFulfillment> lineFacts = new ArrayList<>();
+        for (LineRow line : baseFacts.lines()) {
+            int declared = declaredByLine.getOrDefault(line.lineId(), 0);
+            int received = receivedByLine.getOrDefault(line.lineId(), 0);
+            int cancelled = cancelledShortByLine.getOrDefault(line.lineId(), 0);
+            int pendingShort = pendingShortByLine.getOrDefault(line.lineId(), 0);
+            int receivableRemaining = Math.max(0, line.orderedQuantity() - received - cancelled);
+            int unshippedRemaining = Math.max(0, line.orderedQuantity() - declared - cancelled);
+            receivableRemainingTotal += receivableRemaining;
+            unshippedRemainingTotal += unshippedRemaining;
+            lineFacts.add(new FulfillmentFacts.LineFulfillment(
+                    line.lineId(),
+                    line.orderedQuantity(),
+                    declared,
+                    received,
+                    cancelled,
+                    pendingShort,
+                    receivableRemaining,
+                    unshippedRemaining));
+        }
+
+        List<RefundArrivalRow> arrivals = baseFacts.refundArrivals();
+        List<DiscrepancyRow> discrepancies = baseFacts.discrepancies();
+        SupplierRefundLedger.RefundSummary refund = SupplierRefundLedger.summarize(discrepancies, arrivals);
+        int pendingDiscrepancyCount = refund.pendingDiscrepancyCount();
+        int processedDiscrepancyCount = refund.processedDiscrepancyCount();
+        BigDecimal supplierPendingRefund = refund.pendingAmount();
+        int supplierPendingRefundQuantity = refund.pendingQuantity();
+        BigDecimal refundArrivedAmount = refund.arrivedAmount();
+        int refundArrivedQuantity = refund.arrivedQuantity();
+        BigDecimal outstanding = refund.outstandingAmount();
+        int outstandingQuantity = refund.outstandingQuantity();
+        String refundStatus = refundStatus(processedDiscrepancyCount, outstanding, outstandingQuantity);
+        boolean closed = order.closedAt() != null;
+
+        CloseReadinessView closeReadiness = closeReadiness(order, declaredShippedTotal, receivedTotal, cancelledTotal,
+                receivableRemainingTotal, unshippedRemainingTotal, acceptedTotal, acceptedQualifiedTotal,
+                defectiveTotal, listedTotal, refund, !arrivals.isEmpty(), closed);
+
+        return new FulfillmentFacts(
+                order,
+                baseFacts,
+                List.copyOf(lineFacts),
+                declaredShippedTotal,
+                receivedTotal,
+                receivableRemainingTotal,
+                unshippedRemainingTotal,
+                cancelledTotal,
+                acceptedQualifiedTotal,
+                defectiveTotal,
+                listedTotal,
+                pendingDiscrepancyCount,
+                processedDiscrepancyCount,
+                supplierPendingRefund,
+                supplierPendingRefundQuantity,
+                refundArrivedAmount,
+                refundArrivedQuantity,
+                outstanding,
+                outstandingQuantity,
+                refundStatus,
+                closed,
+                closeReadiness);
+    }
+
+    private CloseReadinessView closeReadiness(OrderRow order, int declaredShippedTotal, int receivedTotal,
+                                              int cancelledTotal, int receivableRemainingTotal,
+                                              int unshippedRemainingTotal, int acceptedTotal,
+                                              int acceptedQualified, int defective, int listed,
+                                              SupplierRefundLedger.RefundSummary refund, boolean hasRefundArrivals,
+                                              boolean closed) {
+        int pendingDiscrepancyCount = refund.pendingDiscrepancyCount();
+        int processedDiscrepancyCount = refund.processedDiscrepancyCount();
+        BigDecimal supplierPendingRefund = refund.pendingAmount();
+        int supplierPendingRefundQuantity = refund.pendingQuantity();
+        BigDecimal refundArrivedAmount = refund.arrivedAmount();
+        int refundArrivedQuantity = refund.arrivedQuantity();
+        BigDecimal outstanding = refund.outstandingAmount();
+        int outstandingQuantity = refund.outstandingQuantity();
+        List<CloseConditionView> conditions = new ArrayList<>();
+        conditions.add(new CloseConditionView(
+                CONDITION_RECEIVABLE_ZERO,
+                "所有采购行可收余量为 0",
+                receivableRemainingTotal == 0,
+                "采购行可收余量合计 = Σ max(0, 下单数量 − 累计实收 − 已取消未发) = " + receivableRemainingTotal
+                        + " 个（下单 " + order.totalQuantity() + "、实收 " + receivedTotal + "、已取消未发 "
+                        + cancelledTotal + "）；要求所有采购行为 0。"));
+        conditions.add(new CloseConditionView(
+                CONDITION_UNSHIPPED_CANCELLED,
+                "未发余量全部取消",
+                unshippedRemainingTotal == 0,
+                "未发余量合计 = Σ max(0, 下单数量 − 已声明发货 − 已取消未发) = " + unshippedRemainingTotal
+                        + " 个（下单 " + order.totalQuantity() + "、已声明发货 " + declaredShippedTotal
+                        + "、已取消未发 " + cancelledTotal + "）；要求所有采购行未发余量为 0（全部发货或已取消）。"));
+        conditions.add(new CloseConditionView(
+                CONDITION_RECEIVED_ACCEPTED,
+                "全部仓库实收量完成验收",
+                receivedTotal == acceptedTotal,
+                "仓库实收 " + receivedTotal + " 个，已验收 " + acceptedTotal + " 个（验收合格 " + acceptedQualified
+                        + " + 残次 " + defective + "），待验收 " + Math.max(0, receivedTotal - acceptedTotal)
+                        + " 个；要求两者相等。"));
+        conditions.add(new CloseConditionView(
+                CONDITION_QUALIFIED_LISTED,
+                "全部验收合格量完成上架",
+                acceptedQualified == listed,
+                "验收合格 " + acceptedQualified + " 个，已上架可卖 " + listed + " 个，待上架 "
+                        + Math.max(0, acceptedQualified - listed) + " 个；要求两者相等。"));
+        conditions.add(new CloseConditionView(
+                CONDITION_NO_PENDING_DISCREPANCY,
+                "没有待处理差异",
+                pendingDiscrepancyCount == 0,
+                "待处理（PENDING）差异 " + pendingDiscrepancyCount + " 条；要求全部由采购处理为退款、不补发。"));
+        boolean refundSettled = refundArrivedAmount.compareTo(supplierPendingRefund) >= 0
+                && refundArrivedQuantity >= supplierPendingRefundQuantity
+                && (processedDiscrepancyCount == 0 || hasRefundArrivals);
+        conditions.add(new CloseConditionView(
+                CONDITION_REFUND_ARRIVED,
+                "供应商待退全部退款到账",
+                refundSettled,
+                "供应商待退 ¥" + formatMoney(supplierPendingRefund) + "（" + supplierPendingRefundQuantity
+                        + " 个），已退款到账 ¥" + formatMoney(refundArrivedAmount) + "（" + refundArrivedQuantity
+                        + " 个），待退余额 ¥" + formatMoney(outstanding) + "（" + outstandingQuantity
+                        + " 个）；要求本单待退全部到账"
+                        + (processedDiscrepancyCount == 0 ? "（本单无待退，视为满足）" : "") + "。"));
+        boolean allSatisfied = conditions.stream().allMatch(CloseConditionView::satisfied);
+        List<String> blockingReasons = new ArrayList<>();
+        for (CloseConditionView condition : conditions) {
+            if (!condition.satisfied()) {
+                blockingReasons.add(condition.label() + "（未满足）：" + condition.detail());
+            }
+        }
+        return new CloseReadinessView(closed, allSatisfied, conditions, blockingReasons);
+    }
+
+    private static String refundStatus(int processedCount, BigDecimal outstanding, int outstandingQuantity) {
+        if (processedCount == 0) {
+            return REFUND_STATUS_NONE;
+        }
+        return outstanding.signum() > 0 || outstandingQuantity > 0
+                ? REFUND_STATUS_PENDING_ARRIVAL : REFUND_STATUS_ARRIVED;
+    }
+
+    private static String formatMoney(BigDecimal value) {
+        return value.setScale(2, RoundingMode.HALF_UP).toPlainString();
+    }
+}
