@@ -2172,7 +2172,7 @@ public class PurchaseOrderService {
                 order.currency(),
                 formatMoney(order.totalAmount()),
                 order.totalQuantity(),
-                financeStage(facts),
+                stageView(facts),
                 platformOrderView(platformOrder),
                 prepaymentView(prepayment, platformOrder),
                 facts.platformPaidQuantity(),
@@ -2496,38 +2496,22 @@ public class PurchaseOrderService {
     }
 
     private PurchaseOrderListItemView toListItem(OrderRow order) {
-        List<String> skuCodes = repository.findLines(order.purchaseOrderId()).stream()
+        FulfillmentFacts facts = fulfillment.facts(order);
+        FulfillmentFactSnapshot baseFacts = facts.baseFacts();
+        PlatformOrderRow platformOrder = baseFacts.platformOrder();
+        PrepaymentRow prepayment = baseFacts.prepayment();
+        List<String> skuCodes = baseFacts.lines().stream()
                 .map(LineRow::skuCode).toList();
-        PlatformOrderRow platformOrder = repository.findPlatformOrder(order.purchaseOrderId()).orElse(null);
-        PrepaymentRow prepayment = repository.findPrepayment(order.purchaseOrderId()).orElse(null);
-        int declaredShipped = repository.declaredQuantityByOrder(order.purchaseOrderId());
-        int receivedQuantity = warehouseReceiptRepository.receivedQuantityByOrder(order.purchaseOrderId());
-        int acceptedQualifiedQuantity = warehouseAcceptanceRepository
-                .acceptedQualifiedByOrder(order.purchaseOrderId());
-        int defectiveQuantity = warehouseAcceptanceRepository.defectiveByOrder(order.purchaseOrderId());
-        int listedSellableQuantity = warehouseListingRepository.listedQuantityByOrder(order.purchaseOrderId());
-        List<DiscrepancyRow> discrepancyRows = warehouseAcceptanceRepository
-                .findDiscrepancyItemsByOrder(order.purchaseOrderId());
-        int pendingDiscrepancyCount = pendingDiscrepancyCount(discrepancyRows);
-        BigDecimal supplierPendingRefund = processedRefundTotal(discrepancyRows);
-        List<RefundArrivalRow> refundArrivalRows = refundArrivalRepository.findByOrder(order.purchaseOrderId());
-        BigDecimal refundOutstanding = supplierPendingRefund.subtract(refundArrivedAmount(refundArrivalRows))
-                .max(BigDecimal.ZERO).setScale(2, RoundingMode.HALF_UP);
-        int refundArrivedQuantity = refundArrivedQuantity(refundArrivalRows);
-        int cancelledUnshipped = warehouseAcceptanceRepository
-                .processedShortQuantityByOrder(order.purchaseOrderId());
         return new PurchaseOrderListItemView(
                 order.purchaseOrderId(),
                 order.supplierId(),
                 order.supplierName(),
-                stageFor(order, platformOrder, declaredShipped, pendingDiscrepancyCount, refundOutstanding),
+                stageView(facts),
                 order.currency(),
                 formatMoney(order.totalAmount()),
                 order.totalQuantity(),
                 order.lineCount(),
-                quantityChain(order.totalQuantity(), platformOrder, declaredShipped, receivedQuantity,
-                        acceptedQualifiedQuantity, defectiveQuantity, cancelledUnshipped, listedSellableQuantity,
-                        refundArrivedQuantity),
+                quantityChainView(facts),
                 platformOrderView(platformOrder),
                 prepaymentView(prepayment, platformOrder),
                 skuCodes,
@@ -2890,7 +2874,7 @@ public class PurchaseOrderService {
                 "阶段由服务端从事实派生：已模拟下单并生成待拉取平台订单；尚未视为已支付，未生成预付款，不允许发货或收货。");
     }
 
-    private StageView financeStage(FulfillmentFacts facts) {
+    private StageView stageView(FulfillmentFacts facts) {
         return switch (facts.stageCode()) {
             case STAGE_CLOSED -> closedStage();
             case STAGE_PENDING_SIMULATED_ORDER -> pendingStage();
@@ -3111,6 +3095,49 @@ public class PurchaseOrderService {
         return new PendingReceipt(batchCount, quantity);
     }
 
+    /** 列表数量链视图：只映射拥有者已派生的订单级数量链，不自行计算任何数量。 */
+    private QuantityChainView quantityChainView(FulfillmentFacts facts) {
+        FulfillmentFacts.OrderQuantityChain chain = facts.quantityChain();
+        PlatformOrderRow platformOrder = facts.baseFacts().platformOrder();
+        boolean orderPaid = platformOrder != null
+                && PLATFORM_ORDER_STATUS_PAID.equals(platformOrder.status());
+        String platformNote = platformPaidNote(platformOrder, orderPaid);
+        return new QuantityChainView(
+                chain.orderedQuantity(),
+                chain.platformPaidQuantity(),
+                chain.declaredShippedQuantity(),
+                chain.inTransitQuantity(),
+                chain.unshippedQuantity(),
+                chain.receivedQuantity(),
+                chain.receivedNotAcceptedQuantity(),
+                chain.acceptedQualifiedQuantity(),
+                chain.pendingListingQuantity(),
+                chain.listedSellableQuantity(),
+                chain.defectiveQuantity(),
+                chain.cancelledUnshippedQuantity(),
+                chain.settledQuantity(),
+                DataSourceKinds.SERVER_DERIVED,
+                DataSourceKinds.label(DataSourceKinds.SERVER_DERIVED),
+                "独立数量口径由服务端按事实派生：下单量 " + chain.orderedQuantity() + "，平台已付量 "
+                        + chain.platformPaidQuantity()
+                        + "（" + platformNote + "），供应商声明发货量 " + chain.declaredShippedQuantity()
+                        + "，在途 " + chain.inTransitQuantity()
+                        + "（供应商声明发货量 - 仓库实收量 " + chain.receivedQuantity() + "），未发余量 "
+                        + chain.unshippedQuantity()
+                        + "（下单数量 - 已声明发货量 - 已取消未发 " + chain.cancelledUnshippedQuantity()
+                        + "）；仓库实收量 " + chain.receivedQuantity() + "，未验收 "
+                        + chain.receivedNotAcceptedQuantity()
+                        + "（实收 - 验收合格 - 残次），验收合格 " + chain.acceptedQualifiedQuantity() + "、待上架 "
+                        + chain.pendingListingQuantity() + "、残次 " + chain.defectiveQuantity() + "、上架可卖 "
+                        + chain.listedSellableQuantity() + "、已结算 " + chain.settledQuantity()
+                        + "（已确认退款到账的差异数量，T12）。验收合格进入待上架库存桶，残次进入残次品库存桶"
+                        + "并自动生成待处理破损差异；上架只由仓库在当前仓库上下文把验收合格待上架转为同仓可卖库存，"
+                        + "待上架 = 验收合格 - 已上架可卖；已取消未发只来自已处理为退款、不补发的 SHORT 差异；"
+                        + "已验收成本另由验收合格量 × "
+                        + "采购行冻结单价派生，残次、未验收与未发不计入成本。"
+                        + "供应商声明发货与在途仅为模拟平台/物流声明；收货与验收都不增加可卖库存或改变预付款。");
+    }
+
     private QuantityChainView quantityChain(int orderedQuantity, PlatformOrderRow platformOrder,
                                             int declaredShipped, int receivedQuantity,
                                             int acceptedQualifiedQuantity, int defectiveQuantity,
@@ -3125,14 +3152,7 @@ public class PurchaseOrderService {
         // 待上架 = 验收合格累计量 - 已上架可卖（上架事实来自 T10 goods_listings）。
         int pendingListingQuantity = Math.max(0, acceptedQualifiedQuantity - listedSellableQuantity);
         int unshippedQuantity = Math.max(0, orderedQuantity - declaredShipped - cancelledUnshipped);
-        String platformNote;
-        if (platformOrder == null) {
-            platformNote = "尚未模拟下单，平台已付量为 0";
-        } else if (orderPaid) {
-            platformNote = "订单已拉取，平台订单视为已支付（模拟），平台已付量等于下单量";
-        } else {
-            platformNote = "已模拟下单但尚未拉取订单，未视为已支付，平台已付量为 0";
-        }
+        String platformNote = platformPaidNote(platformOrder, orderPaid);
         return new QuantityChainView(
                 orderedQuantity,
                 platformPaidQuantity,
@@ -3163,6 +3183,16 @@ public class PurchaseOrderService {
                         + "已验收成本另由验收合格量 × "
                         + "采购行冻结单价派生，残次、未验收与未发不计入成本。"
                         + "供应商声明发货与在途仅为模拟平台/物流声明；收货与验收都不增加可卖库存或改变预付款。");
+    }
+
+    private static String platformPaidNote(PlatformOrderRow platformOrder, boolean orderPaid) {
+        if (platformOrder == null) {
+            return "尚未模拟下单，平台已付量为 0";
+        }
+        if (orderPaid) {
+            return "订单已拉取，平台订单视为已支付（模拟），平台已付量等于下单量";
+        }
+        return "已模拟下单但尚未拉取订单，未视为已支付，平台已付量为 0";
     }
 
     private ShipmentSummaryView shipmentSummary(int orderedQuantity, int declaredShipped, int cancelledUnshipped,
