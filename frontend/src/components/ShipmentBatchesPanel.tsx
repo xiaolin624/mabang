@@ -213,10 +213,6 @@ export function ShipmentBatchesPanel({
           <span className="pill pill-amber">模拟</span>
           <DataSourceTag kind="SIMULATED_PLATFORM_ACTION" label="模拟平台动作" />
         </h2>
-        <span className="panel-hint">
-          采购为每个采购行创建模拟供应商发货批次并指定一个已分配的仓库；发货只产生供应商声明发货与在途，
-          不增加库存、已验收成本或预付款，不自动生成未发差异，也不代表真实物流
-        </span>
       </div>
 
       {!canCreateShipment && (
@@ -382,10 +378,7 @@ export function ShipmentBatchesPanel({
 
       <div className="po-shipment-batches" aria-label="模拟发货批次列表">
         {order.shipmentBatches.length === 0 ? (
-          <p className="mini-note" role="note">
-            尚未创建模拟发货批次：仅已完成订单拉取（模拟平台订单视为已支付）的采购单可由采购创建；
-            未支付或已关闭的采购单会被服务端拒绝发货。
-          </p>
+          <p className="mini-note" role="note">尚未创建模拟发货批次。</p>
         ) : (
           <Table<PurchaseOrderShipmentBatch>
             rowKey="shipmentBatchId"
@@ -399,12 +392,6 @@ export function ShipmentBatchesPanel({
         )}
       </div>
 
-      <ul className="po-order-notes">
-        <li>{order.shipmentSummary.note}</li>
-        {order.shipmentBatches.map((batch) => (
-          <li key={batch.shipmentBatchId}>{batch.note}</li>
-        ))}
-      </ul>
     </section>
   );
 }

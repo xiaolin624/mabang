@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Button, Input, InputNumber, Popover } from 'antd';
+import { Button, Input, InputNumber } from 'antd';
 import {
   ArrowRightOutlined,
   CheckCircleOutlined,
@@ -22,7 +22,6 @@ import type {
   SourcingWeights,
   SupplierComparison,
 } from '../api/types';
-import { DataSourceLegend } from '../components/DataSourceLegend';
 import { DataSourceTag } from '../components/DataSourceTag';
 import { ErrorBlock, LoadingBlock } from '../components/PageStates';
 import { ProductImage } from '../components/ProductImage';
@@ -37,18 +36,6 @@ const WEIGHT_FIELDS: { key: keyof SourcingWeights; label: string; ariaLabel: str
   { key: 'quality', label: '历史合格率（内部模拟）', ariaLabel: '质量权重' },
   { key: 'platformYears', label: '平台年限', ariaLabel: '平台年限权重' },
 ];
-
-const NOTE_LABELS: Record<string, string> = {
-  price: '单价',
-  moq: '起订量',
-  platformYears: '平台年限',
-  internalMetrics: '内部模拟指标',
-  customization: '定制能力',
-  recommendation: 'AI 推荐',
-  missing: '缺失字段',
-  autoSelection: '自动选择边界',
-  confirmed: '人工确认',
-};
 
 /**
  * T3 供应商比较页：同一内部 SKU 下的真实 1688 货源比较、缺失值标识、内部模拟指标、
@@ -286,7 +273,6 @@ export default function SourcingPage() {
             <strong className={card.snapshotFields.listPrice.missing ? 'sourcing-missing' : 'sourcing-price'}>
               {card.snapshotFields.listPrice.display}
             </strong>
-            <small>{card.snapshotFields.listPrice.missing ? '未提供，不用其他字段补齐' : offer.priceNote}</small>
           </div>
           <div className="sourcing-field">
             <span className="fact-label">起订量（真实 1688 快照）<DataSourceTag kind="REAL_1688_SNAPSHOT" /></span>
@@ -295,11 +281,9 @@ export default function SourcingPage() {
                 <><WarningOutlined /> {card.snapshotFields.moq.display}</>
               ) : card.snapshotFields.moq.display}
             </strong>
-            <small>
-              {card.snapshotFields.moq.missing
-                ? `平台列表未展示；原文：${card.snapshotFields.moq.text ?? '未展示'}（不推定数字）`
-                : '1688 列表卡片口径；未在详情页复核'}
-            </small>
+            {card.snapshotFields.moq.missing && (
+              <small>原文：{card.snapshotFields.moq.text ?? '未展示'}</small>
+            )}
           </div>
           <div className="sourcing-field">
             <span className="fact-label">起订量评估（硬约束）</span>
@@ -313,11 +297,6 @@ export default function SourcingPage() {
             <strong className={card.snapshotFields.platformYears.missing ? 'sourcing-missing' : undefined}>
               {card.snapshotFields.platformYears.display}
             </strong>
-            <small>
-              {card.snapshotFields.platformYears.missing
-                ? `平台列表未展示；缺失不按 0 年补值。${card.snapshotFields.platformYears.note}`
-                : '来自 1688 列表卡片；仅作参考'}
-            </small>
           </div>
         </div>
 
@@ -337,7 +316,6 @@ export default function SourcingPage() {
               <strong>{card.internalMetrics.qualificationRateDisplay}</strong>
               <small>{card.internalMetrics.qualificationRateMissing ? '未提供，不按 0 分补值' : '演示配置，不代表真实履约表现'}</small>
             </div>
-            <div className="sourcing-internal-note">{card.internalMetrics.note}</div>
           </div>
         </div>
 
@@ -446,13 +424,6 @@ export default function SourcingPage() {
           >
             {isConfirmed ? '当前已确认' : '确认此货源'}
           </Button>
-          <span className="mini-note">
-            {canManage
-              ? isConfirmed
-                ? '已由采购人工确认；可确认其他货源改选，历史确认与审计保留。'
-                : '人工确认只记录货源选择并进入审计；系统不会自动选中，不创建采购单，不修改库存或财务。'
-              : `只有采购可以确认货源；当前角色「${me?.roleLabel ?? ''}」${me?.readOnly ? '为只读角色，' : ''}无权操作。`}
-          </span>
         </div>
       </article>
     );
@@ -462,34 +433,18 @@ export default function SourcingPage() {
     <div className="page sourcing-page">
       <div className="page-head">
         <div>
-          <div className="page-eyebrow">T3 供应商比较 · 真实 1688 快照 + 内部模拟指标 + AI 建议</div>
           <h1 className="page-title">供应商比较</h1>
-          <p className="page-subtitle">
-            比较同一内部 SKU 下的全部真实 1688 货源：单价、起订量、平台年限、来源链接与来源数据来自真实快照；
-            交期与历史合格率为明确标注的内部模拟指标；推荐排序是确定性、可解释规则的 AI 建议，权重可配置。
-            系统优先推荐主货源但绝不自动选中，采购可自由选择任一货源并人工确认。
-          </p>
         </div>
         <div className="page-actions">
           <DataSourceTag kind="REAL_1688_SNAPSHOT" />
           <DataSourceTag kind="INTERNAL_SIMULATION" />
           <DataSourceTag kind="AI_SUGGESTION" />
-          {data && (
-            <Popover
-              title="数据口径：五类数据来源"
-              trigger="click"
-              content={<DataSourceLegend items={data.dataSourceLegend} />}
-            >
-              <Button icon={<InfoCircleOutlined />}>数据口径说明</Button>
-            </Popover>
-          )}
         </div>
       </div>
 
       <section className="panel sourcing-controls" aria-label="比较对象、采购数量与推荐权重">
         <div className="panel-head">
           <h2 className="panel-title"><SwapOutlined /> 比较对象与可配置推荐权重</h2>
-          <span className="panel-hint">权重只影响 AI 建议排序；不改变真实快照字段，也不会自动确认货源</span>
         </div>
         <div className="sourcing-control-grid">
           <label className="override-field sourcing-sku-field">
@@ -519,9 +474,6 @@ export default function SourcingPage() {
               placeholder="未指定"
               style={{ width: '100%' }}
             />
-            <span className="mini-note">
-              留空为未评估；起订量缺失时不能视为满足，需采购在下单时显式确认。
-            </span>
           </label>
         </div>
         <div className="sourcing-weight-panel" aria-label="推荐权重配置">
@@ -626,7 +578,6 @@ export default function SourcingPage() {
                   <ThunderboltOutlined /> AI 推荐排序（仅建议）
                   <DataSourceTag kind={data.recommendation.dataSource} label={data.recommendation.dataSourceLabel} />
                 </h2>
-                <span className="panel-hint">系统优先推荐主货源，但绝不自动选中；必须由采购人工核对并确认</span>
               </div>
               <div className="sourcing-reco-body">
                 <div className="sourcing-reco-winner">
@@ -656,7 +607,6 @@ export default function SourcingPage() {
           <section className="panel sourcing-confirmed-panel" aria-label="当前已确认货源">
             <div className="panel-head">
               <h2 className="panel-title"><CheckCircleOutlined /> 采购人工确认的货源</h2>
-              <span className="panel-hint">仅采购可确认；系统不会自动确认任何货源</span>
             </div>
             <div className="sourcing-confirmed-body">
               {data.confirmedSource ? (
@@ -683,7 +633,6 @@ export default function SourcingPage() {
                       />
                     </div>
                   </div>
-                  <p className="sourcing-confirmed-note">{data.confirmedSource.note}</p>
                 </>
               ) : (
                 <div className="empty-state">
@@ -712,7 +661,6 @@ export default function SourcingPage() {
           <section className="panel sourcing-bind-panel" aria-label="绑定其他真实货源">
             <div className="panel-head">
               <h2 className="panel-title"><PlusOutlined /> 为当前内部 SKU 绑定其他真实货源</h2>
-              <span className="panel-hint">同一内部 SKU 可绑定多个真实 1688 货源；重复绑定返回明确错误</span>
             </div>
             <div className="sourcing-bind-form">
               <Input
@@ -752,20 +700,6 @@ export default function SourcingPage() {
             )}
           </section>
 
-          <section className="panel notes-panel sourcing-notes" aria-label="数据口径与自动选择边界">
-            <div className="panel-head">
-              <h2 className="panel-title"><InfoCircleOutlined /> 数据口径与自动选择边界</h2>
-              <span className="panel-hint">真实快照、内部模拟、AI 建议与人工确认分别标识</span>
-            </div>
-            <dl className="notes-list">
-              {Object.entries(data.notes).map(([key, value]) => (
-                <div key={key}>
-                  <dt>{NOTE_LABELS[key] ?? key}</dt>
-                  <dd>{value}</dd>
-                </div>
-              ))}
-            </dl>
-          </section>
         </>
       )}
     </div>

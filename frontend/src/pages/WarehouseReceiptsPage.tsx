@@ -1045,16 +1045,7 @@ export default function WarehouseReceiptsPage() {
     <div className="page warehouse-page">
       <div className="page-head">
         <div>
-          <div className="page-eyebrow">仓库作业 · 仓库上下文 · 待收货批次 · 实收未验收 · 验收（合格/残次）· 上架可卖</div>
           <h1 className="page-title">仓库作业</h1>
-          <p className="page-subtitle">
-            当前仓库上下文只展示发往该仓的待收货批次。仓库确认实收受批次剩余量（供应商声明发货减本批已实收）与采购行可收余量
-            （下单量减累计实收减已取消未发）双重限制；允许在剩余量内分批实收，剩余未收继续留在在途。
-            收货只记录已实收未验收，不增加可卖库存或已验收成本；仓库可在实收未验收数量内分批录入验收合格量与残次品量，
-            验收合格进入本仓待上架库存桶、残次进入残次品库存桶并自动生成待处理到货破损差异；验收不产生可卖库存、不改变预付款。
-            仓库可在当前仓库上下文内把验收合格且未上架的数量分批上架，只在同一仓库把待上架转为可卖库存；
-            首次使主推 SKU 全仓可卖库存由 0 变正时写入一条店铺库存恢复事件，不重复写入，店铺不占用、不扣减库存。
-          </p>
           <div className="page-crumbs">
             <Link to="/purchase-orders">查看采购单列表</Link>
           </div>
@@ -1076,10 +1067,6 @@ export default function WarehouseReceiptsPage() {
             <InboxOutlined /> 当前仓库上下文
             <span className="pill pill-ghost">不新增角色 · 两个仓库分别作业</span>
           </h2>
-          <span className="panel-hint">
-            同一仓库操作人通过上下文切换深圳仓 / 义乌仓；每个上下文页面与接口只返回发往所选仓库的批次，
-            服务端同时校验确认实收动作只针对所选仓库
-          </span>
         </div>
         <div className="warehouse-context-switch" role="group" aria-label="当前仓库上下文切换">
           {contexts.map((context) => (
@@ -1208,10 +1195,6 @@ export default function WarehouseReceiptsPage() {
                 <span className="pill pill-amber">仅当前仓库上下文</span>
                 <DataSourceTag kind="SIMULATED_PLATFORM_ACTION" label="模拟发货来源" />
               </h2>
-              <span className="panel-hint">
-                批次与模拟物流来自 T7 的模拟供应商发货声明，不代表真实物流；实收由仓库在当前上下文按批次确认，
-                超收由服务端 409 拒绝且不产生库存、成本、预付款或退款
-              </span>
             </div>
 
             {!canConfirm && (
@@ -1320,10 +1303,6 @@ export default function WarehouseReceiptsPage() {
                 本仓实收未验收（{worklist.warehouseName}）
                 <span className="pill pill-ghost">已实收未验收</span>
               </h2>
-              <span className="panel-hint">
-                未验收数量 = 本仓累计实收 - 已验收（合格 + 残次）。验收合格进入待上架库存桶、残次进入残次品库存桶；
-                上架由仓库在本仓把待上架转为可卖库存；验收与上架不改变预付款
-              </span>
             </div>
             {receivedBatches.length === 0 ? (
               <p className="mini-note" role="note">
@@ -1348,10 +1327,6 @@ export default function WarehouseReceiptsPage() {
                 <span className="pill pill-amber">待验收</span>
                 <DataSourceTag kind="WAREHOUSE_ACCEPTANCE_ACTION" label="仓库验收动作" />
               </h2>
-              <span className="panel-hint">
-                仓库可在实收未验收数量内分批录入本次验收合格量与残次品量；合格+残次合计不得超过该批次未验收量，
-                超量由服务端 409 拒绝且无副作用
-              </span>
             </div>
 
             {!canAccept && (
@@ -1484,10 +1459,6 @@ export default function WarehouseReceiptsPage() {
                 <span className="count-chip">{worklist.acceptanceCount} 条</span>
                 <DataSourceTag kind="WAREHOUSE_ACCEPTANCE_ACTION" label="仓库验收动作" />
               </h2>
-              <span className="panel-hint">
-                每次验收记录仓库、批次、本次验收合格量、残次品量、操作人与时间；验收合格进入待上架库存桶，
-                残次进入残次品库存桶并自动生成待处理到货破损差异
-              </span>
             </div>
             {worklist.acceptances.length === 0 ? (
               <p className="mini-note" role="note">
@@ -1512,11 +1483,6 @@ export default function WarehouseReceiptsPage() {
                 <span className="count-chip">{worklist.pendingDiscrepancyCount} 条</span>
                 <span className="pill pill-amber">待处理</span>
               </h2>
-              <span className="panel-hint">
-                验收残次自动生成数量等于本次残次品量的到货破损差异；待处理时不退款、不取消、不补发，
-                 由采购在采购单详情处理为「退款、不补发」（T11）；本页只读，上架由 T10 交付，
-                 退款到账由财务确认（T12），全部关闭条件满足后采购单自动关闭
-              </span>
             </div>
             {worklist.discrepancies.length === 0 ? (
               <p className="mini-note" role="note">
@@ -1541,10 +1507,6 @@ export default function WarehouseReceiptsPage() {
                 <span className="count-chip">{pendingListingBatches.length} 批</span>
                 <DataSourceTag kind="WAREHOUSE_LISTING_ACTION" label="仓库上架动作" />
               </h2>
-              <span className="panel-hint">
-                只有仓库角色可在当前仓库上下文内，把验收合格且未上架的数量分批上架；上架只在同一仓库把 PENDING_LISTING
-                转为 SELLABLE，未验收、残次品、跨仓与超过待上架数量的请求由服务端 409 拒绝且无副作用
-              </span>
             </div>
 
             {!canList && (
@@ -1663,10 +1625,6 @@ export default function WarehouseReceiptsPage() {
                 <span className="count-chip">{worklist.listingCount} 条</span>
                 <DataSourceTag kind="WAREHOUSE_LISTING_ACTION" label="仓库上架动作" />
               </h2>
-              <span className="panel-hint">
-                每次上架记录仓库、批次、数量、操作人与时间；同一仓库 PENDING_LISTING 转出、SELLABLE 转入各写一条不可变库存流水；
-                首次上架使主推 SKU 全仓可卖库存由 0 变正时写入一条店铺库存恢复事件
-              </span>
             </div>
             {worklist.listings.length === 0 ? (
               <p className="mini-note" role="note">
@@ -1690,10 +1648,6 @@ export default function WarehouseReceiptsPage() {
                 本仓库存桶（{worklist.warehouseName}）
                 <span className="pill pill-ghost">待上架 / 可卖 / 残次品</span>
               </h2>
-              <span className="panel-hint">
-                验收合格进入验收合格待上架（PENDING_LISTING）库存桶，上架在同一仓库把待上架转为可卖库存（SELLABLE），
-                残次进入残次品（DEFECTIVE）库存桶；未验收数量不进入任何库存桶
-              </span>
             </div>
             {worklist.inventoryBuckets.length === 0 ? (
               <p className="mini-note" role="note">
@@ -1717,10 +1671,6 @@ export default function WarehouseReceiptsPage() {
                 本仓验收库存流水
                 <span className="pill pill-ghost">不可变 · 只追加</span>
               </h2>
-              <span className="panel-hint">
-                每次验收合格入待上架、残次入残次品各写一条不可变库存流水；每次上架另写待上架转出与可卖转入两条流水，
-                记录数量变化、关联单号、操作人与时间；不改变残次品、已验收成本或预付款
-              </span>
             </div>
             {worklist.inventoryMovements.length === 0 ? (
               <p className="mini-note" role="note">
@@ -1745,9 +1695,6 @@ export default function WarehouseReceiptsPage() {
                 <span className="count-chip">{worklist.receiptCount} 条</span>
                 <DataSourceTag kind="WAREHOUSE_ACTION" label="仓库实收（未验收）" />
               </h2>
-              <span className="panel-hint">
-                每笔实收记录仓库、批次、数量、操作人与时间；实收只写入已实收未验收事实与审计，不写库存、成本、预付款或退款
-              </span>
             </div>
             {worklist.receipts.length === 0 ? (
               <p className="mini-note" role="note">
@@ -1765,14 +1712,6 @@ export default function WarehouseReceiptsPage() {
             )}
           </section>
 
-          <section className="panel po-scope-note warehouse-scope-note" aria-label="仓库实收口径与边界说明">
-            <h2 className="panel-title">口径与边界</h2>
-            <ul className="po-order-notes">
-              {Object.entries(worklist.notes).map(([key, value]) => (
-                <li key={key}>{value}</li>
-              ))}
-            </ul>
-          </section>
         </>
       )}
     </div>

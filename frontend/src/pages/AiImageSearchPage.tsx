@@ -8,7 +8,6 @@ import {
   CloudUploadOutlined,
   ExperimentOutlined,
   ExportOutlined,
-  InfoCircleOutlined,
   PlusOutlined,
   ReloadOutlined,
   SafetyCertificateOutlined,
@@ -262,9 +261,6 @@ export default function AiImageSearchPage() {
                 {offer.listPrice ?? '—'}
                 <span className="offer-currency">{offer.currency}</span>
               </div>
-              <span className="fact-note" title={offer.priceNote}>
-                列表展示价 · 未在详情页复核；不等于阶梯价或成交价
-              </span>
             </div>
             <div className="ai-offer-fact">
               <span className="fact-label">起订量</span>
@@ -273,14 +269,11 @@ export default function AiImageSearchPage() {
                   <span className="moq-missing">
                     <WarningOutlined /> {offer.moqLabel}
                   </span>
-                  <span className="fact-note">原文：{offer.moqText ?? '未展示'}（不推定数字）</span>
+                  <span className="fact-note">原文：{offer.moqText ?? '未展示'}</span>
                 </>
               ) : (
                 <>
                   <span className="offer-moq">{offer.moqLabel}</span>
-                  <span className="fact-note" title={offer.moqNote ?? undefined}>
-                    1688 列表卡片口径；未在详情页复核
-                  </span>
                 </>
               )}
             </div>
@@ -338,18 +331,11 @@ export default function AiImageSearchPage() {
     );
   };
 
-  const policyNotes = result?.policyNotes ?? status?.policyNotes ?? [];
-
   return (
     <div className="page ai-page">
       <div className="page-head">
         <div>
-          <div className="page-eyebrow">本地 AI 以图找货 · T2</div>
           <h1 className="page-title">以图找货</h1>
-          <p className="page-subtitle">
-            上传一张商品照片，由本机 Java 进程内的 Chinese-CLIP 模型返回最多 Top-5 内部 SKU 与 Top-5 真实 1688
-            货源候选，附余弦相似分、pHash 近重复证据、来源与商品信息。低于阈值显示「未可靠匹配」，必须人工核对。
-          </p>
         </div>
         <div className="ai-role-chip" aria-label="当前演示身份与 AI 建议标识">
           <DataSourceTag kind="AI_SUGGESTION" />
@@ -365,7 +351,6 @@ export default function AiImageSearchPage() {
             <h2 className="panel-title">
               <CameraOutlined /> 上传商品图片
             </h2>
-            <span className="panel-hint">仅采购角色可执行以图找货</span>
           </div>
           <div className="ai-upload-body">
             {!canSearch && (
@@ -407,7 +392,7 @@ export default function AiImageSearchPage() {
                   {canSearch ? '拖拽图片到此处，或点击选择图片' : '仅采购角色可以上传图片'}
                 </p>
                 <p className="ai-upload-hint">
-                  支持 JPEG / PNG / WebP，单张不超过 10 MB；只按文件内容识别格式，不信任扩展名。上传仅用于本次检索，不保存原图。
+                  支持 JPEG / PNG / WebP，单张不超过 10 MB。
                 </p>
               </Upload.Dragger>
               {previewUrl && (
@@ -438,12 +423,6 @@ export default function AiImageSearchPage() {
                 }
               />
             )}
-            <div className="ai-upload-notes">
-              <InfoCircleOutlined />
-              <span>
-                上传与检索是只读的 AI 建议动作：不会创建内部 SKU、采购单，不会修改库存或财务；候选必须由人工核对。未可靠匹配时，可在下方候选卡片由采购人工点击从真实货源创建内部 SKU。
-              </span>
-            </div>
           </div>
         </section>
 
@@ -452,7 +431,6 @@ export default function AiImageSearchPage() {
             <h2 className="panel-title">
               <ExperimentOutlined /> 本地模型与索引
             </h2>
-            <span className="panel-hint">ONNX Runtime CPU · 不调用外部 AI API</span>
           </div>
           <div className="ai-status-body">
             {statusError && !status ? (
@@ -682,14 +660,9 @@ export default function AiImageSearchPage() {
                 <strong>
                   <SafetyCertificateOutlined /> 仅候选，不自动采用
                 </strong>
-                <p>
-                  本次上传与检索未创建内部 SKU、采购单，也未修改库存或财务；确认内部 SKU、绑定货源与建档动作由 T3
-                  提供。请人工核对候选的相似分、pHash 辅助证据、真实来源链接、价格与起订量口径。
-                </p>
                 {!result.reliableMatch && (
                   <p className="ai-create-hint" role="note">
-                    <WarningOutlined /> 未可靠匹配：不可视为确定内部 SKU。可在下方真实 1688 货源候选中，由采购人工点击
-                    「从此真实货源创建新的内部 SKU」建档并绑定，系统不会自动创建或自动确认。
+                    <WarningOutlined /> 未可靠匹配：不可视为确定内部 SKU。
                   </p>
                 )}
                 <Link to="/catalog" className="text-link">
@@ -705,14 +678,13 @@ export default function AiImageSearchPage() {
                 <CameraOutlined /> 内部 SKU 候选
                 <span className="count-chip">本次 {result.skus.length} 个 · 最多 Top-{result.topK}</span>
               </h2>
-              <span className="panel-hint">按余弦相似分降序；同分按 SKU 编码稳定排序</span>
             </div>
             {result.skus.length > 0 ? (
               <div className="ai-candidate-list">{result.skus.map(renderSku)}</div>
             ) : (
               <div className="empty-state">
                 <div className="empty-title">没有内部 SKU 候选</div>
-                <div className="empty-note">当前索引没有可用的货源向量，请检查模型与本地图片状态。</div>
+                <div className="empty-note">没有内部 SKU 候选。</div>
               </div>
             )}
           </section>
@@ -723,37 +695,18 @@ export default function AiImageSearchPage() {
                 <ShopOutlined /> 1688 货源候选
                 <span className="count-chip">本次 {result.offers.length} 个 · 最多 Top-{result.topK}</span>
               </h2>
-              <span className="panel-hint">价格与起订量为 1688 列表展示口径，未在详情页复核</span>
             </div>
             {result.offers.length > 0 ? (
               <div className="ai-candidate-list">{result.offers.map(renderOffer)}</div>
             ) : (
               <div className="empty-state">
                 <div className="empty-title">没有 1688 货源候选</div>
-                <div className="empty-note">请检查本地图片缓存与索引状态；系统未用替代图片或假数据填充候选。</div>
+                <div className="empty-note">没有 1688 货源候选。</div>
               </div>
             )}
           </section>
         </div>
       )}
-
-      <section className="panel ai-policy-panel" aria-label="本地 AI 边界与判定口径">
-        <div className="panel-head">
-          <h2 className="panel-title">
-            <InfoCircleOutlined /> 本地 AI 边界与判定口径
-          </h2>
-          <div className="legend-line">
-            <DataSourceTag kind="REAL_1688_SNAPSHOT" />
-            <DataSourceTag kind="INTERNAL_CATALOG" />
-            <DataSourceTag kind="AI_SUGGESTION" />
-          </div>
-        </div>
-        <ul className="ai-policy-list">
-          {policyNotes.map((note) => (
-            <li key={note}>{note}</li>
-          ))}
-        </ul>
-      </section>
 
       {createOffer && operatorId && (
         <CreateSkuFromOfferModal

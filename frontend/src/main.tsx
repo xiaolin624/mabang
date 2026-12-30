@@ -7,6 +7,7 @@ import App from './App';
 import { OperatorProvider } from './context/OperatorContext';
 import { themeConfig } from './theme';
 import './styles.css';
+import './apple-theme.css';
 
 ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(
   <React.StrictMode>

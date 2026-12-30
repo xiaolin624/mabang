@@ -35,7 +35,6 @@ export function QuantityChainPanel({
       <div className="po-chain-head">
         <h3 className="po-panel-title">{title}</h3>
         <DataSourceTag kind={chain.dataSource} label={chain.dataSourceLabel} />
-        <span className="mini-note">每个口径独立计算、互不覆盖；未发生为 0。</span>
       </div>
       <div className="po-chain-grid" role="list">
         {CHAIN_FIELDS.map((field) => {
@@ -56,7 +55,6 @@ export function QuantityChainPanel({
           );
         })}
       </div>
-      <p className="po-chain-note">{chain.note}</p>
     </section>
   );
 }

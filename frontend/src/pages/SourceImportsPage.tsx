@@ -6,7 +6,6 @@ import {
   DatabaseOutlined,
   FileSearchOutlined,
   HistoryOutlined,
-  InfoCircleOutlined,
   LockOutlined,
 } from '@ant-design/icons';
 import { apiGet, asApiError, type ApiRequestError } from '../api/client';
@@ -217,12 +216,7 @@ export default function SourceImportsPage() {
     <div className="page">
       <div className="page-head">
         <div>
-          <div className="page-eyebrow">数据来源 · T14 真实快照刷新</div>
           <h1 className="page-title">来源与导入记录</h1>
-          <p className="page-subtitle">
-            真实 1688 快照版本、原始来源证据与每次快照刷新的只读记录。刷新按平台商品标识幂等新增或更新货源；
-            新快照中缺失的货源只标记为不可用于新采购，不删除；已有采购单冻结的标题、供应商、来源、数量与单价不因刷新变化。
-          </p>
         </div>
       </div>
 
@@ -230,8 +224,7 @@ export default function SourceImportsPage() {
         type="info"
         showIcon
         icon={<LockOutlined />}
-        message="只读页面 · 导入是独立的演示/运维能力"
-        description="本页不提供导入、上传或修改动作，也不向采购、仓库、财务、店铺或老板暴露任何流程导入入口。快照导入由受控的运维/演示入口执行（请求头 X-Ops-Token，审计身份 DEMO_OPS，不属于五个业务角色），不新增第六个业务角色；不进行真实 1688 抓取、登录或绕过验证码。"
+        message="只读页面 · 导入由独立的运维入口执行"
         style={{ marginBottom: 16 }}
       />
 
@@ -246,7 +239,6 @@ export default function SourceImportsPage() {
         <div className="metric">
           <div className="metric-label">当前目录货源总数</div>
           <div className="metric-value ok">{summary?.counts.offers ?? '—'}</div>
-          <div className="metric-sub">含新快照中缺失而停用的保留货源</div>
         </div>
         <div className="metric">
           <div className="metric-label">快照内货源总数</div>
@@ -258,7 +250,6 @@ export default function SourceImportsPage() {
         <div className="metric">
           <div className="metric-label">导入记录</div>
           <div className="metric-value">{imports?.total ?? '—'}</div>
-          <div className="metric-sub">含 V3 基线种子导入</div>
         </div>
         <div className="metric">
           <div className="metric-label">本地缓存商品图</div>
@@ -266,7 +257,6 @@ export default function SourceImportsPage() {
             {summary?.counts.cachedImages ?? '—'}
             <small>/ {summary?.counts.offers ?? '—'}</small>
           </div>
-          <div className="metric-sub">未缓存/不可用图片不使用替代图</div>
         </div>
       </section>
 
@@ -277,7 +267,6 @@ export default function SourceImportsPage() {
             快照导入记录
             <span className="count-chip">{imports?.total ?? '—'} 次</span>
           </h2>
-          <span className="panel-hint">只读 · 按导入顺序倒序 · 快照版本不可覆盖</span>
         </div>
         {imports ? (
           <Table<SnapshotImportRecord>
@@ -290,11 +279,6 @@ export default function SourceImportsPage() {
               rowExpandable: () => true,
               expandedRowRender: (record) => (
                 <div className="stack-cell" style={{ gap: 8 }}>
-                  {record.note && (
-                    <div className="inline-note">
-                      <InfoCircleOutlined /> {record.note}
-                    </div>
-                  )}
                   {record.changes.length > 0 ? (
                     <div className="stack-cell" style={{ gap: 8 }}>
                       {record.changes.map((change, index) => (
@@ -302,9 +286,7 @@ export default function SourceImportsPage() {
                       ))}
                     </div>
                   ) : (
-                    <div className="mini-note">
-                      本次导入没有新增、更新或停用货源（基线种子记录或快照内容未变化）。
-                    </div>
+                    <div className="mini-note">本次导入没有变更。</div>
                   )}
                 </div>
               ),
@@ -313,7 +295,7 @@ export default function SourceImportsPage() {
               emptyText: (
                 <div className="empty-state">
                   <div className="empty-title">尚无快照导入记录</div>
-                  <div className="empty-note">初始演示库应包含一条基线种子记录。</div>
+                  <div className="empty-note">暂无导入记录。</div>
                 </div>
               ),
             }}
@@ -329,7 +311,6 @@ export default function SourceImportsPage() {
             <FileSearchOutlined />
             当前快照与来源证据
           </h2>
-          <span className="panel-hint">真实 1688 快照 · 原始采集页与 SHA-256 随仓库保留</span>
         </div>
         {summary ? (
           <div className="evidence-body">
@@ -351,11 +332,6 @@ export default function SourceImportsPage() {
                 <strong>{summary.snapshot.offerCount} 条</strong>
               </div>
             </div>
-            <ul className="caveat-list">
-              {summary.snapshot.caveats.map((caveat) => (
-                <li key={caveat}>{caveat}</li>
-              ))}
-            </ul>
             <div className="source-grid">
               {summary.sources.map((sourceItem) => (
                 <div className="source-card" key={sourceItem.file}>
@@ -384,7 +360,6 @@ export default function SourceImportsPage() {
                     <span>原始页 SHA-256</span>
                     <code className="hash">{sourceItem.sha256}</code>
                   </div>
-                  {sourceItem.note && <div className="source-note">{sourceItem.note}</div>}
                 </div>
               ))}
             </div>

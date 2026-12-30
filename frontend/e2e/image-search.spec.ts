@@ -24,7 +24,7 @@ test.describe('T2 本地 AI 以图找货', () => {
     // 默认身份老板只读：不能上传，页面明确说明原因。
     await expect(page.getByRole('status').filter({ hasText: '王老板' }).first()).toBeVisible();
     await expect(page.getByText('当前身份不能上传图片检索')).toBeVisible();
-    await expect(page.getByText(/仅采购角色可以上传图片检索/).first()).toBeVisible();
+    await expect(page.getByText('仅采购角色可以上传图片').first()).toBeVisible();
     await expect(page.locator('input[type="file"]')).toBeDisabled();
     await expect(page.getByText('等待上传图片')).toBeVisible();
 
@@ -84,7 +84,6 @@ test.describe('T2 本地 AI 以图找货', () => {
     await expect(topOffer.getByText('真实 1688 快照')).toBeVisible();
     await expect(topOffer.getByText('AI 建议')).toBeVisible();
     await expect(topOffer.getByText('已可靠匹配', { exact: true })).toBeVisible();
-    await expect(topOffer).toContainText('列表展示价 · 未在详情页复核');
     await expect(topOffer).toContainText('快照 1688-public-seo-2026-12-29');
     await expect(topOffer).toContainText('pHash');
     await expect(topOffer).toContainText('近重复');
@@ -99,7 +98,6 @@ test.describe('T2 本地 AI 以图找货', () => {
 
     // 人工确认提示：没有自动确认/建档/采购单按钮，确认与建档留给 T3。
     await expect(page.getByText('仅候选，不自动采用')).toBeVisible();
-    await expect(page.getByText(/确认内部 SKU、绑定货源与建档动作由 T3/).first()).toBeVisible();
     await expect(page.getByRole('button', { name: /确认建档|确认货源|创建内部 SKU|生成采购单/ })).toHaveCount(0);
     await expect(page.getByRole('link', { name: /候选不足？到商品与货源人工浏览/ })).toBeVisible();
 

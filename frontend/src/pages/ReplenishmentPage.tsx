@@ -1,10 +1,9 @@
 import { useEffect, useState } from 'react';
-import { Button, Input, InputNumber, Popover } from 'antd';
+import { Button, Input, InputNumber } from 'antd';
 import {
   AlertOutlined,
   ArrowRightOutlined,
   CalculatorOutlined,
-  InfoCircleOutlined,
   LockOutlined,
 } from '@ant-design/icons';
 import { apiGet, apiPost, asApiError, type ApiRequestError } from '../api/client';
@@ -14,7 +13,6 @@ import type {
   ReplenishmentSuggestion,
   ReplenishmentSuggestionList,
 } from '../api/types';
-import { DataSourceLegend } from '../components/DataSourceLegend';
 import { DataSourceTag } from '../components/DataSourceTag';
 import { ErrorBlock, LoadingBlock } from '../components/PageStates';
 import { ProductImage } from '../components/ProductImage';
@@ -137,7 +135,6 @@ function SuggestionCard({
             最近 {inputs.salesWindowDays} 个完整日模拟销量
           </span>
           <strong>{inputs.salesTotal} 个</strong>
-          <small>不含当日；不排除断货日（含 0 销量日）</small>
         </div>
         <div className="formula-input" role="group" aria-label="日均销量">
           <span className="formula-input-label">日均销量</span>
@@ -147,22 +144,18 @@ function SuggestionCard({
         <div className="formula-input" role="group" aria-label="交期天数（内部模拟）">
           <span className="formula-input-label">交期天数（内部模拟）</span>
           <strong>{inputs.leadTimeDays} 天</strong>
-          <small>内部演示配置，不是 1688 平台字段</small>
         </div>
         <div className="formula-input" role="group" aria-label="覆盖天数（内部模拟）">
           <span className="formula-input-label">覆盖天数（内部模拟）</span>
           <strong>{inputs.coverageDays} 天</strong>
-          <small>内部演示配置，不是 1688 平台字段</small>
         </div>
         <div className="formula-input" role="group" aria-label="可卖库存（全仓）">
           <span className="formula-input-label">可卖库存（全仓）</span>
           <strong>{inputs.sellableStock} 个</strong>
-          <small>只统计已上架的 SELLABLE 库存桶；在途、实收、待上架、残次品不计入</small>
         </div>
         <div className="formula-input" role="group" aria-label="已采购未验收入库数量">
           <span className="formula-input-label">已采购未验收入库数量</span>
           <strong>{inputs.incomingNotAccepted} 个</strong>
-          <small>未关闭采购单中尚未验收合格且未被残次或取消扣除的预期入库数量；由服务端计算</small>
         </div>
         <div className="formula-input formula-input-target" role="group" aria-label="目标库存（ceil 日均 ×（交期 + 覆盖））">
           <span className="formula-input-label">目标库存（ceil 日均 ×（交期 + 覆盖））</span>
@@ -177,22 +170,6 @@ function SuggestionCard({
         </div>
         <code className="formula-code">{item.formula}</code>
         <div className="formula-expanded">{item.formulaExpanded}</div>
-        <div className="formula-basis">
-          <span>
-            内部模拟交期 {inputs.leadTimeDays} 天 + 内部模拟覆盖 {inputs.coverageDays} 天；两者均为内部演示配置，不是 1688 平台字段。
-          </span>
-          <span>
-            可卖库存 {inputs.sellableStock} 个（全仓 SELLABLE 桶合计），已采购未验收入库数量 {inputs.incomingNotAccepted} 个。
-          </span>
-          <span>
-            最近 {inputs.salesWindowDays} 个完整日总销量 {inputs.salesTotal} 个，日均 {inputs.averageDailySales} 个（{inputs.averageDailySalesBasis}），不排除断货日。
-          </span>
-        </div>
-        <ul className="formula-notes">
-          {Object.entries(item.notes).map(([key, value]) => (
-            <li key={key}>{value}</li>
-          ))}
-        </ul>
       </div>
 
       <div className="replenishment-override">
@@ -201,9 +178,6 @@ function SuggestionCard({
             <LockOutlined />
             采购覆盖补货数量
           </h3>
-          <span className="panel-hint">
-            仅采购可写；提交必须填写原因并进入审计；不会自动生成采购单，也不修改销量、库存或既有采购单。
-          </span>
         </div>
 
         {item.override && (
@@ -284,9 +258,6 @@ function SuggestionCard({
             >
               提交覆盖数量
             </Button>
-            <span className="mini-note">
-              提交后：原建议、新数量与原因写入审计；覆盖只用于后续创建采购单，不修改销量、库存或既有采购单，也不自动生成采购单。
-            </span>
           </div>
         </div>
       </div>
@@ -343,24 +314,8 @@ export default function ReplenishmentPage() {
   const pageHead = (
     <div className="page-head">
       <div>
-        <div className="page-eyebrow">补货建议 · 内部模拟数据 · 仅采购可覆盖</div>
         <h1 className="page-title">补货建议</h1>
-        <p className="page-subtitle">
-          基于最近 7 个完整日模拟销量、内部模拟交期与覆盖天数计算；仅主内部 SKU 进入当前补货告警。
-          补货建议只是建议，不会自动生成采购单，也不修改销量、库存或既有采购单。
-        </p>
       </div>
-      {data && (
-        <div className="page-actions">
-          <Popover
-            title="数据口径：五类数据来源"
-            trigger="click"
-            content={<DataSourceLegend items={data.dataSourceLegend} />}
-          >
-            <Button icon={<InfoCircleOutlined />}>数据口径说明</Button>
-          </Popover>
-        </div>
-      )}
     </div>
   );
 
@@ -405,13 +360,6 @@ export default function ReplenishmentPage() {
         ))
       )}
 
-      <div className="panel replenishment-scope-note">
-        <p>{data.notes.scope}</p>
-        <p>
-          数据来源：销量、交期、覆盖天数、库存与补货建议均为内部模拟数据；内部 SKU 名称与图片来自内部目录主数据与真实 1688 快照。
-          补货建议不自动生成采购单。
-        </p>
-      </div>
     </div>
   );
 }

@@ -122,7 +122,6 @@ test.describe('T5 采购单创建与独立数量链', () => {
     ]) {
       await expect(chain.getByLabel(label, { exact: true })).toBeVisible();
     }
-    await expect(chain).toContainText('每个口径独立计算、互不覆盖');
 
     // 采购行：冻结货源标题/供应商/单价/来源快照与两仓分配（深圳 50 / 义乌 50）。
     const detailLine = page.getByLabel(`采购行 #1 SKU-0001 ${MAIN_OFFER}`);
@@ -136,7 +135,6 @@ test.describe('T5 采购单创建与独立数量链', () => {
     await expect(detailLine).toContainText('1688-public-seo-2026-12-29');
     await expect(detailLine).toContainText('data/raw/1688/chanpin-B1A3CEF1B1AD.html');
     await expect(detailLine).toContainText('JSON-LD');
-    await expect(detailLine).toContainText('客户端不能改写');
     await expect(detailLine.getByRole('link', { name: '1688 原始链接' }))
       .toHaveAttribute('href', 'https://detail.1688.com/offer/962583634459.html');
     await expect(detailLine.getByLabel('深圳仓 50 个', { exact: true })).toBeVisible();
@@ -198,7 +196,6 @@ test.describe('T5 采购单创建与独立数量链', () => {
     const formulaInputs = suggestionCard.getByLabel('补货公式输入');
     const incomingInput = formulaInputs.getByRole('group', { name: '已采购未验收入库数量' });
     await expect(incomingInput).toContainText('100 个');
-    await expect(incomingInput).toContainText('由服务端计算');
     await expect(suggestionCard.getByLabel('补货公式', { exact: true }))
       .toContainText('max(0, ceil(5.00 ×（7 + 13）− 0 − 100)) = 0');
 
@@ -285,7 +282,6 @@ test.describe('T5 采购单创建与独立数量链', () => {
     await expect(lineCard).toContainText('平台列表未展示');
     await expect(lineCard).toContainText('已售100+件');
     await expect(lineCard).toContainText('¥7.30');
-    await expect(lineCard).toContainText('不推定数字、不用价格补齐');
 
     const quantityInput = lineCard.getByRole('spinbutton', { name: '第 1 行采购数量' });
     await quantityInput.fill('8');
@@ -396,7 +392,7 @@ test.describe('T5 采购单创建与独立数量链', () => {
     await expect(quantityInput).toBeDisabled();
     await expect(quantityInput).toHaveValue('110');
     await expect(lineCard).toContainText('采购覆盖');
-    await expect(lineCard).toContainText('原建议 0 → 覆盖 110');
+    await expect(lineCard).toContainText('覆盖 110 个');
     await expect(lineCard.getByLabel('第 1 行补货覆盖原因')).toContainText(reason);
     await expect(lineCard.getByRole('spinbutton', { name: '第 1 行深圳仓分配数量' })).toHaveValue('55');
     await expect(lineCard.getByRole('spinbutton', { name: '第 1 行义乌仓分配数量' })).toHaveValue('55');

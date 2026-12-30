@@ -119,7 +119,6 @@ test.describe('T9 验收、残次与已验收成本', () => {
     await expect(discrepancyRow).toContainText('待处理');
     await expect(discrepancyRow).toContainText('来源验收 ACC-0001');
     await expect(discrepancyRow).toContainText('¥27.60');
-    await expect(discrepancyPanel).toContainText('不退款、不取消、不补发');
 
     const bucketPanel = page.getByLabel('本仓库存桶（待上架 / 可卖 / 残次）');
     const szBucketRow = bucketPanel.getByRole('row').filter({ hasText: 'SKU-0001' });

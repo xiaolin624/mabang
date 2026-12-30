@@ -1,10 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
-import { Button, Popover, Table } from 'antd';
+import { Button, Table } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import {
   ArrowLeftOutlined,
-  InfoCircleOutlined,
   LockOutlined,
   ReloadOutlined,
 } from '@ant-design/icons';
@@ -17,7 +16,6 @@ import type {
   WarehouseAcceptance,
   WarehouseListing,
 } from '../api/types';
-import { DataSourceLegend } from '../components/DataSourceLegend';
 import { DataSourceTag } from '../components/DataSourceTag';
 import { DiscrepancyPanel } from '../components/DiscrepancyPanel';
 import { ErrorBlock, LoadingBlock } from '../components/PageStates';
@@ -150,18 +148,7 @@ export default function PurchaseOrderDetailPage() {
   const pageHead = (
     <div className="page-head">
       <div>
-        <div className="page-eyebrow">采购单详情 · 独立数量链 · 模拟下单/订单拉取/预付款 · 模拟供应商分批发货 · 仓库验收/残次/已验收成本 · 上架可卖</div>
         <h1 className="page-title">采购单 {purchaseOrderId}</h1>
-        <p className="page-subtitle">
-          采购单只对应一个供应商；下单量、平台已付量、供应商声明发货量、在途、仓库实收、验收合格、上架可卖、残次、
-          已取消未发与已结算各自独立。阶段是从事实派生的显示摘要，不是覆盖数量的唯一状态。
-          模拟下单、订单拉取与模拟供应商分批发货是采购执行的模拟平台动作，不代表真实交易、真实付款或真实物流。
-          验收合格由仓库录入后进入待上架库存桶，残次进入残次品库存桶并自动生成待处理破损差异；
-          仓库在当前仓库上下文内把验收合格且未上架的数量上架后，待上架减少、上架可卖增加，首次使全仓可卖库存由 0 变正
-          时店铺由断货变为在售；已验收成本只按验收合格量 × 采购行冻结单价确认，上架不改变残次品、已验收成本或预付款。
-          采购可对未发余量创建未发差异，并把两类差异都处理为「退款、不补发」；已验收成本只按验收合格量 ×
-          采购行冻结单价确认，上架不改变残次品、已验收成本或预付款。
-        </p>
         <div className="page-crumbs">
           <Link to="/purchase-orders">
             <ArrowLeftOutlined /> 返回采购单列表
@@ -173,13 +160,6 @@ export default function PurchaseOrderDetailPage() {
           <Button icon={<ReloadOutlined />} onClick={() => setReloadTick((tick) => tick + 1)}>
             刷新采购单
           </Button>
-          <Popover
-            title="数据口径：五类数据来源"
-            trigger="click"
-            content={<DataSourceLegend items={order.dataSourceLegend} />}
-          >
-            <Button icon={<InfoCircleOutlined />}>数据口径说明</Button>
-          </Popover>
         </div>
       )}
     </div>
@@ -414,8 +394,6 @@ export default function PurchaseOrderDetailPage() {
           </h2>
           <span className="panel-hint">
             <DataSourceTag kind={order.stage.dataSource} label={order.stage.dataSourceLabel} />
-            <span className="meta-sep">·</span>
-            {order.stage.note}
           </span>
         </div>
         <div className="po-meta-grid">
@@ -431,7 +409,6 @@ export default function PurchaseOrderDetailPage() {
           <div className="po-meta-item">
             <span className="po-meta-label">采购行数</span>
             <strong>{order.lineCount} 个</strong>
-            <span className="mini-note">所有行同一供应商</span>
           </div>
           <div className="po-meta-item">
             <span className="po-meta-label">下单量合计</span>
@@ -440,7 +417,6 @@ export default function PurchaseOrderDetailPage() {
           <div className="po-meta-item">
             <span className="po-meta-label">总金额（服务端计算，两位小数）</span>
             <strong className="mono po-price">¥{order.totalAmount}</strong>
-            <span className="mini-note">Σ(冻结单价 × 下单数量)，客户端不能修改</span>
           </div>
           <div className="po-meta-item">
             <span className="po-meta-label">阶段</span>
@@ -472,10 +448,6 @@ export default function PurchaseOrderDetailPage() {
             </span>
             <DataSourceTag kind="SERVER_DERIVED" label="服务端派生" />
           </h2>
-          <span className="panel-hint">
-            关闭条件全部由服务端按真实事实派生；全部满足后由最后一个动作自动关闭，无需额外“关闭”按钮；
-            关闭为终态，关闭后所有写入均返回 409
-          </span>
         </div>
 
         <div className="po-shipment-summary" role="list" aria-label="采购单最终对账">
@@ -593,7 +565,7 @@ export default function PurchaseOrderDetailPage() {
             />
           </div>
         ) : (
-          <p className="mini-note" role="note">尚无退款到账记录：已处理差异形成的供应商待退需由财务确认退款到账。</p>
+          <p className="mini-note" role="note">尚无退款到账记录。</p>
         )}
 
         {me?.role !== 'FINANCE' && (
@@ -617,9 +589,6 @@ export default function PurchaseOrderDetailPage() {
             <span className="pill pill-amber">模拟</span>
             <DataSourceTag kind="SIMULATED_PLATFORM_ACTION" label="模拟平台动作" />
           </h2>
-          <span className="panel-hint">
-            模拟下单只生成待拉取的平台订单；订单拉取在同一事务内视为已支付并只生成一笔预付款；不代表真实交易或真实付款
-          </span>
         </div>
 
         <div className="po-platform-actions" role="group" aria-label="模拟平台动作">
@@ -700,18 +669,13 @@ export default function PurchaseOrderDetailPage() {
               <div className="po-meta-item">
                 <span className="po-meta-label">平台订单整单金额（模拟）</span>
                 <strong className="mono po-price">¥{platformOrder.totalAmount}</strong>
-                <span className="mini-note">{platformOrder.currency} · 由采购单冻结总额生成</span>
+                <span className="mini-note">{platformOrder.currency}</span>
               </div>
             </div>
-            <ul className="po-order-notes">
-              {Object.entries(platformOrder.notes).map(([key, value]) => (
-                <li key={key}>{value}</li>
-              ))}
-            </ul>
           </div>
         ) : (
           <div className="po-platform-empty" role="note">
-            尚未模拟下单：采购单没有 1688 平台订单，平台已付量为 0，也没有预付款；不能发货或收货。
+            尚未模拟下单。
           </div>
         )}
 
@@ -733,12 +697,11 @@ export default function PurchaseOrderDetailPage() {
                 <div className="po-meta-item">
                   <span className="po-meta-label">预付款金额（模拟）</span>
                   <strong className="mono po-price" aria-label="预付款金额">¥{prepayment.amount}</strong>
-                  <span className="mini-note">{prepayment.currency} · 等于平台订单/采购单整单总额</span>
+                  <span className="mini-note">{prepayment.currency}</span>
                 </div>
                 <div className="po-meta-item">
                   <span className="po-meta-label">平台已付数量</span>
                   <strong>{prepayment.paidQuantity} 个</strong>
-                  <span className="mini-note">只生成一笔；重复拉取不会生成第二笔</span>
                 </div>
                 <div className="po-meta-item">
                   <span className="po-meta-label">预付款编号</span>
@@ -753,14 +716,10 @@ export default function PurchaseOrderDetailPage() {
                   </span>
                 </div>
               </div>
-              <p className="mini-note">{prepayment.note}</p>
             </>
           ) : (
             <p className="mini-note" aria-label="预付款尚未生成说明">
-              尚未生成预付款：需由采购完成订单拉取后才会在模拟平台订单视为已支付时生成一笔预付款；未拉取订单不视为已支付，
-              平台已付量为 0。本区仅展示预付款；已验收成本只按验收合格量确认，与预付款相互独立；
-              供应商待退由已处理为退款、不补发的差异派生（T11）；退款到账由财务在财务对账页确认（T12），
-              全部关闭条件满足后采购单自动关闭。
+              尚未生成预付款。
             </p>
           )}
         </div>
@@ -776,7 +735,6 @@ export default function PurchaseOrderDetailPage() {
                   : '不可发货或收货'}
           </strong>
           <span>{boundary.reason}</span>
-          <span className="mini-note">{boundary.note}</span>
         </div>
       </section>
 
@@ -802,44 +760,32 @@ export default function PurchaseOrderDetailPage() {
             <span className="pill pill-amber">验收 ≠ 上架</span>
             <DataSourceTag kind="WAREHOUSE_ACCEPTANCE_ACTION" label="仓库验收动作" />
           </h2>
-          <span className="panel-hint">
-            验收只能由仓库角色在仓库作业页按当前仓库上下文录入；验收合格进入对应仓库待上架库存桶，
-            残次进入残次品库存桶并自动生成待处理到货破损差异；上架由仓库在仓库作业页按当前仓库上下文完成，
-             差异处理（退款、不补发）由采购在下方差异区完成（T11），退款到账由财务确认，
-             采购单在全部关闭条件满足后自动关闭（T12）
-          </span>
         </div>
 
         <div className="po-meta-grid">
           <div className="po-meta-item">
             <span className="po-meta-label">已验收成本（只按合格量 × 冻结单价）</span>
             <strong className="mono po-price" aria-label="采购单已验收成本">¥{order.acceptedCost}</strong>
-            <span className="mini-note">{order.acceptedCostNote}</span>
           </div>
           <div className="po-meta-item">
             <span className="po-meta-label">验收合格</span>
             <strong>{order.quantityChain.acceptedQualifiedQuantity} 个</strong>
-            <span className="mini-note">进入对应仓库验收合格待上架库存桶</span>
           </div>
           <div className="po-meta-item">
             <span className="po-meta-label">待上架</span>
             <strong>{order.quantityChain.pendingListingQuantity} 个</strong>
-            <span className="mini-note">上架在同一仓库把待上架转为可卖库存（T10）；验收合格 - 已上架可卖</span>
           </div>
           <div className="po-meta-item">
             <span className="po-meta-label">残次品</span>
             <strong>{order.quantityChain.defectiveQuantity} 个</strong>
-            <span className="mini-note">进入对应仓库残次品库存桶，不计入成本</span>
           </div>
           <div className="po-meta-item">
             <span className="po-meta-label">未验收</span>
             <strong>{order.quantityChain.receivedNotAcceptedQuantity} 个</strong>
-            <span className="mini-note">实收 - 验收合格 - 残次；不进入待上架或可卖库存</span>
           </div>
           <div className="po-meta-item">
             <span className="po-meta-label">上架可卖</span>
             <strong>{order.quantityChain.listedSellableQuantity} 个</strong>
-            <span className="mini-note">只由仓库上架产生；首次大于 0 时店铺由断货变为在售，不重复恢复</span>
           </div>
         </div>
 
@@ -851,12 +797,6 @@ export default function PurchaseOrderDetailPage() {
               <Link to="/warehouse">仓库验收页</Link>按当前仓库上下文录入验收。
             </span>
           </div>
-        )}
-        {me?.role === 'WAREHOUSE' && (
-          <p className="mini-note" role="note">
-            验收入口在<Link to="/warehouse">仓库验收页</Link>：选择当前仓库上下文中的待验收批次，
-            分批录入本次验收合格数量与残次数量。
-          </p>
         )}
 
         <h3 className="po-subtitle">已验收成本明细（只按验收合格量确认）</h3>
@@ -875,9 +815,7 @@ export default function PurchaseOrderDetailPage() {
 
         <h3 className="po-subtitle">验收记录（仓库、批次、合格/残次数量、操作人与时间）</h3>
         {order.acceptances.length === 0 ? (
-          <p className="mini-note" role="note">
-            本单尚无验收记录；仓库在仓库作业页确认实收并录入验收后按时间顺序列出。
-          </p>
+          <p className="mini-note" role="note">本单尚无验收记录。</p>
         ) : (
           <Table<WarehouseAcceptance>
             rowKey="acceptanceId"
@@ -911,32 +849,23 @@ export default function PurchaseOrderDetailPage() {
             <span className="pill pill-amber">上架 = 待上架 → 可卖</span>
             <DataSourceTag kind="WAREHOUSE_LISTING_ACTION" label="仓库上架动作" />
           </h2>
-          <span className="panel-hint">
-            只有仓库角色可以在当前仓库上下文内，把验收合格且未上架的数量分批上架；上架只在同一仓库把
-            PENDING_LISTING 转为 SELLABLE。未验收、残次品、跨仓与超过待上架数量的请求由服务端 409 拒绝；
-            上架不改变残次品、已验收成本或预付款，店铺只读展示可卖库存，不占用、不扣减库存。
-          </span>
         </div>
         <div className="po-meta-grid">
           <div className="po-meta-item">
             <span className="po-meta-label">验收合格</span>
             <strong>{order.quantityChain.acceptedQualifiedQuantity} 个</strong>
-            <span className="mini-note">来自仓库验收记录（T9）</span>
           </div>
           <div className="po-meta-item">
             <span className="po-meta-label">已上架可卖</span>
             <strong>{order.quantityChain.listedSellableQuantity} 个</strong>
-            <span className="mini-note">来自本单上架记录；等于深圳仓与义乌仓上架合计</span>
           </div>
           <div className="po-meta-item">
             <span className="po-meta-label">待上架</span>
             <strong>{order.quantityChain.pendingListingQuantity} 个</strong>
-            <span className="mini-note">验收合格 - 已上架可卖；上架后归零</span>
           </div>
           <div className="po-meta-item">
             <span className="po-meta-label">残次品（不可上架）</span>
             <strong>{order.quantityChain.defectiveQuantity} 个</strong>
-            <span className="mini-note">保留在残次品库存桶，不进入可卖库存</span>
           </div>
         </div>
 
@@ -949,19 +878,10 @@ export default function PurchaseOrderDetailPage() {
             </span>
           </div>
         )}
-        {me?.role === 'WAREHOUSE' && (
-          <p className="mini-note" role="note">
-            上架入口在<Link to="/warehouse">仓库上架入口</Link>：选择当前仓库上下文中的待上架批次，
-            填写本次上架数量并确认；上架数量不得超过该批次验收合格且未上架的数量。
-          </p>
-        )}
 
         <h3 className="po-subtitle">上架记录（仓库、批次、数量、操作人与时间）</h3>
         {order.listings.length === 0 ? (
-          <p className="mini-note" role="note">
-            本单尚无上架记录；仓库在仓库作业页按当前仓库上下文上架验收合格待上架数量后按时间顺序列出。
-            上架前店铺可卖库存不计入待上架、实收或验收合格数量。
-          </p>
+          <p className="mini-note" role="note">本单尚无上架记录。</p>
         ) : (
           <Table<WarehouseListing>
             rowKey="listingId"
@@ -978,9 +898,6 @@ export default function PurchaseOrderDetailPage() {
         <section className="panel po-replenishment" aria-label="补货建议与覆盖依据">
           <div className="panel-head">
             <h2 className="panel-title">补货建议与覆盖依据（T4 服务端计算）</h2>
-            <span className="panel-hint">
-              采购覆盖原因随采购单保留并进入审计；覆盖数量只用于本次采购，不修改销量、库存或既有采购单
-            </span>
           </div>
           {replenishmentLines.map((line) => {
             const replenishment = line.replenishment!;
@@ -1001,12 +918,10 @@ export default function PurchaseOrderDetailPage() {
                   <div className="po-meta-item">
                     <span className="po-meta-label">补货建议数量</span>
                     <strong>{replenishment.suggestedQuantity} 个</strong>
-                    <span className="mini-note">创建采购单时的服务端建议</span>
                   </div>
                   <div className="po-meta-item">
                     <span className="po-meta-label">补货生效数量（本次采购使用）</span>
                     <strong>{replenishment.effectiveQuantity} 个</strong>
-                    <span className="mini-note">建议或最新采购覆盖</span>
                   </div>
                   <div className="po-meta-item">
                     <span className="po-meta-label">公式与展开计算</span>
@@ -1016,7 +931,6 @@ export default function PurchaseOrderDetailPage() {
                     <div className="po-meta-item">
                       <span className="po-meta-label">创建时已采购未验收入库数量</span>
                       <strong>{replenishment.inputs.incomingNotAccepted} 个</strong>
-                      <span className="mini-note">由服务端按未关闭采购行计算，不接受客户端提交</span>
                     </div>
                   )}
                 </div>
@@ -1030,7 +944,7 @@ export default function PurchaseOrderDetailPage() {
                     </span>
                   </div>
                 ) : (
-                  <p className="mini-note po-no-override">未发生采购数量覆盖：使用服务端补货建议数量创建。</p>
+                  <p className="mini-note po-no-override">未发生采购数量覆盖。</p>
                 )}
                 {replenishment.inputs && (
                   <div className="po-input-strip" aria-label="补货公式输入">
@@ -1052,9 +966,6 @@ export default function PurchaseOrderDetailPage() {
       <section className="panel po-lines" aria-label="采购行与冻结货源">
         <div className="panel-head">
           <h2 className="panel-title">采购行与冻结货源</h2>
-          <span className="panel-hint">
-            货源标识、标题、供应商、单价与来源快照信息在创建时冻结；后续快照刷新不改写历史采购单；客户端不能修改单价/总额
-          </span>
         </div>
         {order.lines.map((line) => (
           <article
@@ -1111,7 +1022,6 @@ export default function PurchaseOrderDetailPage() {
                   <div className="po-meta-item">
                     <span className="po-meta-label">冻结单价（来自货源快照，不可修改）</span>
                     <strong className="mono po-price">¥{line.unitPrice}</strong>
-                    <span className="mini-note">列表展示价，未在详情页复核；客户端不能改写</span>
                   </div>
                   <div className="po-meta-item">
                     <span className="po-meta-label">下单数量</span>
@@ -1126,11 +1036,9 @@ export default function PurchaseOrderDetailPage() {
                     <strong>{line.moq.missing ? '平台列表未展示' : line.moq.label}</strong>
                     {line.moq.missing && (
                       <span className="mini-note">
-                        原始文案：{line.moq.text ?? '—'}；采购已显式确认“列表未展示起订量”
-                        （{line.moqMissingAcknowledged ? '已确认' : '未确认'}）
+                        原文：{line.moq.text ?? '—'} · {line.moqMissingAcknowledged ? '已确认' : '未确认'}
                       </span>
                     )}
-                    <span className="mini-note">{line.moq.note}</span>
                   </div>
                   <div className="po-meta-item">
                     <span className="po-meta-label">创建数量来源</span>
@@ -1205,14 +1113,7 @@ export default function PurchaseOrderDetailPage() {
                       </code>
                     </span>
                   </div>
-                  <p className="mini-note">{line.sourceSnapshot.priceNote}</p>
                 </div>
-
-                <ul className="po-line-notes">
-                  {Object.entries(line.notes).map(([key, value]) => (
-                    <li key={key}>{value}</li>
-                  ))}
-                </ul>
               </div>
             </div>
           </article>
@@ -1225,11 +1126,6 @@ export default function PurchaseOrderDetailPage() {
             统一时间线（T13）
             <span className="count-chip">{timeline?.total ?? '—'} 条审计事件</span>
           </h2>
-          <span className="panel-hint">
-            与全局统一时间线使用同一组审计事件：以图找货及候选来源、货源确认、采购单创建、模拟下单、订单拉取与预付款、
-            发货、实收、验收、上架、店铺恢复、差异创建/处理、退款到账与采购单关闭。采购、仓库、财务、老板、店铺
-            只读看到同一组事实；每个事件包含操作人、角色、时间、对象、关键数量、金额依据与来源。
-          </span>
         </div>
         <div className="po-timeline-body">
           <div className="overview-links overview-links-bottom">
@@ -1250,14 +1146,6 @@ export default function PurchaseOrderDetailPage() {
         </div>
       </section>
 
-      <section className="panel po-scope-note" aria-label="口径与边界说明">
-        <h2 className="panel-title">口径与边界</h2>
-        <ul className="po-order-notes">
-          {Object.entries(order.notes).map(([key, value]) => (
-            <li key={key}>{value}</li>
-          ))}
-        </ul>
-      </section>
     </div>
   );
 }

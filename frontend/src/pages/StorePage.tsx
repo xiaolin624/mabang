@@ -1,16 +1,13 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Button, Popover } from 'antd';
 import {
   ArrowRightOutlined,
   HistoryOutlined,
-  InfoCircleOutlined,
   SafetyCertificateOutlined,
   ShopOutlined,
 } from '@ant-design/icons';
 import { apiGet, asApiError, type ApiRequestError } from '../api/client';
 import type { StoreOverview } from '../api/types';
-import { DataSourceLegend } from '../components/DataSourceLegend';
 import { DataSourceTag } from '../components/DataSourceTag';
 import { ErrorBlock, LoadingBlock } from '../components/PageStates';
 import { ProductImage } from '../components/ProductImage';
@@ -52,25 +49,8 @@ export default function StorePage() {
   const pageHead = (
     <div className="page-head">
       <div>
-        <div className="page-eyebrow">店铺模拟 · 只读 · 内部模拟数据</div>
         <h1 className="page-title">店铺库存</h1>
-        <p className="page-subtitle">
-          {data
-            ? `${data.store.name} · ${data.store.description}`
-            : '正在读取模拟店铺的库存与销量…'}
-        </p>
       </div>
-      {data && (
-        <div className="page-actions">
-          <Popover
-            title="数据口径：五类数据来源"
-            trigger="click"
-            content={<DataSourceLegend items={data.dataSourceLegend} />}
-          >
-            <Button icon={<InfoCircleOutlined />}>数据口径说明</Button>
-          </Popover>
-        </div>
-      )}
     </div>
   );
 
@@ -125,7 +105,6 @@ export default function StorePage() {
               主货源 <span className="mono">{product.primaryOfferId}</span>
             </span>
           </div>
-          <p className="media-caption">{product.imageNote}</p>
           <div className="media-source">
             <span className="mini-note">{product.offerTitle}</span>
             <span className="supplier-name">{product.supplierName}</span>
@@ -160,9 +139,6 @@ export default function StorePage() {
                   已断货 {inventory.outOfStockDays} 天
                 </span>
               )}
-              <span className="mini-note">
-                状态由全仓可卖库存派生；店铺不占用、不扣减库存，也不模拟订单、拣货或出库。
-              </span>
             </div>
             <div className="store-metric">
               <div className="store-metric-label">可卖库存（全仓合计）</div>
@@ -180,10 +156,6 @@ export default function StorePage() {
               </div>
             </div>
           </div>
-          <div className="store-status-notes">
-            <p>{inventory.statusNote}</p>
-            <p>{inventory.outOfStockNote}</p>
-          </div>
         </section>
       </div>
 
@@ -197,7 +169,7 @@ export default function StorePage() {
           <div className="legend-line">
             <DataSourceTag kind={sales.dataSource} label={sales.dataSourceLabel} />
             <span className="panel-hint">
-              {sales.fromDate} 至 {sales.toDate} · 不含当日 · {sales.timeZone} · 按运行当日动态解析
+              {sales.fromDate} 至 {sales.toDate} · 不含当日
             </span>
           </div>
         </div>
@@ -214,13 +186,6 @@ export default function StorePage() {
             <span>
               <strong>{sales.averageDailySales}</strong>
               <small>个 / 天</small>
-            </span>
-          </div>
-          <div className="sales-summary-item">
-            <span className="sales-summary-label">数据口径</span>
-            <span className="sales-summary-basis">
-              模拟销量不排除断货日；日均 = {sales.total} ÷ {sales.windowDays} ={' '}
-              {sales.averageDailySales}。全部为内部模拟数据，不是 1688 平台字段。
             </span>
           </div>
         </div>
@@ -244,7 +209,6 @@ export default function StorePage() {
             );
           })}
         </ol>
-        <p className="sales-note">{sales.note}</p>
       </section>
 
       <section className="panel" aria-label="店铺库存恢复事件">
@@ -259,9 +223,7 @@ export default function StorePage() {
         {recoveryEvents.length === 0 ? (
           <div className="empty-state">
             <div className="empty-title">暂无恢复事件</div>
-            <div className="empty-note">
-              当仓库把验收合格数量上架、全仓可卖库存首次大于 0 时，店铺由“断货”变为“在售”，并在此记录店铺库存恢复事件。
-            </div>
+            <div className="empty-note">暂无恢复事件。</div>
           </div>
         ) : (
           <div className="recovery-list">
@@ -274,7 +236,6 @@ export default function StorePage() {
                 </div>
                 <div className="recovery-body">
                   <strong>可卖库存 {event.sellableQuantity} 个</strong>
-                  {event.note && <span className="mini-note">{event.note}</span>}
                 </div>
               </article>
             ))}
