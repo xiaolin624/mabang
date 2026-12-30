@@ -61,7 +61,7 @@ export function AppShell() {
             <div className="brand-name">
               马帮 <span className="brand-divider">/</span> 采供协同工作台
             </div>
-            <div className="brand-sub">MABANG · PROCUREMENT COMMAND DESK</div>
+            <div className="brand-sub">跨境采购 · 仓储 · 结算</div>
           </div>
         </div>
 
@@ -130,7 +130,7 @@ export function AppShell() {
             <FieldTimeOutlined />
             <span>统一时间线</span>
           </NavLink>
-          <div className="nav-section-label">货源工作台</div>
+          <div className="nav-section-label">采供工作台</div>
           <NavLink
             to="/catalog"
             className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}
@@ -173,6 +173,7 @@ export function AppShell() {
             <FileTextOutlined />
             <span>采购单</span>
           </NavLink>
+          <div className="nav-section-label">履约与结算</div>
           <NavLink
             to="/warehouse"
             className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}
