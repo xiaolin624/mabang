@@ -91,16 +91,6 @@ public class WarehouseListingRepository {
         return total == null ? 0 : total;
     }
 
-    public int listedQuantityByOrder(String purchaseOrderId) {
-        Integer total = jdbc.queryForObject("""
-                        SELECT COALESCE(SUM(listed_quantity), 0)
-                        FROM goods_listings
-                        WHERE purchase_order_id = ?
-                        """,
-                Integer.class, purchaseOrderId);
-        return total == null ? 0 : total;
-    }
-
     public int listedQuantityByWarehouse(String warehouseId) {
         Integer total = jdbc.queryForObject("""
                         SELECT COALESCE(SUM(listed_quantity), 0)

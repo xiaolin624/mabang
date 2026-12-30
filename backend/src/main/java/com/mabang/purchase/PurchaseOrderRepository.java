@@ -537,16 +537,6 @@ public class PurchaseOrderRepository {
                 (rs, rowNum) -> mapShipmentBatch(rs), purchaseOrderId);
     }
 
-    public int declaredQuantityByOrder(String purchaseOrderId) {
-        Integer total = jdbc.queryForObject("""
-                        SELECT COALESCE(SUM(supplier_declared_quantity), 0)
-                        FROM shipment_batches
-                        WHERE purchase_order_id = ?
-                        """,
-                Integer.class, purchaseOrderId);
-        return total == null ? 0 : total;
-    }
-
     public int declaredQuantityByLine(long lineId) {
         Integer total = jdbc.queryForObject("""
                         SELECT COALESCE(SUM(supplier_declared_quantity), 0)

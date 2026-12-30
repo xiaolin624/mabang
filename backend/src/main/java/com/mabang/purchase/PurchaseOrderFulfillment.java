@@ -169,9 +169,26 @@ public class PurchaseOrderFulfillment {
         int platformPaidQuantity = baseFacts.platformOrder() != null
                 && PLATFORM_ORDER_STATUS_PAID.equals(baseFacts.platformOrder().status())
                 ? order.totalQuantity() : 0;
+        int inTransitQuantity = Math.max(0, declaredShippedTotal - receivedTotal);
+        int orderUnshippedQuantity = Math.max(0,
+                order.totalQuantity() - declaredShippedTotal - cancelledTotal);
         String stageCode = stageCode(order, baseFacts.platformOrder(), pendingDiscrepancyCount, outstanding,
                 declaredShippedTotal);
         boolean closed = order.closedAt() != null;
+        FulfillmentFacts.OrderQuantityChain quantityChain = new FulfillmentFacts.OrderQuantityChain(
+                order.totalQuantity(),
+                platformPaidQuantity,
+                declaredShippedTotal,
+                inTransitQuantity,
+                orderUnshippedQuantity,
+                receivedTotal,
+                receivedNotAccepted,
+                acceptedQualifiedTotal,
+                pendingListing,
+                listedTotal,
+                defectiveTotal,
+                cancelledTotal,
+                refundArrivedQuantity);
 
         CloseReadinessView closeReadiness = closeReadiness(order, declaredShippedTotal, receivedTotal, cancelledTotal,
                 receivableRemainingTotal, unshippedRemainingTotal, acceptedTotal, acceptedQualifiedTotal,
@@ -207,6 +224,7 @@ public class PurchaseOrderFulfillment {
                 refundStatus,
                 stageCode,
                 platformPaidQuantity,
+                quantityChain,
                 closed,
                 closeReadiness);
     }

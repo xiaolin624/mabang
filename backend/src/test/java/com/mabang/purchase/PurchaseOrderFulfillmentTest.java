@@ -180,6 +180,79 @@ class PurchaseOrderFulfillmentTest {
     }
 
     @Test
+    void facts_derives_order_level_quantity_chain_from_base_facts() {
+        OrderRow order = order(100, null);
+        PurchaseOrderFulfillment module = fulfillment(new FulfillmentFactSnapshot(
+                List.of(line(1L, 1, 60), line(2L, 2, 40)),
+                List.of(), platformOrder("PAID", 100), null,
+                List.of(batch(1L, "SHIP-1", "WH-SZ", 50), batch(2L, "SHIP-2", "WH-YW", 30)),
+                List.of(receipt(1L, "SHIP-1", 45), receipt(2L, "SHIP-2", 25)),
+                List.of(acceptance(1L, "SHIP-1", 40, 3), acceptance(2L, "SHIP-2", 20, 1)),
+                List.of(),
+                List.of(discrepancy(1L, 1L, "SHIP-1", WarehouseAcceptanceViews.DISCREPANCY_TYPE_SHORT,
+                        WarehouseAcceptanceViews.DISCREPANCY_STATUS_PROCESSED, 5, "10.00", null)),
+                List.of(listing(1L, "SHIP-1", 35), listing(2L, "SHIP-2", 15)),
+                List.of(),
+                List.of(arrival("50.00", 5))));
+
+        FulfillmentFacts facts = module.facts(order);
+        FulfillmentFacts.OrderQuantityChain chain = facts.quantityChain();
+
+        assertThat(chain.orderedQuantity()).isEqualTo(100);
+        assertThat(chain.platformPaidQuantity()).isEqualTo(100);
+        assertThat(chain.declaredShippedQuantity()).isEqualTo(80);
+        // 在途 = max(0, 已声明发货 80 - 仓库实收 70) = 10。
+        assertThat(chain.inTransitQuantity()).isEqualTo(10);
+        // 未发余量 = max(0, 下单量 100 - 已声明发货 80 - 已取消未发 5) = 15。
+        assertThat(chain.unshippedQuantity()).isEqualTo(15);
+        assertThat(chain.receivedQuantity()).isEqualTo(70);
+        // 未验收 = max(0, 实收 70 - 验收合格 60 - 残次 4) = 6。
+        assertThat(chain.receivedNotAcceptedQuantity()).isEqualTo(6);
+        assertThat(chain.acceptedQualifiedQuantity()).isEqualTo(60);
+        // 待上架 = max(0, 验收合格 60 - 上架可卖 50) = 10。
+        assertThat(chain.pendingListingQuantity()).isEqualTo(10);
+        assertThat(chain.listedSellableQuantity()).isEqualTo(50);
+        assertThat(chain.defectiveQuantity()).isEqualTo(4);
+        assertThat(chain.cancelledUnshippedQuantity()).isEqualTo(5);
+        // 已结算量 = 已确认退款到账的差异数量。
+        assertThat(chain.settledQuantity()).isEqualTo(5);
+        assertThat(facts.platformPaidQuantity()).isEqualTo(100);
+    }
+
+    @Test
+    void facts_order_quantity_chain_uses_order_level_unshipped_and_defensive_max_zero() {
+        OrderRow order = order(20, null);
+        PurchaseOrderFulfillment module = fulfillment(new FulfillmentFactSnapshot(
+                List.of(line(1L, 1, 10), line(2L, 2, 10)),
+                List.of(), null, null,
+                List.of(batch(1L, "SHIP-1", "WH-SZ", 12)),
+                List.of(receipt(1L, "SHIP-1", 14)),
+                List.of(),
+                List.of(), List.of(),
+                List.of(listing(1L, "SHIP-1", 7)),
+                List.of(), List.of()));
+
+        FulfillmentFacts facts = module.facts(order);
+        FulfillmentFacts.OrderQuantityChain chain = facts.quantityChain();
+
+        // 订单级数量链保留既有口径：未发余量 = max(0, 采购单下单量 20 - 已声明发货 12 - 已取消未发 0) = 8；
+        // 关闭评估使用的未发余量合计则是逐行 max(0) 后相加：max(0, 10 - 12) + max(0, 10 - 0) = 10。
+        assertThat(chain.unshippedQuantity()).isEqualTo(8);
+        assertThat(facts.unshippedRemainingQuantity()).isEqualTo(10);
+        // 在途 = max(0, 已声明发货 12 - 仓库实收 14) = 0。
+        assertThat(chain.inTransitQuantity()).isZero();
+        assertThat(chain.receivedQuantity()).isEqualTo(14);
+        assertThat(chain.receivedNotAcceptedQuantity()).isEqualTo(14);
+        assertThat(chain.acceptedQualifiedQuantity()).isZero();
+        // 待上架 = max(0, 验收合格 0 - 上架可卖 7) = 0。
+        assertThat(chain.pendingListingQuantity()).isZero();
+        assertThat(chain.listedSellableQuantity()).isEqualTo(7);
+        // 尚未模拟下单，平台已付量为 0；没有退款到账记录，已结算量为 0。
+        assertThat(chain.platformPaidQuantity()).isZero();
+        assertThat(chain.settledQuantity()).isZero();
+    }
+
+    @Test
     void facts_exposes_processed_refund_lines_with_stored_or_computed_amount_basis() {
         OrderRow order = order(10, null);
         PurchaseOrderFulfillment module = fulfillment(snapshot(

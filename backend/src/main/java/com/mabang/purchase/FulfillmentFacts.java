@@ -42,8 +42,29 @@ public record FulfillmentFacts(
         String refundStatus,
         String stageCode,
         int platformPaidQuantity,
+        OrderQuantityChain quantityChain,
         boolean closed,
         CloseReadinessView closeReadiness) {
+
+    /**
+     * 订单级数量链：与既有采购单数量链展示同一组口径。未发余量按采购单头下单量派生，
+     * 与关闭评估使用的逐行 max(0) 后相加的 {@link #unshippedRemainingQuantity()} 分别保留。
+     */
+    public record OrderQuantityChain(
+            int orderedQuantity,
+            int platformPaidQuantity,
+            int declaredShippedQuantity,
+            int inTransitQuantity,
+            int unshippedQuantity,
+            int receivedQuantity,
+            int receivedNotAcceptedQuantity,
+            int acceptedQualifiedQuantity,
+            int pendingListingQuantity,
+            int listedSellableQuantity,
+            int defectiveQuantity,
+            int cancelledUnshippedQuantity,
+            int settledQuantity) {
+    }
 
     /** 采购行级履约派生：采购行可收余量、未发余量与已取消未发等。 */
     public record LineFulfillment(

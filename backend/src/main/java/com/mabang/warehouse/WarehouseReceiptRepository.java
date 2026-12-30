@@ -157,16 +157,6 @@ public class WarehouseReceiptRepository {
                 purchaseOrderId);
     }
 
-    public int receivedQuantityByOrder(String purchaseOrderId) {
-        Integer total = jdbc.queryForObject("""
-                        SELECT COALESCE(SUM(received_quantity), 0)
-                        FROM goods_receipts
-                        WHERE purchase_order_id = ?
-                        """,
-                Integer.class, purchaseOrderId);
-        return total == null ? 0 : total;
-    }
-
     public int receivedQuantityByLine(long lineId) {
         Integer total = jdbc.queryForObject("""
                         SELECT COALESCE(SUM(received_quantity), 0)

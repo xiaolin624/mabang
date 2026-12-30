@@ -149,26 +149,6 @@ public class WarehouseAcceptanceRepository {
         return total == null ? 0 : total;
     }
 
-    public int acceptedQualifiedByOrder(String purchaseOrderId) {
-        Integer total = jdbc.queryForObject("""
-                        SELECT COALESCE(SUM(accepted_qualified_quantity), 0)
-                        FROM goods_acceptances
-                        WHERE purchase_order_id = ?
-                        """,
-                Integer.class, purchaseOrderId);
-        return total == null ? 0 : total;
-    }
-
-    public int defectiveByOrder(String purchaseOrderId) {
-        Integer total = jdbc.queryForObject("""
-                        SELECT COALESCE(SUM(defective_quantity), 0)
-                        FROM goods_acceptances
-                        WHERE purchase_order_id = ?
-                        """,
-                Integer.class, purchaseOrderId);
-        return total == null ? 0 : total;
-    }
-
     public int acceptedQualifiedByWarehouse(String warehouseId) {
         Integer total = jdbc.queryForObject("""
                         SELECT COALESCE(SUM(accepted_qualified_quantity), 0)
@@ -279,16 +259,6 @@ public class WarehouseAcceptanceRepository {
                         WHERE line_id = ? AND discrepancy_type = 'SHORT' AND status = 'PENDING'
                         """,
                 Integer.class, lineId);
-        return total == null ? 0 : total;
-    }
-
-    public int processedShortQuantityByOrder(String purchaseOrderId) {
-        Integer total = jdbc.queryForObject("""
-                        SELECT COALESCE(SUM(quantity), 0)
-                        FROM discrepancy_items
-                        WHERE purchase_order_id = ? AND discrepancy_type = 'SHORT' AND status = 'PROCESSED'
-                        """,
-                Integer.class, purchaseOrderId);
         return total == null ? 0 : total;
     }
 
