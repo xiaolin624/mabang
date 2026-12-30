@@ -1981,7 +1981,7 @@ public class PurchaseOrderService {
         return rows.stream().map(this::refundArrivalView).toList();
     }
 
-    private static String refundStatusLabel(String status) {
+    public static String refundStatusLabel(String status) {
         return switch (status) {
             case REFUND_STATUS_NONE -> "无供应商待退";
             case REFUND_STATUS_PENDING_ARRIVAL -> "待退款到账";
